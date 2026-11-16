@@ -716,7 +716,9 @@ pub fn sample_model() -> SidebarModel {
                 .preview("Three skeleton rows · looked at"),
         ])
         .trailing("design-v2");
-    let sample1 = ProjectGroup::new("sample1", "sample1", "2");
+    // Closed, with a session waiting inside: the header carries the
+    // strongest state of what it hides (task 3.2).
+    let sample1 = ProjectGroup::new("sample1", "sample1", "2").state(AgentState::Waiting);
     SidebarModel {
         mode: Mode::Sessions,
         search: None,
