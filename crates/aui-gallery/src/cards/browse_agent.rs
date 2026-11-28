@@ -82,6 +82,7 @@ fn sample_transcript() -> AgentTranscript {
             AgentItem::Queued("also add girls' GER".into()),
         ],
         actions: quick_actions(),
+        page_on_screen: true,
     }
 }
 
@@ -95,7 +96,7 @@ pub fn build_card_empty(window: &mut Window, cx: &mut App) -> AnyElement {
     let steer = window.use_keyed_state("browse-card-empty-steer", cx, |window, cx| {
         composer_state_rows("Ask about this page", 1, 4, window, cx)
     });
-    let transcript = AgentTranscript { title: "The Web Is More Than Enough".into(), model: "Claude Haiku".into(), chips: vec![page_chip()], items: Vec::new(), actions: quick_actions() };
+    let transcript = AgentTranscript { title: "The Web Is More Than Enough".into(), model: "Claude Haiku".into(), chips: vec![page_chip()], items: Vec::new(), actions: quick_actions(), page_on_screen: true };
     h_flex().w_full().justify_center().child(agent_card("browse-card-empty", &transcript, &steer)).into_any_element()
 }
 
