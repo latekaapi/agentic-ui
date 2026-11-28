@@ -135,7 +135,18 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 .gap(px(ROW_GAP))
                 .h(px(MENU_COLUMN_H))
                 .child(div().relative().w(px(250.0)).child(provider_menu("card43-provider", providers, 0, true).at_rest().on_pick(|_, _, _| {})))
-                .child(div().relative().flex_1().child(model_menu("card43-model", models, 0, true).at_rest().on_pick(|_, _, _| {}))),
+                .child(div().relative().flex_1().child(model_menu("card43-model", models.clone(), 0, true).at_rest().on_pick(|_, _, _| {}))),
+        )
+        .child(caps(cx, "The session's model is not in the list: no row checked, a note under the rows"))
+        .child(
+            h_flex().w_full().items_end().h(px(MENU_COLUMN_H + 40.0)).child(
+                div().relative().flex_1().child(
+                    model_menu("card43-note", models.clone(), models.len(), true)
+                        .at_rest()
+                        .note("gpt-6.2-sol isn't in this CLI's model list, which names only the models it knows: the CLI may be older than the model. Update it to list it with the others.")
+                        .on_pick(|_, _, _| {}),
+                ),
+            ),
         )
         .child(caps(cx, "Nested: a model's effort levels"))
         .child(
