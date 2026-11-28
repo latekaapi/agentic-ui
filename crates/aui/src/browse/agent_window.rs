@@ -26,7 +26,7 @@ use crate::composer::{ComposerChip, ComposerChipKind};
 use crate::data::{button, chip, icon_button, kbd, pill};
 use crate::icons::{icon, IconName};
 use crate::keys::{APPROVAL_CONTEXT, ApproveAlways, ApproveOnce, Cancel, ChooseNth, Confirm, Deny, MENU_CONTEXT};
-use crate::transcript::{activity_group, user_turn};
+use crate::transcript::activity_group;
 
 /// The `⌘J` row height.
 const LINE_H: f32 = 48.0;
@@ -262,6 +262,15 @@ pub struct AgentTranscript {
     pub chips: Vec<ComposerChip>,
     /// The body, top to bottom.
     pub items: Vec<AgentItem>,
+    /// Quick actions offered while the body is empty — `(id, label)`, e.g.
+    /// `Sum it up`, `Draft a reply` (owner 2026-11-28: the line's two chips,
+    /// moved here when the card became the one chat). Each reports
+    /// [`CardIntent::Quick`].
+    pub actions: Vec<(SharedString, SharedString)>,
+    /// A page is on screen to add as context: the footer's `+` ("Add this
+    /// page") shows only with this set and no chip standing (a new tab has
+    /// no page to add).
+    pub page_on_screen: bool,
 }
 
 /// Which frame the shared body sits in.
@@ -282,10 +291,15 @@ pub enum CardIntent {
     /// the host's `⌘↩`-to-queue binding, which reads the same footer input;
     /// the footer's own button reports [`CardIntent::Send`].
     Queue(String),
-    /// Open the composer's `+` menu.
+    /// Put the page on screen back as context. The footer shows its `+` only
+    /// while no chip stands (the person removed `This page`) and a page is on
+    /// screen ([`AgentTranscript::page_on_screen`]): a control is shown only
+    /// where it does something.
     Plus,
     /// Remove the footer page chip.
     ChipRemove(SharedString),
+    /// One of the empty body's quick actions, by id.
+    Quick(SharedString),
     /// Dock the card into the column.
     Dock,
     /// Undock the column back into the card.
@@ -1149,9 +1163,9 @@ impl RenderOnce for AgentCard {
     }
 }
 
-/// The header: bold title, the model button left-aligned under it, dock (or
-/// undock) and close at the right. The model button reads `<model> ▾` while
-/// its accessible name stays `Model, <model>`.
+/// The header: one 44 px row — the bold title (one line, ellipsis), then
+/// continue-in-a-session, dock (or undock) and close. The model lives in the
+/// composer's own row ([`card_footer`]), as the session composer's does.
 fn card_header(
     id: &ElementId,
     transcript: &AgentTranscript,
@@ -1168,27 +1182,15 @@ fn card_header(
     };
     h_flex()
         .w_full()
-        .items_start()
-        .gap(px(ROW_GAP))
-        .px(px(ROW_PAD_X))
-        .pt(px(ROW_PAD_X))
-        .pb(px(ROW_GAP))
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w(px(0.0))
-                .items_start()
-                .gap(px(2.0))
-                .child(div().font_weight(gpui::FontWeight::SEMIBOLD).ui(TextRole::Body).text_color(p.ink).child(transcript.title.clone()))
-                .child(
-                    button((id.clone(), "model"), transcript.model.clone())
-                        .ghost()
-                        .sm()
-                        .trailing(icon(IconName::ChevronDown).size(px(10.0)).color(p.fg_muted))
-                        .accessibility_label(SharedString::from(format!("Model, {}", transcript.model)))
-                        .on_click(card_click(handler.clone(), CardIntent::Model)),
-                ),
-        )
+        .h(cx.aui().metrics.header)
+        .flex_none()
+        .items_center()
+        .gap(px(2.0))
+        .pl(px(ROW_PAD_X + 4.0))
+        .pr(px(ROW_GAP))
+        .border_b_1()
+        .border_color(p.line)
+        .child(div().flex_1().min_w(px(0.0)).truncate().font_weight(gpui::FontWeight::SEMIBOLD).ui(TextRole::Body).text_color(p.ink).child(transcript.title.clone()))
         .child(
             icon_button((id.clone(), "handoff"), IconName::External)
                 .ghost()
@@ -1260,11 +1262,38 @@ fn agent_body(
         .gap(px(10.0))
         .px(px(ROW_PAD_X))
         .py(px(ROW_GAP));
+    if transcript.items.is_empty() && !transcript.actions.is_empty() {
+        // Nothing asked yet: what the page invites, one click each.
+        let mut row = h_flex().flex_wrap().gap(px(6.0));
+        for (action, label) in &transcript.actions {
+            row = row.child(
+                button((id.clone(), SharedString::from(format!("quick-{action}"))), label.clone())
+                    .sm()
+                    .on_click(card_click(handler.clone(), CardIntent::Quick(action.clone()))),
+            );
+        }
+        body = body.child(v_flex().w_full().gap(px(ROW_GAP)).pt(px(ROW_GAP)).child(div().ui(TextRole::Caption).text_color(p.fg_muted).child("Ask about this page, or:")).child(row));
+    }
     for (i, item) in transcript.items.iter().enumerate() {
         let item_id = (id.clone(), SharedString::from(format!("item-{i}")));
         match item {
             AgentItem::User(text) => {
-                body = body.child(user_turn(item_id, text.clone()));
+                // The person's ask, at the answer's own size (the session
+                // transcript's bubble reads larger than this card's replies).
+                body = body.child(
+                    h_flex().w_full().justify_end().child(
+                        div()
+                            .id(item_id)
+                            .max_w(relative(0.85))
+                            .px(px(ROW_PAD_X))
+                            .py(px(ROW_GAP))
+                            .rounded(px(scale::R_LG))
+                            .bg(p.surface_3)
+                            .ui(TextRole::Body)
+                            .text_color(p.ink)
+                            .child(text.clone()),
+                    ),
+                );
             }
             AgentItem::Steps(steps) => {
                 body = body.child(steps_card(item_id, steps));
@@ -1471,35 +1500,69 @@ fn card_footer(
             }
         }
     };
-    v_flex()
-        .w_full()
-        .gap(px(6.0))
-        .pt(px(ROW_GAP))
-        .pb(px(ROW_PAD_X))
-        .border_t_1()
-        .border_color(p.line)
+    // One framed field, as the session composer is (owner 2026-11-28: the
+    // card's bare input over a hairline, a loose chip row and a square send
+    // read as unfinished): the input on top; under it, inside the frame,
+    // the context chips (`+` only while none stands), the model, send.
+    let mut controls = h_flex().w_full().items_center().gap(px(6.0));
+    for c in &transcript.chips {
+        let mut el = chip((id.clone(), SharedString::from(format!("chip-{}", c.id))), c.label.clone()).leading(icon(IconName::File).size(px(CHIP_GLYPH)));
+        if c.removable {
+            el = el.trailing(
+                icon_button((id.clone(), SharedString::from(format!("chip-x-{}", c.id))), IconName::X)
+                    .ghost()
+                    .xs()
+                    .icon_size(px(CHIP_X))
+                    .accessibility_label(SharedString::from(format!("Remove {}", c.label)))
+                    .on_click(card_click(handler.clone(), CardIntent::ChipRemove(c.id.clone()))),
+            );
+        }
+        controls = controls.child(el);
+    }
+    if transcript.chips.is_empty() && transcript.page_on_screen {
+        controls = controls.child(
+            icon_button((id.clone(), "plus"), IconName::Plus)
+                .ghost()
+                .xs()
+                .accessibility_label("Add this page")
+                .on_click(card_click(handler.clone(), CardIntent::Plus)),
+        );
+    }
+    controls = controls
+        .child(div().flex_1())
         .child(
-            h_flex()
-                .w_full()
-                .items_center()
-                .gap(px(ROW_GAP))
-                .px(px(ROW_PAD_X))
-                .key_context(MENU_CONTEXT)
-                .on_action(confirm)
-                .capture_key_down(queue)
-                .child(multiline_input((id.clone(), "steer"), "Steer the agent", input, window, cx))
-                .child(
-                    icon_button((id.clone(), "send"), IconName::ArrowUp)
-                        .primary()
-                        .accessibility_label("Send")
-                        .on_click(card_click_send(handler.clone(), input.clone())),
-                ),
+            button((id.clone(), "model"), transcript.model.clone())
+                .ghost()
+                .xs()
+                .trailing(icon(IconName::ChevronDown).size(px(10.0)).color(p.fg_muted))
+                .accessibility_label(SharedString::from(format!("Model, {}", transcript.model)))
+                .on_click(card_click(handler.clone(), CardIntent::Model)),
         )
-        .child(chips_row(id, &transcript.chips, {
-            let handler = handler.clone();
-            move |chip_id: SharedString| card_click(handler.clone(), CardIntent::ChipRemove(chip_id))
-        }, card_click(handler, CardIntent::Plus), cx))
-        .into_any_element()
+        .child(
+            icon_button((id.clone(), "send"), IconName::ArrowUp)
+                .primary()
+                .xs()
+                .accessibility_label("Send")
+                .on_click(card_click_send(handler.clone(), input.clone())),
+        );
+    div().w_full().flex_none().px(px(ROW_PAD_X)).pb(px(ROW_PAD_X)).pt(px(ROW_GAP)).child(
+        v_flex()
+            .w_full()
+            .gap(px(ROW_GAP))
+            .px(px(ROW_PAD_X))
+            .pt(px(10.0))
+            .pb(px(ROW_GAP))
+            .rounded(px(scale::R_LG))
+            .bg(p.surface_2)
+            .border_1()
+            .border_color(p.line)
+            .key_context(MENU_CONTEXT)
+            .on_action(confirm)
+            .capture_key_down(queue)
+            .child(multiline_input((id.clone(), "steer"), "Steer the agent", input, window, cx))
+            .child(controls),
+    )
+    .into_any_element()
 }
 
 /// The multi-line steering input with its accessible name.
