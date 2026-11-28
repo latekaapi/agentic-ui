@@ -584,7 +584,7 @@ impl BrowseView {
         for note in &self.chosen {
             items.push(AgentItem::User(note.clone()));
         }
-        AgentTranscript { title: "PGI vs school indicators".into(), model: self.model.clone(), chips: self.chips.clone(), items }
+        AgentTranscript { title: "PGI vs school indicators".into(), model: self.model.clone(), chips: self.chips.clone(), items, actions: Vec::new() }
     }
 
     /// The library line state for the story's line. After Done or Stopped,
@@ -796,6 +796,10 @@ impl BrowseView {
             CardIntent::Plus => {
                 self.attach_open = true;
                 cx.notify();
+            }
+            CardIntent::Quick(action) => {
+                let ask = if action.as_ref() == "draft" { "Draft a reply" } else { "Sum it up" };
+                self.steer(ask, window, cx);
             }
             CardIntent::ChipRemove(id) => {
                 self.chips.retain(|chip| chip.id != id);
