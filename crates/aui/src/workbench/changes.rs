@@ -75,10 +75,16 @@ pub const CHANGE_FOLDER_MIN_WIDTH: f32 = 340.0;
 
 /// One changed file (docs/43 §2.6): 32 tall, r 6, gap 8 — chevron 12 muted in
 /// a 16 slot 4 in, the status letter `t-micro`, the name 14.3, the folder
-/// 13.2 muted (hidden under 340 wide), `+N −M` at the right; on hover one
-/// "open file" button after the counts. The whole row toggles its diff. The
-/// row paints no hover itself: the screen's [`RowList`](crate::interact::RowList)
-/// does (the one model's overlay).
+/// 13.2 muted (hidden under 340 wide), `+N −M` at the row's end. The whole
+/// row toggles its diff. The row paints no hover itself: the screen's
+/// [`RowList`](crate::interact::RowList) does (the one model's overlay).
+///
+/// Its hover controls — the host's own ([`ChangeRow::action`], e.g.
+/// Revert), "Open in …", "Open file" — stand in a tray over the row's end
+/// while it is hovered, on the row's own lit fill, fading in over the path
+/// for a few px; at rest they keep no space, so the counts sit at the row's
+/// end and nothing moves under the pointer (owner 2026-11-28: the boxes kept
+/// for them read as an empty strip at the pane's edge).
 #[derive(IntoElement)]
 pub struct ChangeRow {
     id: ElementId,
@@ -89,12 +95,16 @@ pub struct ChangeRow {
     on_toggle: Option<Click>,
     on_open_file: Option<Click>,
     on_open_in: Option<(SharedString, Click)>,
+    actions: Vec<AnyElement>,
 }
 
 /// A change row for `change`; `open` = its diff shows.
 pub fn change_row(id: impl Into<ElementId>, change: FileChange, open: bool) -> ChangeRow {
-    ChangeRow { id: id.into(), change, open, width: None, flash: 0.0, on_toggle: None, on_open_file: None, on_open_in: None }
+    ChangeRow { id: id.into(), change, open, width: None, flash: 0.0, on_toggle: None, on_open_file: None, on_open_in: None, actions: Vec::new() }
 }
+
+/// How far a change row's hover tray fades in over the path.
+const TRAY_FADE: f32 = scale::SP_4;
 
 impl ChangeRow {
     /// The pane's width (the folder leaves under 340).
@@ -119,6 +129,14 @@ impl ChangeRow {
     /// The hover button: open the file in Files.
     pub fn on_open_file(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_open_file = Some(Rc::new(f));
+        self
+    }
+
+    /// One of the host's own hover controls (docs/82 6.4's Revert), first
+    /// in the row's hover tray. It keeps its own click (call
+    /// `cx.stop_propagation()` so the row does not also toggle).
+    pub fn action(mut self, action: impl IntoElement) -> Self {
+        self.actions.push(action.into_any_element());
         self
     }
 
@@ -147,6 +165,7 @@ impl RenderOnce for ChangeRow {
         }
         let mut row = h_flex()
             .id(self.id.clone())
+            .relative()
             .w_full()
             .h(px(scale::CHANGE_ROW))
             .gap(px(8.0))
@@ -177,12 +196,14 @@ impl RenderOnce for ChangeRow {
             .when(show_folder, |d| d.child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().role_size(TextRole::Body).text_color(p.fg_muted).child(folder)))
             .child(div().flex_1().min_w(px(0.0)))
             .child(counts);
-        // The "open file" button shows while the row is hovered; its box is
-        // always laid out, so the counts never shift under the pointer.
+        // The hover tray: over the row's end, shown while the row is hovered,
+        // on the row's lit fill (the list's hover overlay on the pane's
+        // ground) so the counts and the path's end under it are hidden.
+        let mut tray = h_flex().h_full().flex_none().items_center().gap(px(4.0)).pr(px(8.0)).children(self.actions);
         {
             if let Some((label, f)) = self.on_open_in.clone() {
-                row = row.child(
-                    div().ml(px(4.0)).reveal_on_hover(false).child(
+                tray = tray.child(
+                    div().child(
                         icon_button((self.id.clone(), "open-in"), IconName::External)
                             .ghost()
                             .accessibility_label(label)
@@ -194,8 +215,8 @@ impl RenderOnce for ChangeRow {
                 );
             }
             if let Some(f) = self.on_open_file.clone() {
-                row = row.child(
-                    div().ml(px(4.0)).reveal_on_hover(false).child(
+                tray = tray.child(
+                    div().child(
                         icon_button((self.id.clone(), "open"), IconName::File)
                             .ghost()
                             .accessibility_label(format!("Open {name}"))
@@ -207,6 +228,19 @@ impl RenderOnce for ChangeRow {
                 );
             }
         }
+        let lit = crate::interact::paint::over(p.surface_1, StatePaint::new().fills(&p).1);
+        let fade = |fill: Hsla| gpui::linear_gradient(90.0, gpui::linear_color_stop(fill.alpha(0.0), 0.0), gpui::linear_color_stop(fill, 1.0));
+        row = row.child(
+            h_flex()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_0()
+                .rounded_r(px(6.0))
+                .reveal_on_hover(false)
+                .child(div().w(px(TRAY_FADE)).h_full().flex_none().bg(fade(lit)))
+                .child(tray.bg(lit).rounded_r(px(6.0))),
+        );
         if let Some(f) = self.on_toggle {
             row = row.on_click(move |e, w, cx| f(e, w, cx));
         }
