@@ -267,6 +267,10 @@ pub struct AgentTranscript {
     /// moved here when the card became the one chat). Each reports
     /// [`CardIntent::Quick`].
     pub actions: Vec<(SharedString, SharedString)>,
+    /// A page is on screen to add as context: the footer's `+` ("Add this
+    /// page") shows only with this set and no chip standing (a new tab has
+    /// no page to add).
+    pub page_on_screen: bool,
 }
 
 /// Which frame the shared body sits in.
@@ -288,8 +292,9 @@ pub enum CardIntent {
     /// the footer's own button reports [`CardIntent::Send`].
     Queue(String),
     /// Put the page on screen back as context. The footer shows its `+` only
-    /// while no chip stands (the person removed `This page`): a control is
-    /// shown only where it does something.
+    /// while no chip stands (the person removed `This page`) and a page is on
+    /// screen ([`AgentTranscript::page_on_screen`]): a control is shown only
+    /// where it does something.
     Plus,
     /// Remove the footer page chip.
     ChipRemove(SharedString),
@@ -1514,7 +1519,7 @@ fn card_footer(
         }
         controls = controls.child(el);
     }
-    if transcript.chips.is_empty() {
+    if transcript.chips.is_empty() && transcript.page_on_screen {
         controls = controls.child(
             icon_button((id.clone(), "plus"), IconName::Plus)
                 .ghost()

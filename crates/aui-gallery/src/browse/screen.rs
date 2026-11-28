@@ -584,7 +584,7 @@ impl BrowseView {
         for note in &self.chosen {
             items.push(AgentItem::User(note.clone()));
         }
-        AgentTranscript { title: "PGI vs school indicators".into(), model: self.model.clone(), chips: self.chips.clone(), items, actions: Vec::new() }
+        AgentTranscript { title: "PGI vs school indicators".into(), model: self.model.clone(), chips: self.chips.clone(), items, actions: Vec::new(), page_on_screen: true }
     }
 
     /// The library line state for the story's line. After Done or Stopped,
