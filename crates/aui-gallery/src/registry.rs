@@ -1315,6 +1315,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::browse_agent::build_card,
     },
     Entry {
+        id: "browse/agent-card-empty",
+        group: "Browse",
+        title: "Agent card, nothing asked",
+        subtitle: "The card before the first ask: Sum it up and Draft a reply over the composer",
+        width: 440.0,
+        height: 560.0,
+        theme: CardTheme::Both,
+        build: crate::cards::browse_agent::build_card_empty,
+    },
+    Entry {
         id: "browse/agent-column",
         group: "Browse",
         title: "Agent column",
