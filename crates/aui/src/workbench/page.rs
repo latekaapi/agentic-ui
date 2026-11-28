@@ -521,6 +521,9 @@ pub fn page_error_state(id: impl Into<ElementId>, host: &str, reason: &str, on_r
 /// What a Recent pages row does when picked: it gets the row's index.
 pub type RecentSelect = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
+/// The Recent pages menu's "Close page" handler.
+pub type RecentClose = Rc<dyn Fn(&mut Window, &mut App)>;
+
 /// One row of the Recent pages menu.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecentRow {
@@ -545,24 +548,36 @@ impl RecentRow {
 /// canvas v50 `D6PageRecent`): the app's one dropdown, a "Recent pages"
 /// label, then one row per address, newest first; the page on screen is
 /// checked. Width = pane − 12, at most 320. `on_select` gets the row index.
+///
+/// Owner 2026-11-28: each row's ✕ (on the lit row) takes the address off
+/// the list — `on_remove` gets its index; the host closes the page when it
+/// is the one on screen — and a "Close page" row under a separator closes
+/// the session's page (`on_close`).
 pub fn recent_pages_menu(
     id: impl Into<ElementId>,
     rows: &[RecentRow],
     pane_width: f32,
     on_select: RecentSelect,
+    on_remove: RecentSelect,
+    on_close: RecentClose,
 ) -> crate::interact::Dropdown {
     use crate::interact::{dropdown, DropdownEntry, DropdownItem, DropdownTrailing};
     let narrow = pane_width < PAGE_NAV_NARROW;
     let mut menu = dropdown(id, "Recent pages").width(px(recent_menu_width(pane_width))).entry(DropdownEntry::Label("Recent pages".into()));
     for (i, row) in rows.iter().enumerate() {
         let pick = on_select.clone();
-        let mut item = DropdownItem::new(row.title.clone()).checked(row.current).on_select(move |w, cx| pick(i, w, cx));
+        let remove = on_remove.clone();
+        let mut item = DropdownItem::new(row.title.clone())
+            .checked(row.current)
+            .on_select(move |w, cx| pick(i, w, cx))
+            .removable(format!("Remove {} from recent pages", row.title), move |w, cx| remove(i, w, cx));
         if !narrow {
             item = item.trailing(DropdownTrailing::Value(row.host.clone()));
         }
         menu = menu.entry(item);
     }
-    menu
+    menu.entry(DropdownEntry::Separator)
+        .entry(DropdownItem::new("Close page").icon(IconName::X).on_select(move |w, cx| on_close(w, cx)))
 }
 
 /// The Recent pages menu's width for a pane `pane_width` wide.
@@ -579,6 +594,66 @@ mod tests {
         assert_eq!(split_url("http://localhost:3000/pricing"), ("localhost:3000".into(), "/pricing".into()));
         assert_eq!(split_url("https://example.com"), ("example.com".into(), "".into()));
         assert_eq!(split_url("example.com/a?b=1"), ("example.com".into(), "/a?b=1".into()));
+    }
+
+    mod recent_menu {
+        use super::super::{recent_pages_menu, RecentRow};
+        use gpui::{div, prelude::*, px, Context, Window};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        type Log = Rc<RefCell<Vec<String>>>;
+
+        struct Host {
+            log: Log,
+        }
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let rows = [RecentRow::new("https://a.example/x", "A page", true), RecentRow::new("https://b.example/y", "B page", false)];
+                let (pick, remove, close) = (self.log.clone(), self.log.clone(), self.log.clone());
+                div().w(px(400.0)).h(px(300.0)).child(
+                    recent_pages_menu(
+                        "recent",
+                        &rows,
+                        400.0,
+                        Rc::new(move |i, _, _| pick.borrow_mut().push(format!("open {i}"))),
+                        Rc::new(move |i, _, _| remove.borrow_mut().push(format!("remove {i}"))),
+                        Rc::new(move |_, _| close.borrow_mut().push("close".into())),
+                    )
+                    .at_rest(),
+                )
+            }
+        }
+
+        /// Owner 2026-11-28: the lit row's ✕ removes that address and never
+        /// opens it; "Close page" closes the page.
+        #[gpui::test]
+        fn the_x_removes_and_close_page_closes(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let log: Log = Rc::default();
+            let l = log.clone();
+            let (_view, vc) = cx.add_window_view(move |_, _| Host { log: l });
+            vc.run_until_parked();
+            // Rows sit under the panel's 4 px pad and the 28 px label (entry
+            // 0), 28 each: row B is entry 2, at y 60..88. The pointer lights
+            // it, which shows its ✕ (an unlit row's keeps its box, unseen).
+            vc.simulate_mouse_move(gpui::point(px(100.0), px(74.0)), None, Default::default());
+            vc.run_until_parked();
+            let second = vc.debug_bounds("dropdown-remove-2").expect("row B's ✕ is laid out");
+            assert!(second.top() >= px(60.0) && second.bottom() <= px(88.0), "inside row B: {second:?}");
+            vc.simulate_click(second.center(), Default::default());
+            vc.run_until_parked();
+            assert_eq!(*log.borrow(), ["remove 1"], "the ✕ removes and does not open the row");
+            // The row itself still opens.
+            vc.simulate_click(gpui::point(px(100.0), px(46.0)), Default::default());
+            vc.run_until_parked();
+            assert_eq!(log.borrow().last().map(String::as_str), Some("open 0"));
+            // "Close page": the last row, under the separator, below row 1.
+            vc.simulate_click(gpui::point(px(100.0), second.center().y + px(28.0 + 9.0)), Default::default());
+            vc.run_until_parked();
+            assert_eq!(log.borrow().last().map(String::as_str), Some("close"));
+        }
     }
 
     mod one_bar {

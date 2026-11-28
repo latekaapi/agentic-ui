@@ -870,7 +870,8 @@ impl Ctx {
     /// A Browse name field (a folder being named): the row's geometry on
     /// `surface-2` with the focus ring, the live input when the host gives
     /// one; Enter reports [`BrowseIntent::Name`], Escape
-    /// [`BrowseIntent::NameCancel`].
+    /// [`BrowseIntent::NameCancel`], a press outside it
+    /// [`BrowseIntent::NameLeave`].
     #[allow(clippy::too_many_arguments)]
     fn name_field(&self, key: String, lead: AnyElement, draft: &SharedString, target: BrowseNaming, label: &str, nested: bool, cx: &App) -> AnyElement {
         let p = cx.aui().colors;
@@ -886,7 +887,8 @@ impl Ctx {
             .when(nested, |d| d.pl(metrics.inset))
             .role(gpui::Role::TextInput)
             .aria_label(SharedString::from(label.to_string()))
-            .on_key_down(self.name_keys(target, draft.clone()))
+            .on_key_down(self.name_keys(target.clone(), draft.clone()))
+            .on_mouse_down_out(self.name_leave(target, draft.clone()))
             .on_click(|_, _, cx| cx.stop_propagation())
             .child(boxed)
             .into_any_element()
@@ -921,7 +923,8 @@ impl Ctx {
             .min_w(px(0.0))
             .role(gpui::Role::TextInput)
             .aria_label("Space name")
-            .on_key_down(self.name_keys(target, draft.clone()))
+            .on_key_down(self.name_keys(target.clone(), draft.clone()))
+            .on_mouse_down_out(self.name_leave(target, draft.clone()))
             .on_click(|_, _, cx| cx.stop_propagation())
             .child(pill)
             .into_any_element()
@@ -942,6 +945,17 @@ impl Ctx {
                 .child(div().truncate().child(draft.clone()))
                 .child(div().flex_none().w(px(1.0)).h(metrics.icon - px(scale::SP_1)).bg(p.fg))
                 .into_any_element(),
+        }
+    }
+
+    /// A press outside the field reports [`BrowseIntent::NameLeave`] with
+    /// the live text (the draft without one).
+    fn name_leave(&self, target: BrowseNaming, draft: SharedString) -> impl Fn(&gpui::MouseDownEvent, &mut Window, &mut App) + 'static {
+        let ctx = self.clone();
+        let live = self.rename_input.clone();
+        move |_: &gpui::MouseDownEvent, w: &mut Window, cx: &mut App| {
+            let value = live.as_ref().map_or_else(|| draft.clone(), |input| input.value(cx));
+            ctx.emit(SidebarIntent::Browse(BrowseIntent::NameLeave(target.clone(), value)), w, cx);
         }
     }
 
