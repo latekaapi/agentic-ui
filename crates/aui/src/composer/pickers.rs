@@ -162,6 +162,9 @@ pub struct PickerMenu {
     drop_down: bool,
     force_sub: Option<usize>,
     detail_lines: usize,
+    /// A line under the rows that explains the list (see
+    /// [`PickerMenu::note`]).
+    note: Option<SharedString>,
 }
 
 /// The model picker: rows from the provider catalog, `selected` on the row the
@@ -209,6 +212,7 @@ fn menu(id: impl Into<ElementId>, title: &'static str, rows: Vec<PickerRow>, sel
         drop_down: false,
         force_sub: None,
         detail_lines: 1,
+        note: None,
     }
 }
 
@@ -291,6 +295,33 @@ impl PickerMenu {
         self.on_close = Some(Rc::new(f));
         self
     }
+
+    /// A line under the rows, past a separator, that explains the list —
+    /// the model picker's "this session runs a model the list does not
+    /// name". Never a row: the keys and the pointer pass it by, and a pick
+    /// never lands on it.
+    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+}
+
+/// [`PickerMenu::note`]'s block: Caption, muted, wrapping at the panel's
+/// width, inset like the rows' text.
+fn picker_note(note: SharedString, p: &aui_tokens::Palette) -> gpui::AnyElement {
+    div()
+        .id("picker-note")
+        .debug_selector(|| "picker-note".into())
+        .w_full()
+        .px(px(ROW_PAD_X + 2.0))
+        .pt(px(6.0))
+        .pb(px(8.0))
+        .ui(TextRole::Caption)
+        .text_color(p.fg_muted)
+        .role(gpui::Role::Status)
+        .aria_label(note.clone())
+        .child(note)
+        .into_any_element()
 }
 
 /// A row's trailing cluster: the meta in faint mono, the badges as tags.
@@ -431,6 +462,9 @@ impl RenderOnce for PickerMenu {
                 item = item.on_select(move |w, cx| handler(&row_id, w, cx));
             }
             panel = panel.entry(item);
+        }
+        if let Some(note) = self.note.clone() {
+            panel = panel.entry(DropdownEntry::Separator).entry(DropdownEntry::Static(picker_note(note, &p)));
         }
         let menu = div().id(id.clone()).absolute().max_w(px(self.max_width));
         let menu = if self.drop_down { menu.top(px(MENU_BOTTOM)) } else { menu.bottom(px(MENU_BOTTOM)) };
@@ -869,5 +903,55 @@ mod submenu_fit_tests {
     #[gpui::test]
     fn a_bottom_composer_submenu_stays_inside_the_window_start_aligned(cx: &mut TestAppContext) {
         assert_inside(painted(false, cx));
+    }
+}
+
+#[cfg(test)]
+mod note_tests {
+    use super::*;
+    use gpui::{size, Context, Render, TestAppContext};
+
+    const NOTE: &str = "This session runs gpt-6.2-sol, which this list does not name. An older CLI may not know it yet: update it to pick the model here.";
+
+    /// A model chip near the bottom of an 800 × 600 window, its menu open
+    /// upward over three rows, no row checked (one past the last).
+    struct Host {
+        note: bool,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let rows: Vec<PickerRow> = ["GPT-6.1-Sol", "GPT-6.1-Astra", "GPT-6.1-Mini"].iter().map(|m| PickerRow::new(*m, *m, "A model")).collect();
+            let mut menu = model_menu("note-menu", rows, 3, true).at_rest();
+            if self.note {
+                menu = menu.note(NOTE);
+            }
+            div().size_full().relative().child(div().absolute().left(px(40.0)).top(px(532.0)).w(px(90.0)).h(px(28.0)).child(menu))
+        }
+    }
+
+    fn note_bounds(note: bool, cx: &mut TestAppContext) -> Option<gpui::Bounds<gpui::Pixels>> {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let window = cx.open_window(size(px(800.0), px(600.0)), move |_, _| Host { note });
+        let mut vc = gpui::VisualTestContext::from_window(window.into(), cx);
+        vc.update(|w, _| w.refresh());
+        vc.run_until_parked();
+        vc.debug_bounds("picker-note")
+    }
+
+    #[gpui::test]
+    fn a_note_draws_under_the_rows_and_wraps_inside_the_panel(cx: &mut TestAppContext) {
+        let b = note_bounds(true, cx).expect("the note paints");
+        // The panel opens upward from the chip (top 532): the note is its
+        // last block, so it ends just above the chip.
+        assert!(f32::from(b.origin.y + b.size.height) <= 532.0, "the note sits above the chip: {b:?}");
+        assert!(f32::from(b.size.width) >= MENU_W_MIN - 20.0 && f32::from(b.size.width) <= MENU_W_MAX, "as wide as the panel: {b:?}");
+        // Two or more lines of Caption, never one truncated line.
+        assert!(f32::from(b.size.height) > 40.0, "the note wraps: {b:?}");
+    }
+
+    #[gpui::test]
+    fn no_note_draws_nothing_under_the_rows(cx: &mut TestAppContext) {
+        assert!(note_bounds(false, cx).is_none());
     }
 }
