@@ -169,7 +169,7 @@ fn approval_renders_its_labels(cx: &mut TestAppContext) {
 }
 
 fn transcript_with(items: Vec<AgentItem>) -> AgentTranscript {
-    AgentTranscript { title: "t".into(), model: "m".into(), chips: Vec::new(), items }
+    AgentTranscript { title: "t".into(), model: "m".into(), chips: Vec::new(), items, actions: Vec::new(), page_on_screen: true }
 }
 
 /// A small card transcript with the page chip, for the click sweeps.
@@ -179,6 +179,8 @@ fn card_transcript() -> AgentTranscript {
         model: "Claude Sonnet".into(),
         chips: vec![page_chip()],
         items: vec![AgentItem::User("compare PGI grades".into())],
+        actions: Vec::new(),
+        page_on_screen: true,
     }
 }
 
@@ -192,6 +194,8 @@ fn question_transcript() -> AgentTranscript {
             text: "Which year for PTR?".into(),
             choices: vec!["2023-24".into(), "2024-25".into()],
         }],
+        actions: Vec::new(),
+        page_on_screen: true,
     }
 }
 
