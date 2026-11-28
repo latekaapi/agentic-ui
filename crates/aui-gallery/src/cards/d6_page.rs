@@ -69,7 +69,7 @@ fn screen_recent(label: &str, w: f32, body: impl IntoElement, cx: &App) -> Div {
         RecentRow::new("https://docs.stripe.com/payments/checkout", "Checkout | Stripe Documentation", false),
         RecentRow::new("https://tailwindcss.com/docs/grid-template-columns", "", false),
     ];
-    let menu = recent_pages_menu(SharedString::from(format!("{label}-menu")), &rows, w, std::rc::Rc::new(|_, _, _| {})).at_rest();
+    let menu = recent_pages_menu(SharedString::from(format!("{label}-menu")), &rows, w, std::rc::Rc::new(|_, _, _| {}), std::rc::Rc::new(|_, _, _| {}), std::rc::Rc::new(|_, _| {})).at_rest();
     v_flex().gap(px(6.0)).child(div().role_size(TextRole::Caption).text_color(p.fg_muted).child(label.to_string())).child(
         div()
             .relative()

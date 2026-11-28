@@ -350,6 +350,36 @@ fn clicking_new_session_reports_new_session(cx: &mut TestAppContext) {
     assert!(got.contains(&SidebarIntent::NewSession), "intents: {got:?}");
 }
 
+/// Owner 2026-11-28: the new-space field stayed up after a click
+/// elsewhere. A press outside it reports `NameLeave` with the field's
+/// text; the host keeps a typed name and drops an empty one.
+#[gpui::test]
+fn a_press_outside_the_space_field_leaves_it(cx: &mut TestAppContext) {
+    use aui::screens::sidebar::{BrowseEditing, BrowseIntent, BrowseNaming};
+    init(cx);
+    let mut model = sample_model();
+    model.mode = Mode::Browse;
+    model.browse.as_mut().expect("the sample has a Browse model").editing =
+        Some(BrowseEditing { target: BrowseNaming::Space(None), draft: "Trip".into() });
+    let log: Log = Rc::default();
+    let (_host, vcx) = cx.add_window_view({
+        let log = log.clone();
+        |_, _| Host::new(model, log)
+    });
+    let vcx: &mut VisualTestContext = vcx;
+    vcx.run_until_parked();
+    // High in the column, far from the spaces row at its foot.
+    let at = point(px(100.0), px(300.0));
+    vcx.simulate_mouse_move(at, None, Modifiers::none());
+    vcx.simulate_click(at, Modifiers::none());
+    vcx.run_until_parked();
+    let got = log.borrow().clone();
+    assert!(
+        got.contains(&SidebarIntent::Browse(BrowseIntent::NameLeave(BrowseNaming::Space(None), "Trip".into()))),
+        "intents: {got:?}"
+    );
+}
+
 /// A host with no plan to show (Baaz offline) labels the footer by name
 /// alone — no dangling "·".
 #[gpui::test]
