@@ -409,6 +409,15 @@ impl WebviewState {
         &self.recent
     }
 
+    /// Take `url` off [`Self::recent_pages`] (the menu's ✕, owner
+    /// 2026-11-28); false when it was not there. The page itself is left as
+    /// it is: a host removing the address on screen closes the page.
+    pub fn forget_recent(&mut self, url: &str) -> bool {
+        let before = self.recent.len();
+        self.recent.retain(|p| p.url.as_ref() != url);
+        self.recent.len() != before
+    }
+
     /// The main frame's failed load — (address, engine reason) — until the
     /// next load starts.
     pub fn load_failed(&self) -> Option<(SharedString, SharedString)> {
@@ -3305,6 +3314,22 @@ mod tests {
         }
         tick(&state, cx);
         assert_eq!(state.update(cx, |s, _| s.recent_pages().len()), super::RECENT_PAGES);
+    }
+
+    /// Owner 2026-11-28: the menu's ✕ takes one address off the list and
+    /// leaves the others in order; an address not there is a no-op.
+    #[gpui::test]
+    fn forget_recent_takes_one_address_off(cx: &mut TestAppContext) {
+        let (state, _, _, events) = native_state(cx);
+        for url in ["https://a.example/", "https://b.example/", "https://c.example/"] {
+            events.borrow_mut().push(WebEvent::Url(url.to_owned()));
+            tick(&state, cx);
+        }
+        assert!(state.update(cx, |s, _| s.forget_recent("https://b.example/")));
+        assert!(!state.update(cx, |s, _| s.forget_recent("https://b.example/")), "already gone");
+        let urls: Vec<String> = state.update(cx, |s, _| s.recent_pages().iter().map(|p| p.url.to_string()).collect());
+        assert_eq!(urls[..2], ["https://c.example/".to_owned(), "https://a.example/".to_owned()]);
+        assert!(!urls.iter().any(|u| u == "https://b.example/"));
     }
 
     /// L5fix: a screenshot that arrives while covered is exactly what the

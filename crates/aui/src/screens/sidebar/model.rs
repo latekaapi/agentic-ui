@@ -728,6 +728,10 @@ pub enum BrowseIntent {
     Name(BrowseNaming, SharedString),
     /// A name field was abandoned.
     NameCancel,
+    /// A press landed outside a name field (owner 2026-11-28: a new
+    /// space's field stayed up after a click elsewhere): the target and the
+    /// text it held. The host keeps a typed name and drops an empty one.
+    NameLeave(BrowseNaming, SharedString),
 }
 
 /// What the person asked the app to do. The screen never searches, opens

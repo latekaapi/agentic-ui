@@ -72,6 +72,9 @@ pub struct DropdownItem {
     wrap: bool,
     detail_lines: usize,
     on_select: Option<Handler>,
+    /// A ✕ at the row's end that removes what the row names
+    /// ([`DropdownItem::removable`]): its accessible label and handler.
+    on_remove: Option<(SharedString, Handler)>,
 }
 
 impl DropdownItem {
@@ -90,6 +93,7 @@ impl DropdownItem {
             wrap: false,
             detail_lines: 1,
             on_select: None,
+            on_remove: None,
         }
     }
 
@@ -173,6 +177,17 @@ impl DropdownItem {
     /// What a click (or Enter on the highlighted row) does.
     pub fn on_select(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(f));
+        self
+    }
+
+    /// A ✕ at the row's very end that removes what the row names (a
+    /// recent page): shown on the lit row — the pointer's or the keys' —
+    /// and invisible but still taking its room on the others, so nothing
+    /// shifts as the pointer moves. A click on it removes and never
+    /// selects. `label` is its accessible name ("Remove … from recent
+    /// pages").
+    pub fn removable(mut self, label: impl Into<SharedString>, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_remove = Some((label.into(), Rc::new(f)));
         self
     }
 
@@ -402,6 +417,39 @@ pub fn dropdown_height(rows: usize, separators: usize, labels: usize, cx: &App) 
     px(MENU_ROW_H) * (rows + labels) as f32 + separator * separators as f32 + inset
 }
 
+/// [`REMOVE_SIZE`] square, the ✕ glyph [`REMOVE_GLYPH`].
+const REMOVE_SIZE: f32 = 18.0;
+const REMOVE_GLYPH: f32 = 10.0;
+
+/// A row's ✕ ([`DropdownItem::removable`]): its own press tint, a click that
+/// stops at it, invisible (keeping its box) unless `shown`.
+fn remove_button(id: ElementId, index: usize, label: SharedString, shown: bool, on_remove: Handler, cx: &App) -> AnyElement {
+    let p = cx.aui().colors;
+    record_ax_label(&label);
+    div()
+        .id(id)
+        .debug_selector(move || format!("dropdown-remove-{index}"))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(REMOVE_SIZE))
+        .rounded(px(R_MENU_ROW - 2.0))
+        .when(!shown, |d| d.invisible())
+        .paint_states(StatePaint::new(), cx)
+        .text_color(p.fg_muted)
+        .role(gpui::Role::Button)
+        .aria_label(label)
+        .cursor_pointer()
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            on_remove(window, cx);
+        })
+        .child(icon(IconName::X).size(px(REMOVE_GLYPH)))
+        .into_any_element()
+}
+
 /// One row's body: icon slot, label (+ detail), trailing.
 fn row_body(item: DropdownItem, lit: bool, row_px: Option<Pixels>, cx: &App) -> (gpui::Div, Option<Handler>, gpui::Role, SharedString, bool) {
     let p = cx.aui().colors;
@@ -497,9 +545,14 @@ impl RenderOnce for Dropdown {
         let mut list = v_flex().w_full();
         for (index, entry) in self.entries.into_iter().enumerate() {
             match entry {
-                DropdownEntry::Item(item) => {
+                DropdownEntry::Item(mut item) => {
                     let current = item.current;
-                    let (body, on_select, role, label, disabled) = row_body(item, lit_now == Some(index), self.row_px, cx);
+                    let remove = item.on_remove.take();
+                    let (mut body, on_select, role, label, disabled) = row_body(item, lit_now == Some(index), self.row_px, cx);
+                    if let Some((remove_label, on_remove)) = remove.filter(|_| !disabled) {
+                        let shown = lit_now == Some(index);
+                        body = body.child(remove_button(crate::util::indexed_child(&self.id, "remove", index), index, remove_label, shown, on_remove, cx));
+                    }
                     let paint = StatePaint::new()
                         .pointer(false)
                         .highlighted(lit_now == Some(index))
