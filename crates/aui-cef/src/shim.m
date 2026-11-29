@@ -106,6 +106,11 @@ void aui_cef_pump_stop(void) {
 
 // MARK: - The page's child window
 
+// The host view a page points at is held (aui_cef::backend::HostView): a
+// closed host window leaves a live view with no window, never freed memory.
+void aui_cef_retain_view(void *view) { if (view) CFRetain(view); }
+void aui_cef_release_view(void *view) { if (view) CFRelease(view); }
+
 static NSWindow *window_of(void *view) {
   return view ? ((__bridge NSView *)view).window : nil;
 }
@@ -129,6 +134,8 @@ int aui_cef_place(void *parent_view, void *child_root_view, double x, double y, 
   NSRect r = pv.isFlipped ? NSMakeRect(x, y, w, h) : NSMakeRect(x, NSHeight(pv.bounds) - y - h, w, h);
   NSRect onScreen = [pw convertRectToScreen:[pv convertRect:r toView:nil]];
   if (cw.parentWindow != pw) {
+    // A page moving to another host window leaves the old one first.
+    if (cw.parentWindow) [cw.parentWindow removeChildWindow:cw];
     [pw addChildWindow:cw ordered:NSWindowAbove];
     aui_cef_flatten_window(child_root_view);
     objc_setAssociatedObject(cw, kAuiCefPageKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

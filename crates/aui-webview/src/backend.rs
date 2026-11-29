@@ -548,6 +548,14 @@ pub trait WebBackend {
         false
     }
 
+    /// The window that lays the page out, each layout: a native page sits
+    /// over its host window and must follow it when the page is drawn in
+    /// another (it was created in a short-lived overlay, say). A page made
+    /// of gpui elements ignores this.
+    fn set_host(&mut self, window: &gpui::Window) {
+        let _ = window;
+    }
+
     /// Puts the page's native surface at `origin` with size `size`, both in
     /// logical pixels relative to the window's top-left. A page made of gpui
     /// elements is laid out by gpui and ignores this.
