@@ -1734,6 +1734,11 @@ impl RenderOnce for WebviewPane {
                             // pane has to do it by hand.
                             let clip = window.content_mask().bounds;
                             state.update(cx, |state, cx| {
+                                // A native page sits over the window that
+                                // draws it, whichever window made it.
+                                if state.native {
+                                    state.backend.set_host(window);
+                                }
                                 // This is also where a native page is moved:
                                 // the webview follows the pane because the pane
                                 // measures itself every prepaint.
