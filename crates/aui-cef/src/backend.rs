@@ -69,6 +69,8 @@ use serde_json::{json, Value};
 
 unsafe extern "C" {
     fn aui_cef_place(parent: *mut c_void, child: *mut c_void, x: f64, y: f64, w: f64, h: f64) -> i32;
+    fn aui_cef_retain_view(view: *mut c_void);
+    fn aui_cef_release_view(view: *mut c_void);
     fn aui_cef_set_hidden(child: *mut c_void, hidden: i32);
     fn aui_cef_set_corner_radius(child: *mut c_void, radius: f64);
     fn aui_cef_set_holes(child: *mut c_void, rects: *const f64, n: i32);
@@ -130,8 +132,9 @@ struct Shared {
     registration: Option<Registration>,
     /// The page window's root `NSView`, as an address (raw pointers are not `Send`).
     child_view: usize,
-    /// The host window's content `NSView`.
-    parent_view: usize,
+    /// The host window's content `NSView`, held (see [`HostView`]). It
+    /// follows the window that lays the page out ([`CefBackend::set_host`]).
+    parent_view: HostView,
     bounds: ((f32, f32), (f32, f32)),
     visible: bool,
     /// The page window's corner radius in points (0 = square).
@@ -269,8 +272,44 @@ fn take_pending_popup_by_id(pending: &mut Vec<(i32, QueuedPopup)>, popup_id: i32
 /// writes into. The setup scripts still register; [`release_first_navigation`]
 /// then only marks the page ready. Pure, so the no-reload rule is
 /// unit-testable without CEF.
+/// A host window's content `NSView`, retained while a page points at it.
+/// Held as a raw address it outlived its window: a page created while a
+/// Baaz overlay window handled an event kept that window's view after the
+/// overlay closed, and the next placement read freed memory (owner
+/// 2026-11-29: a segfault in `aui_cef_place`, `objc_retain`). Retained, a
+/// closed host's view only answers `window == nil`, and placing does nothing.
+#[derive(Default)]
+pub(crate) struct HostView(usize);
+
+impl HostView {
+    /// Retains `view` (an `NSView` address; 0 is none).
+    fn hold(view: usize) -> Self {
+        // Unit tests hand made-up addresses: nothing to retain.
+        #[cfg(not(test))]
+        if view != 0 {
+            // Safety: a live NSView address from a window handle, main thread.
+            unsafe { aui_cef_retain_view(view as *mut c_void) };
+        }
+        Self(view)
+    }
+
+    fn addr(&self) -> usize {
+        self.0
+    }
+}
+
+impl Drop for HostView {
+    fn drop(&mut self) {
+        #[cfg(not(test))]
+        if self.0 != 0 {
+            // Safety: balances the retain in `hold`.
+            unsafe { aui_cef_release_view(self.0 as *mut c_void) };
+        }
+    }
+}
+
 fn new_popup_shared(parent_view: usize) -> Shared {
-    Shared { parent_view, bounds: ((0.0, 0.0), (0.0, 0.0)), visible: false, ..Shared::default() }
+    Shared { parent_view: HostView::hold(parent_view), bounds: ((0.0, 0.0), (0.0, 0.0)), visible: false, ..Shared::default() }
 }
 
 /// A permission callback waiting for the host's answer.
@@ -315,7 +354,7 @@ const PAGE_GROUND: u32 = 0xFFFF_FFFF;
 fn place(page: &Page) {
     let (parent, child, ((x, y), (w, h)), visible, radius, holes, zones) = {
         let s = locked(page);
-        (s.parent_view, s.child_view, s.bounds, s.visible, s.corner_radius, s.holes.clone(), s.hover_zones.clone())
+        (s.parent_view.addr(), s.child_view, s.bounds, s.visible, s.corner_radius, s.holes.clone(), s.hover_zones.clone())
     };
     // The hover zones in the page's own coordinates.
     let local_zones: Vec<f64> = zones.iter().flat_map(|[zx, zy, zw, zh]| [(zx - x) as f64, (zy - y) as f64, *zw as f64, *zh as f64]).collect();
@@ -1426,7 +1465,7 @@ wrap_life_span_handler! {
                 s.events.push(WebEvent::PopupOpened { url, foreground });
                 return 1;
             }
-            let parent_view = locked(&self.shared).parent_view;
+            let parent_view = locked(&self.shared).parent_view.addr();
             // The popup's own page: hidden at zero size until the host tabs
             // it, with no pending URL (CEF is already navigating it — see
             // `new_popup_shared`). Its client is swapped in below so the
@@ -2351,7 +2390,7 @@ wrap_window_delegate! {
                 let mut s = locked(&self.shared);
                 s.window = Some(window.clone());
                 s.child_view = window.window_handle() as usize;
-                (s.parent_view, s.child_view)
+                (s.parent_view.addr(), s.child_view)
             };
             if child != 0 {
                 // Safety: the page's live root view, main thread, no lock held.
@@ -2451,7 +2490,7 @@ impl CefBackend {
         crate::runtime::ensure_initialized()?;
 
         let page: Page = Arc::new(Mutex::new(Shared {
-            parent_view,
+            parent_view: HostView::hold(parent_view),
             bounds: (origin, size),
             visible: true,
             pending_url: Some(url.to_owned()),
@@ -2643,6 +2682,23 @@ impl WebBackend for CefBackend {
         true
     }
 
+    fn set_host(&mut self, window: &gpui::Window) {
+        let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
+        let RawWindowHandle::AppKit(handle) = handle.as_raw() else { return };
+        let view = handle.ns_view.as_ptr() as usize;
+        let changed = {
+            let mut s = locked(&self.page);
+            let changed = s.parent_view.addr() != view;
+            if changed {
+                s.parent_view = HostView::hold(view);
+            }
+            changed
+        };
+        if changed {
+            place(&self.page);
+        }
+    }
+
     fn set_bounds(&mut self, origin: (f32, f32), size: (f32, f32)) {
         let changed = {
             let mut s = locked(&self.page);
@@ -2715,7 +2771,7 @@ impl WebBackend for CefBackend {
     fn set_focused(&mut self, focused: bool) {
         let (host, parent, child) = {
             let s = locked(&self.page);
-            (s.browser.as_ref().and_then(|b| b.host()), s.parent_view, s.child_view)
+            (s.browser.as_ref().and_then(|b| b.host()), s.parent_view.addr(), s.child_view)
         };
         if focused && child != 0 {
             // Safety: the page window's live root view, main thread; lock released.
@@ -3160,7 +3216,7 @@ mod tests {
         assert!(shared.pending_url.is_none());
         assert!(!shared.ready);
         assert!(!shared.visible);
-        assert_eq!(shared.parent_view, 123);
+        assert_eq!(shared.parent_view.addr(), 123);
     }
 
     fn staged(id: i32) -> (i32, QueuedPopup) {
