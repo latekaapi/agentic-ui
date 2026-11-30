@@ -564,6 +564,17 @@ impl RenderOnce for ApprovalCard {
     }
 }
 
+/// The verdict a person's own allow settles under: "Allowed once", or
+/// "Allowed for this session" when they pressed a for-this-session choice
+/// (docs/90 2.6: that press used to read "Allowed once", which promised the
+/// next like command would ask again).
+fn allowed_verdict(state: &ApprovalState) -> &'static str {
+    match state {
+        ApprovalState::AllowedForSession { .. } => "Allowed for this session",
+        _ => "Allowed once",
+    }
+}
+
 impl ApprovalCard {
     /// The quiet row an answered request leaves (docs/41 §2.4): the status
     /// glyph, the verdict, the command in mono, the result faint. Not
@@ -576,7 +587,12 @@ impl ApprovalCard {
             ApprovalState::Approving => (spinner((id.clone(), "spinner")).size(px(12.0)).fluid(cx).into_any_element(), "Approving…".into(), None),
             ApprovalState::AllowedOnce { exit_code, duration_ms } => (
                 status_check(p.success).into_any_element(),
-                if policy { resolution_title(self.resolved_by.unwrap_or(ResolvedBy::User), true).into() } else { "Allowed once".into() },
+                if policy { resolution_title(self.resolved_by.unwrap_or(ResolvedBy::User), true).into() } else { allowed_verdict(&self.state).into() },
+                Some(format!("· exit {exit_code} · {}", duration_label(*duration_ms))),
+            ),
+            ApprovalState::AllowedForSession { exit_code, duration_ms } => (
+                status_check(p.success).into_any_element(),
+                allowed_verdict(&self.state).into(),
                 Some(format!("· exit {exit_code} · {}", duration_label(*duration_ms))),
             ),
             ApprovalState::Denied => (
@@ -605,7 +621,14 @@ impl ApprovalCard {
 
 #[cfg(test)]
 mod tests {
-    use super::cancelled_verdict;
+    use super::{allowed_verdict, cancelled_verdict};
+    use aui_protocol::ApprovalState;
+
+    #[test]
+    fn an_allow_for_the_session_says_so() {
+        assert_eq!(allowed_verdict(&ApprovalState::AllowedForSession { exit_code: 0, duration_ms: 1 }), "Allowed for this session");
+        assert_eq!(allowed_verdict(&ApprovalState::AllowedOnce { exit_code: 0, duration_ms: 1 }), "Allowed once");
+    }
 
     #[test]
     fn a_cancelled_request_reads_not_run_with_its_reason() {
