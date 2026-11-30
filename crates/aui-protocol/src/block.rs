@@ -497,6 +497,16 @@ pub enum ApprovalState {
         /// How long the command took, in milliseconds.
         duration_ms: u64,
     },
+    /// Approved for the rest of the session and finished: the person
+    /// pressed a "for this session" choice, so the agent will not ask again
+    /// for this (or its like) until the session ends. The face says so
+    /// ("Allowed for this session"), never "Allowed once".
+    AllowedForSession {
+        /// Process exit code.
+        exit_code: i32,
+        /// How long the command took, in milliseconds.
+        duration_ms: u64,
+    },
     /// The person said no; the agent will try another approach.
     Denied,
     /// A remembered rule matched, so nothing was asked.

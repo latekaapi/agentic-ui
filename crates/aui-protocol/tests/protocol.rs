@@ -159,6 +159,15 @@ fn approval_transitions_allow_once() {
 }
 
 #[test]
+fn an_allow_for_the_session_is_its_own_state_on_the_wire() {
+    let state = ApprovalState::AllowedForSession { exit_code: 0, duration_ms: 420 };
+    let json = serde_json::to_value(&state).unwrap();
+    assert_eq!(json, serde_json::json!({"kind": "allowed_for_session", "exit_code": 0, "duration_ms": 420}));
+    assert_eq!(serde_json::from_value::<ApprovalState>(json).unwrap(), state);
+    assert_ne!(state, ApprovalState::AllowedOnce { exit_code: 0, duration_ms: 420 });
+}
+
+#[test]
 fn approval_transitions_always_and_deny() {
     let mut approval = aui_protocol::sample::approvals().remove(0);
     assert!(approval.decide_approval(ApprovalDecision::Always, Some("apt install *".into())));

@@ -521,6 +521,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::approval::build,
     },
     Entry {
+        id: "transcript/approval-session",
+        group: "Transcript",
+        title: "Allowed for this session",
+        subtitle: "The face a This session press settles under, beside Allowed once",
+        width: 760.0,
+        height: 300.0,
+        theme: CardTheme::Both,
+        build: crate::cards::approval_session::build,
+    },
+    Entry {
         id: "transcript/question-plan-todo",
         group: "Transcript",
         title: "Question, plan and todo cards",

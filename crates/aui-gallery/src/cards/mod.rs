@@ -3,6 +3,7 @@
 pub mod activity;
 pub mod anchored;
 pub mod approval;
+pub mod approval_session;
 pub mod attachments;
 pub mod browse_agent;
 pub mod browse_field;
