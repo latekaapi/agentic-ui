@@ -392,9 +392,10 @@ pub fn build_import_preview(_window: &mut Window, _cx: &mut App) -> AnyElement {
     .into_any_element()
 }
 
-/// `skills/catalog` (harness docs/85 16.2): one row per skill across
-/// providers — where it lives and each provider's own switch, or "pasted"
-/// for a provider that loads no skill folder.
+/// `skills/catalog` (harness docs/85 16.2, docs/90 4.5): one row per skill
+/// across providers, every provider on every row — its own switch,
+/// "pasted" for a provider that loads no skill folder, "not seen" with the
+/// reason under the description, "built in" for a provider's own skill.
 pub fn build_catalog(_window: &mut Window, cx: &mut App) -> AnyElement {
     use aui::skills::{catalog_row, CatalogProvider, CatalogReach, CatalogRowModel};
     let p = cx.aui().colors;
@@ -403,6 +404,7 @@ pub fn build_catalog(_window: &mut Window, cx: &mut App) -> AnyElement {
         catalog_row(CatalogRowModel { id: id.to_owned().into(), name: name.to_owned().into(), description: desc.to_owned().into(), place: place.to_owned().into(), providers })
     };
     let muse = || prov("muse", "Muse", CatalogReach::Pasted);
+    let not_seen = |why: &str| CatalogReach::NotSeen { reason: why.to_owned().into() };
     gpui_kit::base::v_flex()
         .w(gpui::px(860.0))
         .p(gpui::px(aui_tokens::scale::SP_6))
@@ -410,10 +412,13 @@ pub fn build_catalog(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(row("shared-review", "review-pr", "Review a pull request against the team checklist", "~/.agents/skills",
             vec![prov("claude-code", "Claude Code", CatalogReach::Loads { on: true }), prov("codex", "Codex", CatalogReach::Loads { on: false }), muse()]))
         .child(div().h(gpui::px(1.0)).w_full().bg(p.line))
-        .child(row("deploy", "deploy", "Ship the web app to staging", ".agents/skills",
-            vec![prov("codex", "Codex", CatalogReach::Loads { on: true }), muse()]))
-        .child(div().h(gpui::px(1.0)).w_full().bg(p.line))
         .child(row("claude-notes", "release-notes", "Draft release notes from the merged PRs", "~/.claude/skills",
-            vec![prov("claude-code", "Claude Code", CatalogReach::Loads { on: true }), muse()]))
+            vec![prov("claude-code", "Claude Code", CatalogReach::Loads { on: true }), prov("codex", "Codex", CatalogReach::Loads { on: true }), muse()]))
+        .child(div().h(gpui::px(1.0)).w_full().bg(p.line))
+        .child(row("repo-lint", "lint-fix", "Fix lint errors the project's way", ".claude/skills",
+            vec![prov("claude-code", "Claude Code", CatalogReach::Loads { on: true }), prov("codex", "Codex", not_seen("Codex reads this project's .agents/skills and .codex/skills. Move the skill to .agents/skills to share it.")), muse()]))
+        .child(div().h(gpui::px(1.0)).w_full().bg(p.line))
+        .child(row("imagegen", "imagegen", "Generate or edit images", "built into Codex",
+            vec![prov("claude-code", "Claude Code", not_seen("Built into Codex.")), prov("codex", "Codex", CatalogReach::BuiltIn), prov("muse", "Muse", not_seen("Built into Codex."))]))
         .into_any_element()
 }

@@ -2,7 +2,10 @@
 //! the skill's name and description, where it lives, and a switch per
 //! provider that sees it — each provider's own switch, so one can be off
 //! for Codex and on for Claude Code. A provider that loads no skill folder
-//! reads "pasted" instead of a switch: the skill reaches it as text.
+//! reads "pasted" instead of a switch: the skill reaches it as text. A
+//! provider that cannot see the skill reads "not seen", its reason on the
+//! row (harness docs/90 4.5); a provider's own built-in reads "built in",
+//! with no switch.
 
 use std::rc::Rc;
 
@@ -22,6 +25,13 @@ pub enum CatalogReach {
     },
     /// It loads no skill folder: the `/` menu pastes the skill in.
     Pasted,
+    /// It cannot see the skill; `reason` says why, in its own words.
+    NotSeen {
+        /// Why, one sentence (drawn under the description).
+        reason: SharedString,
+    },
+    /// The provider's own built-in skill: listed, never switched.
+    BuiltIn,
 }
 
 /// One provider on a row.
@@ -61,6 +71,19 @@ pub struct CatalogIntent {
     pub on: bool,
 }
 
+/// The row's "not seen" reasons, each once, in provider order.
+pub fn not_seen_reasons(providers: &[CatalogProvider]) -> Vec<SharedString> {
+    let mut out: Vec<SharedString> = Vec::new();
+    for provider in providers {
+        if let CatalogReach::NotSeen { reason } = &provider.reach {
+            if !out.contains(reason) {
+                out.push(reason.clone());
+            }
+        }
+    }
+    out
+}
+
 type Handler = Rc<dyn Fn(CatalogIntent, &mut Window, &mut App)>;
 
 /// The row. Build with [`catalog_row`].
@@ -90,8 +113,9 @@ impl RenderOnce for CatalogRow {
         let mut reach = h_flex().flex_none().gap(px(scale::SP_4)).items_center();
         for provider in &m.providers {
             let cell = h_flex().gap(px(scale::SP_2)).items_center().child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(provider.name.clone()));
-            let cell = match provider.reach {
+            let cell = match &provider.reach {
                 CatalogReach::Loads { on } => {
+                    let on = *on;
                     let label = format!("{} for {}", m.name, provider.name);
                     record_ax_label(&label);
                     let handler = self.on_intent.clone();
@@ -107,6 +131,20 @@ impl RenderOnce for CatalogRow {
                     )
                 }
                 CatalogReach::Pasted => cell.child(div().role_in(TextRole::Caption, cx).text_color(p.ink_4).child("pasted")),
+                CatalogReach::NotSeen { reason } => {
+                    let label = format!("{} not seen by {}. {}", m.name, provider.name, reason);
+                    record_ax_label(&label);
+                    cell.child(
+                        div()
+                            .id(ElementId::Name(SharedString::from(format!("catalog-{}-{}-not-seen", m.id, provider.id))))
+                            .role(gpui::Role::Label)
+                            .aria_label(label)
+                            .role_in(TextRole::Caption, cx)
+                            .text_color(p.ink_4)
+                            .child("not seen"),
+                    )
+                }
+                CatalogReach::BuiltIn => cell.child(div().role_in(TextRole::Caption, cx).text_color(p.ink_4).child("built in")),
             };
             reach = reach.child(cell);
         }
@@ -121,8 +159,24 @@ impl RenderOnce for CatalogRow {
                     .min_w(px(0.0))
                     .gap(px(scale::SP_1))
                     .child(h_flex().gap(px(scale::SP_2)).items_center().child(div().role_in(TextRole::Body, cx).text_color(p.ink).child(m.name.clone())).child(div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(m.place.clone())))
-                    .when(!m.description.is_empty(), |d| d.child(div().truncate().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(m.description.clone()))),
+                    .when(!m.description.is_empty(), |d| d.child(div().truncate().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(m.description.clone())))
+                    .children(not_seen_reasons(&m.providers).into_iter().map(|reason| div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(reason))),
             )
             .child(reach)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// harness docs/90 4.5: a reason two providers share is drawn once.
+    #[test]
+    fn each_not_seen_reason_is_drawn_once() {
+        let prov = |id: &str, reach: CatalogReach| CatalogProvider { id: id.to_owned().into(), name: id.to_owned().into(), reach };
+        let why = |text: &str| CatalogReach::NotSeen { reason: text.to_owned().into() };
+        let providers = vec![prov("claude-code", why("Built into Codex.")), prov("codex", CatalogReach::BuiltIn), prov("muse", why("Built into Codex.")), prov("acp", why("Other."))];
+        assert_eq!(not_seen_reasons(&providers), vec![SharedString::from("Built into Codex."), SharedString::from("Other.")]);
+        assert!(not_seen_reasons(&[prov("codex", CatalogReach::Loads { on: true }), prov("muse", CatalogReach::Pasted)]).is_empty());
     }
 }
