@@ -497,7 +497,7 @@ pub fn markdown_view(id: impl Into<ElementId>, source: impl Into<SharedString>, 
         .pt(px(16.0))
         .px(px(20.0))
         .pb(px(24.0))
-        .child(crate::transcript::markdown(id, source, style).settled(true))
+        .child(crate::transcript::markdown(id, source, style).settled(true).commonmark_breaks(true))
 }
 
 /// The preview's loading body (docs/43 §2.5): the gutter and line bars at the

@@ -182,6 +182,54 @@ pub enum TableAlign {
     Right,
 }
 
+/// What a list item is marked with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListMarker {
+    /// A bullet: `•` at the top level, `◦` below it.
+    Bullet,
+    /// An ordered item's number.
+    Number(u64),
+}
+
+/// One list item: its words, how deep it sits (0 = the list's own items,
+/// 1 = a sub-list under one of them …) and its marker. A sub-list of the
+/// other kind keeps its own markers (`1.` under `-` and the reverse).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListItem {
+    /// 0 for the list's own items; one more per sub-list.
+    pub depth: u8,
+    /// Bullet or number.
+    pub marker: ListMarker,
+    /// The item's inline text.
+    pub spans: Vec<Span>,
+}
+
+impl ListItem {
+    /// The marker as drawn: `•` / `◦` or `N.`.
+    pub fn marker_text(&self) -> String {
+        match self.marker {
+            ListMarker::Bullet if self.depth == 0 => "•".to_string(),
+            ListMarker::Bullet => "◦".to_string(),
+            ListMarker::Number(n) => format!("{n}."),
+        }
+    }
+
+    /// The marker a copy writes before the item's text: two spaces per
+    /// level, then `- ` or `N. `.
+    fn copy_marker(&self) -> String {
+        let indent = "  ".repeat(self.depth as usize);
+        match self.marker {
+            ListMarker::Bullet => format!("{indent}- "),
+            ListMarker::Number(n) => format!("{indent}{n}. "),
+        }
+    }
+}
+
+/// How deep a sub-list draws before it stops indenting further: past this a
+/// deeper item sits at the deepest indent (its marker still says it is an
+/// item), so an adversarial ladder cannot push text off the column.
+const LIST_MAX_INDENT_DEPTH: u8 = 6;
+
 /// One block of a parsed transcript.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {
@@ -194,17 +242,21 @@ pub enum Block {
         /// The heading text.
         spans: Vec<Span>,
     },
-    /// A `-`/`*` list; one span vector per item. Nested blocks inside an
-    /// item are flattened to space-joined text: list items keep their words,
-    /// and full sub-block rendering would need recursive rows the transcript
-    /// never fills from model output.
-    BulletList(Vec<Vec<Span>>),
-    /// A `1.` list starting at `start`.
+    /// A `-`/`*` list, its nested lists flattened into the same item vector
+    /// in document order, each item carrying its depth and its own marker
+    /// (docs/90 7.11: a sub-list draws nested, never run into its parent's
+    /// line). Other blocks nested inside an item (a second paragraph, a
+    /// fence) are flattened to space-joined text: list items keep their
+    /// words, and full sub-block rendering would need recursive rows the
+    /// transcript never fills from model output.
+    BulletList(Vec<ListItem>),
+    /// A `1.` list starting at `start`; nested lists as in
+    /// [`Block::BulletList`].
     OrderedList {
         /// The first item's number.
         start: u64,
-        /// One span vector per item.
-        items: Vec<Vec<Span>>,
+        /// The items, nested ones included, in document order.
+        items: Vec<ListItem>,
     },
     /// A fenced or indented code block. Renders through [`code_block`], so it
     /// highlights exactly like every other code block in the transcript.
@@ -598,9 +650,13 @@ fn inline_until(events: &[Event], pos: &mut usize, end: &TagEnd, nested: u8) -> 
                 *pos += 1;
                 push_frag(&mut out, Frag::Span(code_span(code)));
             }
+            // A single newline is a line break (docs/90 7.11, F-036,
+            // F-102): chat text is not hard-wrapped prose, and a poem, an
+            // address or a pasted table keeps its lines. A document opts back
+            // into CommonMark's joining space ([`Markdown::commonmark_breaks`]).
             Event::SoftBreak => {
                 *pos += 1;
-                push_frag(&mut out, Frag::Span(Span::Text(" ".to_string())));
+                push_frag(&mut out, Frag::Span(Span::Text("\n".to_string())));
             }
             Event::HardBreak => {
                 *pos += 1;
@@ -635,6 +691,12 @@ fn inline_until(events: &[Event], pos: &mut usize, end: &TagEnd, nested: u8) -> 
                 }
                 out.extend(inline_until(events, pos, &TagEnd::Paragraph, nested + 1));
             }
+            // A sub-list inside a list item: hand back to `list_items`,
+            // which draws it nested (docs/90 7.11). Past the nesting cap it
+            // flattens to words like any other block below.
+            Event::Start(Tag::List(_)) if *end == TagEnd::Item && nested <= MAX_NESTING => {
+                return out;
+            }
             Event::Start(Tag::CodeBlock(_)) => {
                 *pos += 1;
                 let text = flatten_until(events, pos, &TagEnd::CodeBlock);
@@ -654,6 +716,63 @@ fn inline_until(events: &[Event], pos: &mut usize, end: &TagEnd, nested: u8) -> 
         }
     }
     out
+}
+
+/// Collects one list's items into `items` (the list's `Start` already
+/// consumed, its `End` consumed on return), recursing into sub-lists at
+/// `depth + 1` so they follow their parent item in document order. Text an
+/// item carries after its sub-list (a loose item's closing paragraph) joins
+/// the parent item's words. An empty item with no sub-list is dropped, as
+/// before nesting existed; numbering counts only the items kept.
+fn list_items(
+    events: &[Event],
+    pos: &mut usize,
+    first: Option<u64>,
+    depth: u8,
+    nested: u8,
+    items: &mut Vec<ListItem>,
+) {
+    let mut number = first;
+    while let Some(event) = events.get(*pos) {
+        match event {
+            Event::Start(Tag::Item) => {
+                *pos += 1;
+                let spans = frag_spans(inline_until(events, pos, &TagEnd::Item, nested));
+                let marker = number.map_or(ListMarker::Bullet, ListMarker::Number);
+                let parent = items.len();
+                items.push(ListItem { depth, marker, spans });
+                // `inline_until` stops in front of a sub-list (and consumes
+                // the item's end otherwise): after the end, the next event
+                // is a sibling or the list's end, never a list start.
+                while let Some(Event::Start(Tag::List(sub))) = events.get(*pos) {
+                    *pos += 1;
+                    list_items(events, pos, *sub, depth.saturating_add(1), nested + 1, items);
+                    let rest = frag_spans(inline_until(events, pos, &TagEnd::Item, nested));
+                    if !rest.is_empty() {
+                        let spans = &mut items[parent].spans;
+                        if !spans.is_empty() {
+                            spans.push(Span::Text(" ".to_string()));
+                        }
+                        spans.extend(rest);
+                    }
+                }
+                if items[parent].spans.is_empty() && items.len() == parent + 1 {
+                    items.pop();
+                } else {
+                    number = number.map(|n| n + 1);
+                }
+            }
+            Event::End(TagEnd::List(_)) => {
+                *pos += 1;
+                return;
+            }
+            // A blank line inside a list can surface as a stray nested
+            // event; skip it rather than end the list.
+            _ => {
+                *pos += 1;
+            }
+        }
+    }
 }
 
 /// Splits a paragraph's fragments into blocks: text runs stay a paragraph,
@@ -796,34 +915,12 @@ pub(super) fn blocks_until(events: &[Event], pos: &mut usize, end: Option<&TagEn
                 let text = text.strip_suffix('\n').unwrap_or(&text).to_string();
                 blocks.push(Block::CodeBlock { lang, text });
             }
-            Event::Start(Tag::List(ordered)) => {
-                let start = (*ordered).unwrap_or(1);
-                let ordered = ordered.is_some();
+            Event::Start(Tag::List(first)) => {
+                let start = (*first).unwrap_or(1);
+                let ordered = first.is_some();
                 *pos += 1;
                 let mut items = Vec::new();
-                while let Some(event) = events.get(*pos) {
-                    match event {
-                        Event::Start(Tag::Item) => {
-                            *pos += 1;
-                            let frags = inline_until(events, pos, &TagEnd::Item, nested);
-                            let spans = frag_spans(frags);
-                            if !spans.is_empty() {
-                                items.push(spans);
-                            }
-                        }
-                        Event::End(found) => {
-                            *pos += 1;
-                            if *found == TagEnd::List(ordered) {
-                                break;
-                            }
-                        }
-                        // A blank line inside a list can surface as a stray
-                        // nested event; skip it rather than end the list.
-                        _ => {
-                            *pos += 1;
-                        }
-                    }
-                }
+                list_items(events, pos, *first, 0, nested, &mut items);
                 if !items.is_empty() {
                     if ordered {
                         blocks.push(Block::OrderedList { start, items });
@@ -935,7 +1032,7 @@ pub(super) fn blocks_until(events: &[Event], pos: &mut usize, end: Option<&TagEn
                         }
                         Event::SoftBreak => {
                             *pos += 1;
-                            push_frag(&mut frags, Frag::Span(Span::Text(" ".to_string())));
+                            push_frag(&mut frags, Frag::Span(Span::Text("\n".to_string())));
                         }
                         Event::HardBreak => {
                             *pos += 1;
@@ -978,6 +1075,25 @@ fn level_as_heading(level: u8) -> pulldown_cmark::HeadingLevel {
 /// memoises this across frames.
 pub fn parse_markdown(source: &str) -> Vec<Block> {
     let events: Vec<Event> = Parser::new_ext(source, parser_options()).collect();
+    let mut pos = 0;
+    blocks_until(&events, &mut pos, None, 0)
+}
+
+/// Parses `source` as a document: [`parse_markdown`], except a soft break (a
+/// single newline inside a paragraph) joins its lines with a space, as
+/// CommonMark specifies, so a hard-wrapped README reads as paragraphs. The
+/// chat parse draws it as a line break instead. A settled whole-JSON source
+/// still draws as one `json` code block.
+pub fn parse_markdown_document(source: &str) -> Vec<Block> {
+    if let Some(pretty) = aui_protocol::json::pretty_json_document(source) {
+        return vec![Block::CodeBlock { lang: Some("json".into()), text: pretty }];
+    }
+    let events: Vec<Event> = Parser::new_ext(source, parser_options())
+        .map(|event| match event {
+            Event::SoftBreak => Event::Text(" ".into()),
+            other => other,
+        })
+        .collect();
     let mut pos = 0;
     blocks_until(&events, &mut pos, None, 0)
 }
@@ -1025,6 +1141,12 @@ fn blocks_for(source: &str, settled: bool) -> Arc<Vec<Block>> {
         });
     }
     parsed_blocks(source)
+}
+
+/// [`parse_markdown_document`], memoised under its own scope: what a view
+/// with [`Markdown::commonmark_breaks`] paints and copies from.
+fn document_blocks(source: &str) -> Arc<Vec<Block>> {
+    PARSED.get_or_insert("document", source, parse_markdown_document)
 }
 
 /// The memo behind [`parsed_markdown`].
@@ -1412,19 +1534,8 @@ fn inline_element(
         .into_any_element()
 }
 
-/// Renders one list item row: a fixed marker cell plus the item text.
-fn list_item(
-    marker: String,
-    spans: &[Span],
-    style: &ProseStyle,
-    id: ElementId,
-    key: SelectionKey,
-    sel: &SelCtx,
-) -> gpui::AnyElement {
-    list_item_marked(marker, style.ink, spans, style, id, key, sel)
-}
-
-/// [`list_item`] with the marker in `marker_ink` (ordered markers are muted).
+/// Renders one list item row: a fixed marker cell in `marker_ink` (ordered
+/// markers are muted) plus the item text.
 fn list_item_marked(
     marker: String,
     marker_ink: Hsla,
@@ -1646,34 +1757,26 @@ fn render_block(
                 .child(body)
                 .into_any_element()
         }
-        Block::BulletList(items) => {
+        Block::BulletList(items) | Block::OrderedList { items, .. } => {
+            let ordered = matches!(block, Block::OrderedList { .. });
             let mut list = v_flex().w_full().gap(px(LIST_ITEM_GAP));
             for (n, item) in items.iter().enumerate() {
-                list = list.child(list_item(
-                    "•".to_string(),
-                    item,
+                // Ordered markers are muted, bullets keep the ink.
+                let marker_ink = match item.marker {
+                    ListMarker::Number(_) => palette.fg_muted,
+                    ListMarker::Bullet => style.ink,
+                };
+                let row = list_item_marked(
+                    item.marker_text(),
+                    marker_ink,
+                    &item.spans,
                     style,
                     block_item_id(id, index, "li", n),
-                    SelectionKey::list_item(&sel.prefix, index, false, n),
+                    SelectionKey::list_item(&sel.prefix, index, ordered, n),
                     sel,
-                ));
-            }
-            list.into_any_element()
-        }
-        Block::OrderedList { start, items } => {
-            let mut list = v_flex().w_full().gap(px(LIST_ITEM_GAP));
-            let mut muted = *style;
-            muted.ink = palette.fg_muted;
-            for (n, item) in items.iter().enumerate() {
-                list = list.child(list_item_marked(
-                    format!("{}.", start + n as u64),
-                    muted.ink,
-                    item,
-                    style,
-                    block_item_id(id, index, "li", n),
-                    SelectionKey::list_item(&sel.prefix, index, true, n),
-                    sel,
-                ));
+                );
+                let depth = item.depth.min(LIST_MAX_INDENT_DEPTH);
+                list = list.child(div().w_full().pl(px(LIST_INDENT * f32::from(depth))).child(row));
             }
             list.into_any_element()
         }
@@ -1896,6 +1999,8 @@ pub struct Markdown {
     on_code_action: Option<FenceCodeHandler>,
     image_root: Option<SharedString>,
     settled: bool,
+    /// Soft breaks join with a space ([`Markdown::commonmark_breaks`]).
+    document: bool,
     find: Option<Rc<Vec<super::find::FindMark>>>,
 }
 
@@ -1918,6 +2023,7 @@ pub fn markdown(
         on_code_action: None,
         image_root: None,
         settled: false,
+        document: false,
         find: None,
     }
 }
@@ -1932,6 +2038,26 @@ impl Markdown {
     pub fn settled(mut self, settled: bool) -> Self {
         self.settled = settled;
         self
+    }
+
+    /// Draws `source` as a document: a single newline inside a paragraph
+    /// joins its lines with a space (CommonMark), so a hard-wrapped file
+    /// reads as paragraphs — the file preview's Markdown. Unset (the
+    /// default, every chat surface) a single newline is a line break: a
+    /// person's pasted lines and a model's poem keep their shape. A
+    /// document view is settled (a whole-JSON file draws as code).
+    pub fn commonmark_breaks(mut self, document: bool) -> Self {
+        self.document = document;
+        self
+    }
+
+    /// The blocks this view paints and copies from.
+    fn view_blocks(&self) -> Arc<Vec<Block>> {
+        if self.document {
+            document_blocks(&self.source)
+        } else {
+            blocks_for(&self.source, self.settled)
+        }
     }
 
     /// Click handler for links: the argument is the clicked range's target.
@@ -2024,7 +2150,7 @@ impl Markdown {
     /// app. Reads the same settled-aware blocks the view paints, so a
     /// settled whole-JSON message copies from the drawn code.
     pub fn selected_text(&self, selection: &TextSelection) -> Option<String> {
-        selected_text_in_blocks(&blocks_for(&self.source, self.settled), selection)
+        selected_text_in_blocks(&self.view_blocks(), selection)
     }
 
     /// Copies the selected text across `selection`'s cells in document order;
@@ -2032,7 +2158,7 @@ impl Markdown {
     /// ⌘C when it holds a span; the keybinding stays with the app. Settled-
     /// aware like [`selected_text`](Self::selected_text).
     pub fn span_selected_text(&self, selection: &MessageSelection) -> Option<String> {
-        selected_span_text(&blocks_for(&self.source, self.settled), selection)
+        selected_span_text(&self.view_blocks(), selection)
     }
 }
 
@@ -2136,19 +2262,12 @@ fn walk_units<'a>(
                     CellContent::Spans(spans),
                 );
             }
-            Block::BulletList(items) => {
+            Block::BulletList(items) | Block::OrderedList { items, .. } => {
+                let ordered = matches!(block, Block::OrderedList { .. });
                 for (n, item) in items.iter().enumerate() {
                     f(
-                        SelectionKey::list_item(prefix, index, false, n),
-                        CellContent::Spans(item),
-                    );
-                }
-            }
-            Block::OrderedList { items, .. } => {
-                for (n, item) in items.iter().enumerate() {
-                    f(
-                        SelectionKey::list_item(prefix, index, true, n),
-                        CellContent::Spans(item),
+                        SelectionKey::list_item(prefix, index, ordered, n),
+                        CellContent::Spans(&item.spans),
                     );
                 }
             }
@@ -2243,27 +2362,16 @@ fn walk_slices(blocks: &[Block], prefix: &str, quote: usize, out: &mut Vec<Slice
             Block::Heading { spans, .. } => {
                 prose_cell(out, SelectionKey::heading(prefix, index), spans, quote, None, None);
             }
-            Block::BulletList(items) => {
+            Block::BulletList(items) | Block::OrderedList { items, .. } => {
+                let ordered = matches!(block, Block::OrderedList { .. });
                 for (n, item) in items.iter().enumerate() {
                     prose_cell(
                         out,
-                        SelectionKey::list_item(prefix, index, false, n),
-                        item,
+                        SelectionKey::list_item(prefix, index, ordered, n),
+                        &item.spans,
                         quote,
                         Some(index),
-                        Some("- ".to_string()),
-                    );
-                }
-            }
-            Block::OrderedList { start, items } => {
-                for (n, item) in items.iter().enumerate() {
-                    prose_cell(
-                        out,
-                        SelectionKey::list_item(prefix, index, true, n),
-                        item,
-                        quote,
-                        Some(index),
-                        Some(format!("{}. ", start + n as u64)),
+                        Some(item.copy_marker()),
                     );
                 }
             }
@@ -2449,7 +2557,7 @@ impl RenderOnce for Markdown {
         let palette = cx.aui().colors;
         // Settled whole-JSON messages paint one `json` code block; streaming
         // messages always paint plain markdown (see `Markdown::settled`).
-        let blocks = blocks_for(&self.source, self.settled);
+        let blocks = self.view_blocks();
         // Span mode is on when the app holds a span or listens for span
         // events; the order walk is keys only (no shaping), so this adds no
         // layout work beyond what the legacy path already does per frame.
@@ -2538,6 +2646,70 @@ mod tests {
             &vec![TableAlign::Left, TableAlign::Center, TableAlign::Right]
         );
         assert_eq!(header[0], vec![Span::Text("a".into())]);
+    }
+
+    /// docs/90 7.11 (F-102): a single newline inside an answer paragraph is
+    /// a line break — the limerick keeps its five lines.
+    #[test]
+    fn a_single_newline_is_a_line_break() {
+        let text = |blocks: &[Block]| match blocks {
+            [Block::Paragraph(spans)] => spans_text(spans),
+            other => panic!("expected one paragraph, got {other:?}"),
+        };
+        let blocks = parse_markdown("There once was a cat\nwho wrote code\nall day");
+        assert_eq!(text(&blocks), "There once was a cat\nwho wrote code\nall day");
+        // A document (the file preview) keeps CommonMark's joining space.
+        assert_eq!(text(&parse_markdown_document("A hard-wrapped\nparagraph.")), "A hard-wrapped paragraph.");
+        // Copy reads the same line break the view draws.
+        let src = "line one\nline two";
+        let all = message_select_all(src).expect("a cell");
+        assert_eq!(message_selected_text(src, &all).as_deref(), Some("line one\nline two"));
+    }
+
+    fn list_shape(blocks: &[Block]) -> Vec<(u8, String, String)> {
+        let items = match &blocks[0] {
+            Block::BulletList(items) | Block::OrderedList { items, .. } => items,
+            other => panic!("expected a list, got {other:?}"),
+        };
+        items.iter().map(|item| (item.depth, item.marker_text(), spans_text(&item.spans))).collect()
+    }
+
+    /// docs/90 7.11 (F-103): Codex's bullet answer with a 2-space sub-list
+    /// draws the sub-items nested under their parent, never run into its
+    /// line ("**Introduction**Streets are …").
+    #[test]
+    fn a_two_space_sub_list_draws_nested() {
+        let blocks = parse_markdown("- **Introduction**\n  - Streets are busy\n  - Cars honk\n- **Body**\n  - More");
+        assert_eq!(blocks.len(), 1, "{blocks:?}");
+        assert_eq!(
+            list_shape(&blocks),
+            vec![
+                (0, "•".into(), "Introduction".into()),
+                (1, "◦".into(), "Streets are busy".into()),
+                (1, "◦".into(), "Cars honk".into()),
+                (0, "•".into(), "Body".into()),
+                (1, "◦".into(), "More".into()),
+            ]
+        );
+    }
+
+    /// A 4-space sub-list under a numbered item nests too, and keeps its own
+    /// kind of marker; the parent's numbering carries on after it.
+    #[test]
+    fn a_four_space_sub_list_draws_nested_with_its_own_markers() {
+        let blocks = parse_markdown("1. First\n    - a\n        1. deep\n2. Second\n\n    tail words");
+        assert_eq!(
+            list_shape(&blocks),
+            vec![
+                (0, "1.".into(), "First".into()),
+                (1, "◦".into(), "a".into()),
+                (2, "1.".into(), "deep".into()),
+                (0, "2.".into(), "Second tail words".into()),
+            ]
+        );
+        // Copy writes the nesting back as indentation.
+        let all = message_select_all("- a\n  - b").expect("cells");
+        assert_eq!(message_selected_text("- a\n  - b", &all).as_deref(), Some("- a\n  - b"));
     }
 
     #[test]
