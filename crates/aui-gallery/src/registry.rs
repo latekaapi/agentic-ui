@@ -541,6 +541,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::approval_session::build,
     },
     Entry {
+        id: "transcript/lines-nesting",
+        group: "Transcript",
+        title: "Lines and nesting",
+        subtitle: "A pasted table and a limerick keep their lines, sub-lists draw nested, a long message clamps with Show all",
+        width: 760.0,
+        height: 1040.0,
+        theme: CardTheme::Both,
+        build: crate::cards::lines_nesting::build,
+    },
+    Entry {
         id: "transcript/question-plan-todo",
         group: "Transcript",
         title: "Question, plan and todo cards",

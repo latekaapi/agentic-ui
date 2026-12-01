@@ -22,7 +22,7 @@ use std::rc::Rc;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
-use crate::interact::paint::PaintHover;
+use crate::interact::paint::{PaintHover, PaintStates, StatePaint};
 use crate::transcript::{caret_top_in_line, ProseStyle, CARET_H, CARET_MARGIN_LEFT, CARET_W};
 use crate::transcript::{LinkTarget, MessageSelection, SelectionHandler, SpanEvent, SpanHandler, TextSelection, last_block_runs, markdown, markdown_selected_text, markdown_selected_text_settled, message_selected_text, message_selected_text_settled, CodeBlockAction, LinkHandler};
 use gpui_kit::base::{h_flex, v_flex};
@@ -67,6 +67,15 @@ const PIN: f32 = 18.0;
 /// (docs/83 §2.4, the owner's reading scale of 2026-10-14), paragraphs 16
 /// apart.
 const PARAGRAPH_GAP: f32 = 16.0;
+/// A person's message longer than this many lines draws clamped (docs/90
+/// 7.4, F-083): [`USER_CLAMP_LINES`] lines of it, then "Show all · N lines".
+pub const USER_CLAMP_AT: usize = 16;
+/// How many lines a clamped message shows.
+pub const USER_CLAMP_LINES: usize = 12;
+/// The clamp's toggle row: its height, gap and glyph.
+const CLAMP_ROW_H: f32 = 28.0;
+const CLAMP_ROW_GAP: f32 = 4.0;
+const CLAMP_GLYPH: f32 = 12.0;
 /// Under an answer, on hover: one copy button 8 below, the footer 10 below it.
 const COPY_TOP: f32 = 8.0;
 const FOOTER_TOP: f32 = 10.0;
@@ -741,6 +750,14 @@ impl RenderOnce for UserTurn {
             // An annotation batch is wide: the bubble takes the column.
             bubble = bubble.w_full().child(annotation_body(&p, &id, batch, 600.0));
         } else {
+            // A long message clamps to its first lines with "Show all · N
+            // lines" (docs/90 7.4); expanded, "Show less" folds it again.
+            // The choice is the element's own state, per turn id. A find
+            // landing in the message shows it whole, so a match is never
+            // hidden under the clamp.
+            let lines = self.markdown.lines().count();
+            let expanded = (lines > USER_CLAMP_AT).then(|| window.use_keyed_state((id.clone(), "show-all"), cx, |_, _| false));
+            let clamped = expanded.as_ref().is_some_and(|state| !*state.read(cx)) && self.find.is_none();
             bubble = bubble.child({
                 let mut body = markdown((id.clone(), "text"), self.markdown.clone(), prose_style(&p, p.surface_4, p.accent_ink));
                 // A user message is complete by definition: a settled
@@ -761,8 +778,38 @@ impl RenderOnce for UserTurn {
                 if let Some(on_span) = self.on_span.clone() {
                     body = body.on_span_event(move |event, window, cx| on_span(event, window, cx));
                 }
-                body
+                let lh = f32::from(TextRole::Read.line_height());
+                div()
+                    .w_full()
+                    .when(clamped, |d| d.max_h(px(lh * USER_CLAMP_LINES as f32)).overflow_hidden())
+                    .child(body)
             });
+            if let (Some(state), false) = (expanded, self.find.is_some()) {
+                let open = !clamped;
+                let label = if open { "Show less".to_string() } else { format!("Show all · {lines} lines") };
+                crate::data::record_ax_label(&label);
+                bubble = bubble.child(
+                    h_flex()
+                        .id((id.clone(), "show-all"))
+                        .h(px(CLAMP_ROW_H))
+                        .gap(px(CLAMP_ROW_GAP))
+                        .items_center()
+                        .ui(TextRole::Caption)
+                        .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), &p)
+                        .cursor_pointer()
+                        .role(gpui::Role::Button)
+                        .aria_label(label.clone())
+                        .on_click(move |_, _, cx| {
+                            state.update(cx, |shown, cx| {
+                                *shown = !*shown;
+                                cx.notify();
+                            })
+                        })
+                        // The icon set has no up chevron: "Show less" is words alone.
+                        .when(!open, |row| row.child(icon(IconName::ChevronDown).size(px(CLAMP_GLYPH))))
+                        .child(label),
+                );
+            }
         }
         col = col.child(bubble);
 
