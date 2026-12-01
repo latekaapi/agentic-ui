@@ -217,8 +217,9 @@ impl ToolCard {
         self
     }
 
-    /// A web result's title was pressed: the handler gets its URL. Without
-    /// one the titles are plain text.
+    /// A web result's title was pressed: the handler gets its URL; or a
+    /// Browser card's kept screenshot was: it gets the picture's path.
+    /// Without one the titles are plain text and the picture only shows.
     pub fn on_link(mut self, f: impl Fn(String, &mut Window, &mut App) + 'static) -> Self {
         self.on_link = Some(std::rc::Rc::new(f));
         self
@@ -380,7 +381,7 @@ impl RenderOnce for ToolCard {
                 // flight; a finished capture is a settled placeholder and
                 // must not hold the frame loop open (see `browser_body`).
                 let live = matches!(self.status, ToolStatus::Pending | ToolStatus::Running);
-                Some(browser_body(&p, &id, screenshot.as_deref(), caption.as_deref(), live, window, cx).into_any_element())
+                Some(browser_body(&p, &id, screenshot.as_deref(), caption.as_deref(), live, self.on_link.clone(), window, cx).into_any_element())
             }
             ToolBody::SubAgent { turns } => Some(sub_agent_body(&p, turns).into_any_element()),
             ToolBody::Mcp { params, result_json } => Some(mcp_body(&p, params, result_json, unfolded, emit.clone()).into_any_element()),
@@ -612,7 +613,8 @@ fn web_body(p: &Palette, id: &ElementId, results: &[aui_protocol::WebResult], hi
 /// reduced motion holds it at: the ring fully expanded and nearly faded out.
 const RING_REST: f32 = 1.0;
 
-fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: Option<&str>, live: bool, window: &mut Window, cx: &mut App) -> impl IntoElement {
+#[allow(clippy::too_many_arguments)]
+fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: Option<&str>, live: bool, on_link: Option<LinkHandler>, window: &mut Window, cx: &mut App) -> impl IntoElement {
     // The ring pulses on the ease-out curve every 1.6 s — but only while the
     // call is live. `looping` requests a frame on every render for as long as
     // it is mounted, so a settled browser card left pulsing would keep the
@@ -625,9 +627,20 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
         RING_REST
     };
     let ring = if live { RING * (0.6 + 0.4 * phase) } else { RING };
+    // A kept picture opens where the host shows images (the card's link
+    // handler gets its path), like a web result's title does.
+    let shot = screenshot.map(std::path::PathBuf::from).filter(|path| path.is_file());
+    let mut tile = div().id((id.clone(), "shot")).relative();
+    if let (Some(path), Some(open)) = (shot.clone(), on_link) {
+        let label = "Open the screenshot";
+        record_ax_label(label);
+        tile = tile.cursor_pointer().role(gpui::Role::Button).aria_label(label).on_click(move |_, w, cx| {
+            cx.stop_propagation();
+            open(path.to_string_lossy().into_owned(), w, cx)
+        });
+    }
     div().w_full().child(
-        div()
-            .relative()
+        tile
             .my(px(SHOT_MARGIN_Y))
             .mx(px(SHOT_MARGIN_X))
             .h(px(SHOT_H))
@@ -636,7 +649,7 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
             .bg(p.surface_3)
             // The page's picture when the call kept one, cropped to the
             // strip from its top; the flat fill is the stand-in without one.
-            .children(screenshot.map(std::path::PathBuf::from).filter(|path| path.is_file()).map(|path| {
+            .children(shot.map(|path| {
                 div().absolute().inset_0().child(gpui::img(path).object_fit(gpui::ObjectFit::Cover).size_full())
             }))
             .child(div().absolute().inset_0().rounded(px(SHOT_RADIUS)).border_1().border_color(p.line))
