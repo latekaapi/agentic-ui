@@ -351,6 +351,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::dialog::build_modal_panel,
     },
     Entry {
+        id: "overlay/mcp-add",
+        group: "Shell",
+        title: "Add an MCP server",
+        subtitle: "Settings › MCP's sheet: name, command or URL, its values (kept in the Keychain), Cancel and Add server",
+        width: 760.0,
+        height: 620.0,
+        theme: CardTheme::Both,
+        build: crate::cards::mcp_add::build,
+    },
+    Entry {
         id: "overlay/anchored",
         group: "Shell",
         title: "Anchored trigger menus",

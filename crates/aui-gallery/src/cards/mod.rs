@@ -28,6 +28,7 @@ pub mod interact;
 pub mod login;
 pub mod markdown;
 pub mod markers;
+pub mod mcp_add;
 pub mod menus;
 pub mod motion;
 pub mod narrow_panes;
