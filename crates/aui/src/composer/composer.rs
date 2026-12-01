@@ -272,8 +272,19 @@ pub fn composer_state_rows(placeholder: impl Into<SharedString>, min_rows: usize
     // Enter submits (emits `PressEnter` + propagates, so the app sends) and
     // Shift+Enter still inserts a newline; single-line states never insert,
     // so the flag is a no-op for them.
-    TextareaState::new(window, cx).placeholder(placeholder).auto_grow(min_rows, max_rows).submit_on_enter(true)
+    //
+    // A tab stop of four (docs/90 7.4, F-036): at the textarea's default two
+    // a pasted tab after a word like "China" in a proportional face left a
+    // pixel or two, so pasted columns read as run together.
+    TextareaState::new(window, cx)
+        .placeholder(placeholder)
+        .auto_grow(min_rows, max_rows)
+        .submit_on_enter(true)
+        .tab_size(gpui_kit::base::input::TabSize { tab_size: COMPOSER_TAB_STOP, hard_tabs: false })
 }
+
+/// The composer's tab stop in spaces (docs/90 7.4).
+pub const COMPOSER_TAB_STOP: usize = 4;
 
 /// The composer. Build with [`composer`].
 #[derive(IntoElement)]
