@@ -1527,6 +1527,8 @@ thread_local! {
     /// One request context per own-sign-ins profile folder, made once (CEF's
     /// UI thread is the host's main thread).
     static PROFILES: RefCell<std::collections::HashMap<String, ProfileSlot>> = RefCell::new(std::collections::HashMap::new());
+    /// The contexts of forgotten profiles ([`forget_profile`]).
+    static FORGOTTEN: RefCell<Vec<RequestContext>> = const { RefCell::new(Vec::new()) };
 }
 
 wrap_request_context_handler! {
@@ -1603,24 +1605,29 @@ fn with_profile(name: &str, then: impl FnOnce(RequestContext) + 'static) {
     run_waiting(name);
 }
 
-/// Forgets the profile `name`: its cookies, cache and open connections go now,
-/// and this run never uses its context again. Close its pages first, and give the next page another
+/// Forgets the profile `name`: its cookies go now, and this run never uses its
+/// context again. Close its pages first, and give the next page another
 /// folder; the host removes this one.
 pub fn forget_profile(name: &str) {
     let Some(context) = PROFILES.with(|map| map.borrow_mut().remove(name)).and_then(|slot| slot.context) else { return };
-    context.clear_http_auth_credentials(None);
-    context.clear_http_cache(None);
-    context.close_all_connections(None);
-    if let Some(cookies) = context.cookie_manager(None) {
-        cookies.delete_cookies(None, None, None);
-        cookies.flush_store(None);
-    }
+    // Held until CEF shuts down: its pages may still be closing.
+    FORGOTTEN.with(|kept| kept.borrow_mut().push(context.clone()));
+    // Only the cookies: closing the connections or clearing the HTTP sign-ins
+    // with no callback crashes this CEF (`examples/profiles.rs`). Both live in memory
+    // and are never used again.
+    on_cef_ui(move || {
+        if let Some(cookies) = context.cookie_manager(None) {
+            cookies.delete_cookies(None, None, None);
+            cookies.flush_store(None);
+        }
+    });
 }
 
 /// Lets go of every profile's context, before CEF shuts down.
 pub(crate) fn release_profiles() {
     let slots = PROFILES.with(|map| std::mem::take(&mut *map.borrow_mut()));
-    drop(slots);
+    let forgotten = FORGOTTEN.with(|kept| std::mem::take(&mut *kept.borrow_mut()));
+    drop((slots, forgotten));
 }
 
 /// R4: the host's veto over sub-resource loads (ad and tracker blocking).

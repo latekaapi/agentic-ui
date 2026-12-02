@@ -71,7 +71,7 @@ fn main() {
         cx.spawn(async move |cx| {
             let ex = cx.background_executor().clone();
             ex.timer(Duration::from_millis(500)).await;
-            let mut open = |profile: Option<&'static str>, x: f32| {
+            let open = |profile: Option<&'static str>, x: f32| {
                 cx.update(|cx| {
                     win.update(cx, |_, window, _| aui_cef::CefBackend::new_at_in(&*window, &format!("http://{ADDR}/"), (x, 0.0), (300.0, 300.0), (255, 255, 255, 255), profile))
                 })
@@ -87,12 +87,21 @@ fn main() {
                 println!("PROBE {} {what}: {got}", if ok { "PASS" } else { "FAIL" });
             };
             if check {
+                expect("the profile is on disk", root.join(OWN).join("Preferences").exists().to_string(), "true");
                 expect("its own storage and cookies outlive the run", ask(&mut own, 1, READ, &ex).await, "own|kept=own; session=own");
                 expect("and the engine's own profile keeps its", ask(&mut shared, 2, READ, &ex).await, "shared|-");
+                drop(own);
+                ex.timer(Duration::from_secs(2)).await;
+                own = open(Some(OWN), 320.0);
+                expect("it opens again after its last page closed", ask(&mut own, 5, READ, &ex).await, "own|kept=own; session=own");
                 drop(own);
                 aui_cef::forget_profile(OWN);
                 own = open(Some("Agents-2"), 320.0);
                 expect("the next profile starts empty", ask(&mut own, 3, READ, &ex).await, "-|-");
+                // As Baaz does: the old folder goes while Chromium still runs.
+                ex.timer(Duration::from_secs(2)).await;
+                expect("the old folder deletes", std::fs::remove_dir_all(root.join(OWN)).is_ok().to_string(), "true");
+                ex.timer(Duration::from_secs(2)).await;
                 expect("the engine's own is untouched", ask(&mut shared, 4, READ, &ex).await, "shared|-");
             } else {
                 let write = format!("localStorage.setItem('who', 'own'); document.cookie = 'kept=own; max-age=86400'; document.cookie = 'session=own'; {READ}");
@@ -101,7 +110,6 @@ fn main() {
                 expect("and stores its own", ask(&mut shared, 3, &format!("localStorage.setItem('who', 'shared'); {READ}"), &ex).await, "shared|-");
                 expect("apart from the first", ask(&mut own, 4, READ, &ex).await, "own|kept=own; session=own");
             }
-            expect("the profile is on disk", root.join(OWN).join("Preferences").exists().to_string(), "true");
             drop((own, shared));
             aui_cef::shutdown(Duration::from_secs(5));
             println!("PROBE {}", if failed { "FAILED" } else { "ALL PASS" });
