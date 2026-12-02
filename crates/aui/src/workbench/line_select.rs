@@ -26,7 +26,7 @@ use std::rc::Rc;
 use gpui::{div, prelude::*, px, AnyElement, App, Bounds, ClickEvent, ElementId, Entity, MouseButton, Pixels, Window};
 use gpui_kit::base::ElementExt as _;
 
-use crate::transcript::{quote_bar, QUOTE_BAR_H};
+use crate::transcript::{selection_bar, QUOTE_BAR_H};
 
 /// A line selection's report: the new range over the view's selectable
 /// lines (end exclusive, never empty).
@@ -233,7 +233,41 @@ pub fn line_quote_bar(
     window: &mut Window,
     cx: &mut App,
 ) -> Option<AnyElement> {
+    line_selection_bar(id, present, geometry, body, on_quote, None::<fn(&ClickEvent, &mut Window, &mut App)>, None, window, cx)
+}
+
+/// The room the bar takes at the end of a line, and with Comment beside Quote.
+const BAR_ROOM: f32 = 120.0;
+const COMMENT_BAR_ROOM: f32 = 220.0;
+/// The note box's room: [`note_popover`](super::note_popover)'s width and its
+/// height with both edges clear of the body's.
+const NOTE_ROOM: f32 = 248.0;
+const NOTE_HEIGHT: f32 = 136.0;
+
+/// [`line_quote_bar`] with **Comment** beside Quote when `on_comment` is given
+/// (harness docs/90 10.9: lines take a note as words in a rendered file do).
+/// `note`, the box the comment is written in, stands in the bar's place while
+/// it is open, kept whole inside the body.
+#[allow(clippy::too_many_arguments)]
+pub fn line_selection_bar(
+    id: impl Into<ElementId>,
+    present: bool,
+    geometry: &LineSelectGeometry,
+    body: Option<Bounds<Pixels>>,
+    on_quote: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_comment: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    note: Option<AnyElement>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
     let id: ElementId = id.into();
+    let room = if note.is_some() {
+        NOTE_ROOM
+    } else if on_comment.is_some() {
+        COMMENT_BAR_ROOM
+    } else {
+        BAR_ROOM
+    };
     let seat = window.use_keyed_state((id.clone(), "seat"), cx, |_, _| BarSeat::default());
     let placed = match (present, geometry.span(), body) {
         (true, Some(span), Some(body)) => {
@@ -243,7 +277,8 @@ pub fn line_quote_bar(
                 let width = f32::from(body.size.width);
                 // Right-aligned: the end of the line is the part of a code line
                 // that is usually empty.
-                let left = (width - 120.0).max(8.0);
+                let left = (width - room).max(8.0);
+                let top = if note.is_some() { top.min((f32::from(body.size.height) - NOTE_HEIGHT).max(0.0)) } else { top };
                 (top, left)
             })
         }
@@ -253,7 +288,10 @@ pub fn line_quote_bar(
         seat.update(cx, |s, _| s.0 = Some(at));
     }
     let (top, left) = seat.read(cx).0?;
-    let bar = quote_bar(id, placed.is_some(), on_quote, window, cx)?;
+    let bar = match note {
+        Some(note) => note,
+        None => selection_bar(id, placed.is_some(), on_quote, on_comment, window, cx)?,
+    };
     Some(
         div()
             .absolute()
@@ -270,6 +308,40 @@ pub fn line_quote_bar(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Host {
+        commenting: bool,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            let geometry = LineSelectGeometry::default();
+            geometry.0.borrow_mut().cur = Some(LineSpan { first_top: Some(280.0), last_bottom: Some(298.0), left: 0.0 });
+            let body = Bounds { origin: gpui::point(px(0.0), px(0.0)), size: gpui::size(px(400.0), px(300.0)) };
+            let note = self.commenting.then(|| div().debug_selector(|| "note".into()).w(px(236.0)).h(px(120.0)).into_any_element());
+            div().relative().w(px(400.0)).h(px(300.0)).children(line_selection_bar("bar", true, &geometry, Some(body), |_, _, _| {}, Some(|_: &ClickEvent, _: &mut Window, _: &mut App| {}), note, window, cx))
+        }
+    }
+
+    /// harness docs/90 10.9 (F-157): lines take Comment beside Quote, and the
+    /// note stands whole inside the body even over its last line.
+    #[gpui::test]
+    fn comment_stands_beside_quote_and_its_note_stays_inside(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        crate::data::arm_ax_probe(true);
+        let (host, cx) = cx.add_window_view(|_, _| Host { commenting: false });
+        cx.run_until_parked();
+        let names = crate::data::take_ax_labels();
+        assert!(names.iter().any(|name| name.as_str() == "Comment on selection"), "{names:?}");
+        assert!(cx.debug_bounds("note").is_none());
+        host.update(cx, |host, cx| {
+            host.commenting = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let note = cx.debug_bounds("note").expect("the note is drawn");
+        assert!(note.bottom() <= px(300.0) && note.right() <= px(400.0), "{note:?}");
+    }
 
     #[test]
     fn a_range_runs_either_way_and_includes_both_ends() {
