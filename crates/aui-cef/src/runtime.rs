@@ -47,7 +47,16 @@ pub enum State {
 /// The profile root CEF was configured with. A profile with its own sign-ins
 /// is a folder directly in it, as Chromium requires.
 pub(crate) fn cache_root() -> Option<PathBuf> {
-    CONFIG.with(|slot| slot.borrow().as_ref().map(|config| config.cache_dir.clone()))
+    CONFIG.with(|slot| slot.borrow().as_ref().map(|config| real_path(&config.cache_dir)))
+}
+
+/// `dir`, made if missing, with no symlink in its path. CEF resolves a
+/// profile's folder but not the root, and refuses a folder that then does not
+/// sit under it (`/private/var/…` under `/var/…`), giving that profile an
+/// in-memory one instead.
+fn real_path(dir: &Path) -> PathBuf {
+    let _ = std::fs::create_dir_all(dir);
+    dir.canonicalize().unwrap_or_else(|_| dir.to_owned())
 }
 
 /// What the host decides before the first page.
@@ -161,6 +170,11 @@ wrap_app! {
             command_line: Option<&mut CommandLine>,
         ) {
             if let Some(command_line) = command_line {
+                // The shared pages are always `Default`'s. Without this Chromium
+                // starts on the profile used LAST, so after a run that showed
+                // a page with its own sign-ins the shared pages opened in that
+                // one (found by `examples/profiles.rs`).
+                command_line.append_switch_with_value(Some(&CefString::from("profile-directory")), Some(&CefString::from("Default")));
                 if self.mock_keychain {
                     command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
                 }
@@ -257,7 +271,7 @@ pub fn ensure_initialized() -> Result<(), String> {
     let conformance = unsafe { aui_cef_install_app_conformance() };
     unsafe { aui_cef_pump_start(pump_work) };
     discard_chromium_session(&config.cache_dir);
-    let cache = config.cache_dir.to_string_lossy().into_owned();
+    let cache = real_path(&config.cache_dir).to_string_lossy().into_owned();
     let log = config.log_file.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let settings = Settings {
         external_message_pump: 1,
@@ -317,6 +331,8 @@ pub fn shutdown(budget: Duration) {
         do_message_loop_work();
         std::thread::sleep(Duration::from_millis(10));
     }
+    // Before the settle, so Chromium still runs while the profiles go.
+    crate::backend::release_profiles();
     // A short settle: Chrome-style browsers outlive their CEF browsers by a
     // few tasks, and shutting down inside that window CHECK-crashed for cmux.
     let settle = Instant::now() + Duration::from_millis(300);
@@ -324,7 +340,6 @@ pub fn shutdown(budget: Duration) {
         do_message_loop_work();
         std::thread::sleep(Duration::from_millis(10));
     }
-    crate::backend::release_profiles();
     unsafe { aui_cef_pump_stop() };
     cef::shutdown();
     STATE.set(State::ShutDown);
@@ -383,6 +398,23 @@ mod session_tests {
         assert!(own.join("Cookies").exists() && root.join("Safe Browsing/Sessions").exists());
         assert!(discard_chromium_session(&root).is_empty(), "a second run finds nothing");
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod root_tests {
+    /// Found by `examples/profiles.rs`: a root through a symlink lost every
+    /// own profile to an in-memory one.
+    #[test]
+    fn the_root_is_made_and_holds_no_symlink() {
+        let base = std::env::temp_dir().join(format!("aui-cef-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("real")).unwrap();
+        std::os::unix::fs::symlink(base.join("real"), base.join("link")).unwrap();
+        let root = super::real_path(&base.join("link/Chromium"));
+        assert!(root.is_dir());
+        assert_eq!(root, base.canonicalize().unwrap().join("real/Chromium"));
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
 
