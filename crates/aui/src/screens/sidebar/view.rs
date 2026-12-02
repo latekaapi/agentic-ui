@@ -923,7 +923,7 @@ impl Ctx {
             .flex_basis(px(scale::SP_7 * 4.0))
             .flex_grow(1.0)
             .flex_shrink(1.0)
-            .min_w(px(scale::SP_7 * 2.0))
+            .min_w(px(scale::SP_7 * 3.0))
             .role(gpui::Role::TextInput)
             .aria_label("Space name")
             .on_key_down(self.name_keys(target.clone(), draft.clone()))
@@ -1175,6 +1175,30 @@ fn slot_words(session: &SessionSummary, hovered: bool) -> SlotWords {
     }
     let quiet = matches!(session.state, AgentState::Idle | AgentState::Done) && !session.unread;
     SlotWords { tasks: quiet && tasks, pages: quiet && !tasks && pages }
+}
+
+/// The space strip's scroll handle, with the `shown`th chip brought into
+/// view when it changes. The handle learns that it scrolls from paint, so the
+/// request repeats until the chip is in view, then leaves the wheel alone.
+fn spaces_scroll(id: ElementId, shown: usize, window: &mut Window, cx: &mut App) -> gpui::ScrollHandle {
+    let kept = window.use_keyed_state(id, cx, |_, _| (gpui::ScrollHandle::new(), None::<usize>));
+    let (handle, seen) = kept.read(cx).clone();
+    if seen != Some(shown) {
+        let view = handle.bounds();
+        let in_view = handle.bounds_for_item(shown).is_some_and(|chip| {
+            let x = handle.offset().x;
+            // A name wider than the strip is in view from its start.
+            let fits = chip.size.width <= view.size.width;
+            chip.left() + x >= view.left() - px(1.0) && (!fits || chip.right() + x <= view.right() + px(1.0))
+        });
+        if in_view {
+            kept.update(cx, |kept, _| kept.1 = Some(shown));
+        } else {
+            handle.scroll_to_item(shown);
+            aui_motion::request_frame(window);
+        }
+    }
+    handle
 }
 
 /// Builds the Sessions-mode chrome and list, or the Browse-mode rows, into
@@ -1743,7 +1767,26 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
         }
         // The spaces, pinned above the footer.
         let naming_space = browse.editing.as_ref().filter(|e| matches!(e.target, BrowseNaming::Space(_)));
-        let mut chips = h_flex().id(ctx.child("spaces")).w_full().items_center().gap(px(scale::SP_2)).py(metrics.item_px).role(gpui::Role::TabList).aria_label("Spaces");
+        // The spaces scroll sideways; downloads and New space beside them
+        // never leave the strip, however many spaces there are. The space in
+        // use, or the one being named, is brought into view when it changes.
+        let shown = match naming_space.map(|editing| &editing.target) {
+            Some(BrowseNaming::Space(Some(id))) => browse.spaces.iter().position(|space| space.id == *id).unwrap_or(browse.space),
+            Some(_) => browse.spaces.len(),
+            None => browse.space,
+        };
+        let scroll = spaces_scroll(ctx.child("spaces-scroll"), shown, window, cx);
+        let mut chips = h_flex()
+            .id(ctx.child("spaces"))
+            .flex_1()
+            .min_w(px(0.0))
+            .overflow_x_scroll()
+            .track_scroll(&scroll)
+            .items_center()
+            .gap(px(scale::SP_2))
+            .role(gpui::Role::TabList)
+            .aria_label("Spaces");
+        let mut strip = h_flex().w_full().items_center().gap(px(scale::SP_2)).py(metrics.item_px);
         record_ax_label("Spaces");
         for (i, space) in browse.spaces.iter().enumerate() {
             if let Some(editing) = naming_space.filter(|e| e.target == BrowseNaming::Space(Some(space.id.clone()))) {
@@ -1764,7 +1807,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
             let chip: AnyElement = if on { surface(3, chip).shape(Shape::Pill).into_any_element() } else { chip.into_any_element() };
             let c = ctx.clone();
             chips = chips.child(
-                div().id(ctx.child(format!("space-wrap-{}", space.id))).on_mouse_down(gpui::MouseButton::Right, menu_at(ctx, BrowseMenuTarget::Space { id: space.id.clone(), last: browse.spaces.len() == 1 })).child(
+                div().id(ctx.child(format!("space-wrap-{}", space.id))).flex_none().on_mouse_down(gpui::MouseButton::Right, menu_at(ctx, BrowseMenuTarget::Space { id: space.id.clone(), last: browse.spaces.len() == 1 })).child(
                     interactive(ctx.child(format!("space-{}", space.id)), chip)
                         .role("tab")
                         .shape(Shape::Pill)
@@ -1778,9 +1821,8 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
             );
         }
         if let Some(editing) = naming_space.filter(|e| e.target == BrowseNaming::Space(None)) {
-            chips = chips.child(ctx.space_field(&editing.draft, editing.target.clone(), cx));
+            strip = strip.child(chips.child(ctx.space_field(&editing.draft, editing.target.clone(), cx)));
         } else {
-            chips = chips.child(div().flex_1());
             // R4 (board R4Daily 4a): downloads live in the footer; its
             // popover opens above the button. (Extensions went in docs/82
             // 8.9: they do not run, so no button offers them.)
@@ -1805,7 +1847,8 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                     .child(button)
                     .when(dot, |d| d.child(div().absolute().top(px(5.0)).right(px(5.0)).size(px(6.0)).rounded_full().bg(p.fg)))
             };
-            chips = chips
+            strip = strip
+                .child(chips)
                 .child(foot_button("browse-downloads", IconName::Download, if running { "Downloads, one running" } else { "Downloads" }, BrowseIntent::Downloads, running, cx))
                 .child(ctx.action("new-space".into(), IconName::Plus, "New space".into(), SidebarIntent::Browse(BrowseIntent::NewSpace), cx));
         }
@@ -1820,7 +1863,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
         if !context.is_empty() {
             foot = foot.child(v_flex().w_full().pt(metrics.item_px).gap(px(ROW_GAP)).children(context));
         }
-        let foot = foot.child(chips);
+        let foot = foot.child(strip);
         // A toolbar: its chips and + answer the pointer, never the row above.
         list = list.item_static(next, foot);
         if let Some(index) = selected_index {
