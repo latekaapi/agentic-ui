@@ -16,7 +16,7 @@ use aui::data::record_ax_label;
 use aui::workbench::{note_popover, Annotation, AnnotatorAction, BrowserAction, NoteAction};
 use aui_tokens::ActiveAui;
 use gpui::{actions, canvas, div, img, prelude::*, px, App, Bounds, Context, ElementId, Entity, FocusHandle, Focusable as _, Global, Image, ImageFormat, IntoElement, KeyBinding, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, SharedString, Size, Subscription, Task, Window};
-use gpui_kit::base::input::{Escape as InputEscape, InputEvent, InputState};
+use gpui_kit::base::input::{Escape as InputEscape, InputEvent, InputState, TextareaState};
 use gpui_kit::base::{h_flex, v_flex};
 
 use crate::backend::{BackendFeature, DownloadState, ElementInfo, FindState, PageSecurity, PermissionDecision, PermissionRequest, WebBackend, WebEvent};
@@ -195,7 +195,7 @@ pub struct WebviewState {
     /// stand-in). Made on the first render with a note open; one per page,
     /// cleared for each new note. A host drawing the popover over a native
     /// page (its own window) focuses and shows this same input.
-    note_input: Option<Entity<InputState>>,
+    note_input: Option<Entity<TextareaState>>,
     /// The last screenshot the backend produced.
     screenshot: Option<Vec<u8>>,
     /// The page's icon URL, if it has one ([`WebEvent::Favicon`]).
@@ -1307,12 +1307,12 @@ impl WebviewState {
 
     /// Makes the note's input when a note is open and none exists, cleared
     /// for the note (the pane's render calls this; it has the window).
-    pub fn ensure_note_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<InputState>> {
+    pub fn ensure_note_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<TextareaState>> {
         self.note?;
         if self.note_input.is_none() {
             let written = self.note.and_then(|position| self.annotations.get(position)).filter(|a| !a.pending).map(|a| a.note.clone()).unwrap_or_default();
             let input = cx.new(|cx| {
-                let mut input = InputState::new(window, cx);
+                let mut input = aui::workbench::note_field(window, cx);
                 // A saved note reopened from the tray shows what was written.
                 if !written.is_empty() {
                     input.set_value(written.clone(), window, cx);
@@ -1320,7 +1320,7 @@ impl WebviewState {
                 input
             });
             let sub = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
-                if let InputEvent::PressEnter { .. } = event {
+                if let InputEvent::PressEnter { shift: false, .. } = event {
                     this.note_action(NoteAction::Save, cx);
                 }
             });
@@ -1655,7 +1655,7 @@ pub struct OpenNote {
     /// The element's size.
     pub size: (f32, f32),
     /// The note's field, once the pane's render has made it.
-    pub input: Option<Entity<InputState>>,
+    pub input: Option<Entity<TextareaState>>,
 }
 
 /// The browser pane. Build with [`webview_pane`].
