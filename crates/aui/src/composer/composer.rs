@@ -7,8 +7,8 @@
 use aui_icons::{icon, provider_mark, IconName, Provider};
 use aui_motion::{icon_morph, spring_phase, tween, IconMorph, SpringKind, Tween};
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
-use gpui::{div, prelude::*, px, radians, relative, App, ElementId, Entity, IntoElement, SharedString, Window};
-use gpui_kit::base::input::TextareaState;
+use gpui::{div, prelude::*, px, radians, relative, App, ElementId, Entity, Focusable, IntoElement, SharedString, Window};
+use gpui_kit::base::input::{Paste, TextareaState};
 use gpui_kit::component::input::Textarea;
 use gpui_kit::base::{h_flex, v_flex};
 
@@ -281,6 +281,26 @@ pub fn composer_state_rows(placeholder: impl Into<SharedString>, min_rows: usize
         .auto_grow(min_rows, max_rows)
         .submit_on_enter(true)
         .tab_size(gpui_kit::base::input::TabSize { tab_size: COMPOSER_TAB_STOP, hard_tabs: false })
+}
+
+/// Bring the caret into view once a paste has been laid out (docs/90 F-181).
+///
+/// The kit scrolls to the caret while it pastes, against the height the text
+/// had before: a paste that grew past the box kept its last lines hidden
+/// until the next key. Two frames on, the new height is known.
+fn reveal_caret_after_paste(state: Entity<TextareaState>, window: &mut Window) {
+    window.on_next_frame(move |window, _| window.on_next_frame(move |window, cx| reveal_caret(&state, window, cx)));
+}
+
+/// Scroll `state` to its caret, against the text as it is laid out now.
+/// Nothing happens when the person has left the field, or selected.
+fn reveal_caret(state: &Entity<TextareaState>, window: &mut Window, cx: &mut App) {
+    state.update(cx, |state, cx| {
+        if state.focus_handle(cx).is_focused(window) && state.selected_value().is_empty() {
+            let position = state.cursor_position();
+            state.set_cursor_position(position, window, cx);
+        }
+    });
 }
 
 /// The composer's tab stop in spaces (docs/90 7.4).
@@ -880,6 +900,10 @@ impl RenderOnce for Composer {
             // Composer text is `t-read` in every composer (docs/83 §2.4).
             .ui(TextRole::Read)
             .text_color(p.ink)
+            .capture_action({
+                let state = self.state.clone();
+                move |_: &Paste, window, _| reveal_caret_after_paste(state.clone(), window)
+            })
             .child(
                 Textarea::new(&self.state)
                     .appearance(false)
@@ -1217,5 +1241,47 @@ impl RenderOnce for Composer {
             );
         }
         root.child(card).into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{ClipboardItem, TestAppContext, VisualTestContext};
+
+    struct Host {
+        text: Entity<TextareaState>,
+    }
+
+    impl gpui::Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            composer("paste", &self.text, Provider::Codex, "gpt-5").raised(true)
+        }
+    }
+
+    /// F-181. A test window runs no next-frame callbacks, so the step they
+    /// run is called here, after the pasted text has been drawn.
+    #[gpui::test]
+    fn a_paste_taller_than_the_box_ends_with_its_caret_in_view(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let (host, vcx) = cx.add_window_view(|window, cx| Host { text: cx.new(|cx| composer_state("Ask", window, cx)) });
+        let vcx: &mut VisualTestContext = vcx;
+        let text = host.read_with(vcx, |host, _| host.text.clone());
+        vcx.update(|window, cx| text.update(cx, |text, cx| text.focus(window, cx)));
+        vcx.run_until_parked();
+        let pasted = (1..=40).map(|n| format!("line {n}")).collect::<Vec<_>>().join("\n");
+        vcx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(pasted)));
+        vcx.dispatch_action(Paste);
+        vcx.run_until_parked();
+        vcx.update(|window, cx| reveal_caret(&text, window, cx));
+        vcx.run_until_parked();
+        text.read_with(vcx, |text, _| {
+            let (caret, _) = text.cursor_layout().expect("the caret is laid out");
+            let field = text.input_bounds();
+            assert!(text.value().ends_with("line 40"), "the paste went in");
+            // The caret is reported where it lies in the text, before scrolling.
+            let (top, bottom) = (caret.top() + text.scroll_offset().y, caret.bottom() + text.scroll_offset().y);
+            assert!(top >= field.top() && bottom <= field.bottom(), "caret {top:?}..{bottom:?} outside {field:?}");
+        });
     }
 }
