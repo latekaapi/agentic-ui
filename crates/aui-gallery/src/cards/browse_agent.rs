@@ -150,7 +150,7 @@ pub fn build_line_states(window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// The hand-over with its second line, at the strip's width and in a narrow
-/// pane, where both lines truncate and the buttons stay.
+/// pane, where the words wrap over a row of buttons.
 pub fn build_line_note(window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     let state = LineState::NeedsYou {
