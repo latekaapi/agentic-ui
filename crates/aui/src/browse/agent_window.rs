@@ -1386,8 +1386,8 @@ fn agent_body(
                                         .gap(px(4.0))
                                         .ui(TextRole::Body)
                                         .text_color(p.ink)
-                                        .child("Continued in")
-                                        .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(title.clone())),
+                                        .child(div().flex_none().child("Continued in"))
+                                        .child(div().min_w(px(0.0)).truncate().font_weight(gpui::FontWeight::SEMIBOLD).child(title.clone())),
                                 )
                                 .child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(detail.clone())),
                         )
