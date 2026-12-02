@@ -2595,8 +2595,8 @@ fn block_chrome_el(
         .px(px(scale::SP_2))
         .child(chrome.label.clone());
     if chrome.author == BlockAuthor::Agent {
-        // D43's `M` mark, rendered by the host's choice of author label.
-        meta = meta.child(div().ml(px(scale::SP_1)).text_color(palette.fg_muted).child("M"));
+        // Every provider's agent runs commands here, so it names none.
+        meta = meta.child(div().ml(px(scale::SP_1)).text_color(palette.fg_muted).child(AGENT_MARK));
     }
     let mut inner = div().flex().flex_row().items_center().child(gutter).child(meta);
     // The chrome only: the block's own command text, highlighted. The
@@ -2721,6 +2721,9 @@ fn anchor_used_cols(term: &Term<SessionEventProxy>, line: Line, cols: usize) -> 
     used.min(cols)
 }
 
+/// What a command an agent ran says beside its duration.
+const AGENT_MARK: &str = "agent";
+
 /// Grid cells the chrome strip's text needs: the status glyph, the meta
 /// label, the command and the agent mark in display cells (see
 /// [`str_cells`]). The strip sits this wide at the row's trailing edge, so
@@ -2728,7 +2731,7 @@ fn anchor_used_cols(term: &Term<SessionEventProxy>, line: Line, cols: usize) -> 
 /// grid instead of running off it (D17).
 fn chrome_cells(glyph: &str, label: &str, command: &str, author: BlockAuthor) -> usize {
     let mark = match author {
-        BlockAuthor::Agent => str_cells("M"),
+        BlockAuthor::Agent => str_cells(AGENT_MARK),
         BlockAuthor::Human => 0,
     };
     str_cells(glyph) + str_cells(label) + str_cells(command) + mark

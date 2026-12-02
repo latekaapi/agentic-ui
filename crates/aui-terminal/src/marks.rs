@@ -116,8 +116,8 @@ pub struct Mark {
 ///
 /// An enum, not a bool, and deliberately free of product names: the library
 /// does not know what any particular agent is called. The host sets the
-/// author (see `TerminalSession::set_block_author`) and decides the label —
-/// D43's `M` mark, for example, is a host rendering choice.
+/// author (see `TerminalSession::set_block_author`); the grid marks an
+/// agent's with the word "agent".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BlockAuthor {
     /// The human typed the command.
@@ -155,7 +155,8 @@ pub struct Block {
     /// not record where the prompt ends and the echo begins, so the split is
     /// approximate.
     pub command: String,
-    /// When the block started (the `A` mark, or the `C` mark when no `A` came).
+    /// When the command started (the `C` mark). Not when its prompt appeared:
+    /// the time a prompt stood waiting is not the command's.
     pub started: Instant,
     /// When the `D` mark arrived; `None` while the block is still running.
     pub ended: Option<Instant>,
@@ -532,8 +533,9 @@ fn trailing_partial(tail: &[u8]) -> Option<usize> {
 struct Open {
     /// The `A` line (or the `C` line when no `A` came).
     a_line: i32,
-    /// When the opening mark arrived.
-    a_at: Instant,
+    /// When the command started (the `C` mark); the opening mark's time until
+    /// one arrives.
+    started: Instant,
     /// The `B` line, once seen.
     b_line: Option<i32>,
     /// The `C` line, once seen.
@@ -569,7 +571,7 @@ fn close(open: &Open, line: i32, at: Instant, exit: i32, command_text: &dyn Fn(i
         end: line,
         exit: Some(exit),
         command: block_command(open, command_text),
-        started: open.a_at,
+        started: open.started,
         ended: Some(at),
         author: BlockAuthor::Human,
         id: open.seq,
@@ -615,7 +617,7 @@ pub fn assemble_blocks(
                 }
                 open = Some(Open {
                     a_line: mark.line,
-                    a_at: mark.at,
+                    started: mark.at,
                     b_line: None,
                     c_line: None,
                     cmd: None,
@@ -632,7 +634,7 @@ pub fn assemble_blocks(
             MarkKind::OutputStart => {
                 let cur = open.get_or_insert(Open {
                     a_line: mark.line,
-                    a_at: mark.at,
+                    started: mark.at,
                     b_line: None,
                     c_line: None,
                     cmd: None,
@@ -640,6 +642,7 @@ pub fn assemble_blocks(
                 });
                 if cur.c_line.is_none() {
                     cur.c_line = Some(mark.line);
+                    cur.started = mark.at;
                     cur.cmd = mark.command.clone();
                 }
             }
@@ -647,7 +650,7 @@ pub fn assemble_blocks(
                 let exit = mark.exit.unwrap_or(0);
                 let cur = open.take().unwrap_or(Open {
                     a_line: mark.line,
-                    a_at: mark.at,
+                    started: mark.at,
                     b_line: Some(mark.line),
                     c_line: Some(mark.line),
                     cmd: None,
@@ -667,7 +670,7 @@ pub fn assemble_blocks(
                 end: tail,
                 exit: None,
                 command: block_command(&cur, command_text),
-                started: cur.a_at,
+                started: cur.started,
                 ended: None,
                 author: BlockAuthor::Human,
                 id: cur.seq,
@@ -854,6 +857,25 @@ mod tests {
         assert_eq!(blocks[1].exit, None);
         assert_eq!(blocks[1].ended, None);
         assert!(blocks[1].running());
+    }
+
+    /// A prompt that stood for ten minutes before anyone typed is not a
+    /// ten-minute command.
+    #[test]
+    fn a_command_is_timed_from_its_own_start_not_from_its_prompt() {
+        let now = Instant::now();
+        let at = |secs: u64, mut m: Mark| {
+            m.at = now + std::time::Duration::from_secs(secs);
+            m
+        };
+        let marks = [
+            at(0, mark(1, MarkKind::PromptStart, None)),
+            at(600, mark(2, MarkKind::OutputStart, None)),
+            at(602, mark(3, MarkKind::CommandDone, Some(0))),
+        ];
+        let block = &assemble_blocks(&marks, 5, &no_text)[0];
+        assert_eq!(block.ended.unwrap() - block.started, std::time::Duration::from_secs(2));
+        assert_eq!(assemble_blocks(&marks[..2], 5, &no_text)[0].started, marks[1].at, "a running one too");
     }
 
     #[test]
