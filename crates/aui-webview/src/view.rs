@@ -489,6 +489,21 @@ impl WebviewState {
         self.backend.navigate(url);
     }
 
+    /// Reloads the page, as the nav row's Reload does (harness docs/90
+    /// 10.3: a `file://` page follows its file on disk).
+    pub fn reload(&mut self) {
+        self.navigation_pending = true;
+        self.load_failed = None;
+        self.backend.reload();
+    }
+
+    /// Whether the person has notes on this page they have not sent: pins
+    /// in the panel or a note being written. A host's own reload waits on
+    /// them (harness docs/90 10.3), so a file change never drops them.
+    pub fn has_unsent_notes(&self) -> bool {
+        !self.annotations.is_empty() || self.note.is_some()
+    }
+
     /// Steps back one entry in the engine's own history (links, form posts,
     /// `pushState` and fragments included), as the nav row's back does.
     pub fn go_back(&mut self) {
@@ -2256,6 +2271,31 @@ mod tests {
                 state.answer_note(aui::workbench::NoteAction::Cancel, cx);
                 assert_eq!(state.annotations().len(), 2, "Cancel on a saved note keeps the pin");
                 assert_eq!(state.annotations()[0].note.as_ref(), "bigger");
+            })
+        });
+    }
+
+    /// harness docs/90 10.3: a host reloads a file page when its file
+    /// changes, but never under notes the person has not sent — a pin in
+    /// the panel or a note being written holds it; Clear lets it go.
+    #[gpui::test]
+    fn unsent_notes_hold_a_hosts_reload(cx: &mut gpui::TestAppContext) {
+        use gpui::AppContext as _;
+        cx.update(|cx| aui::init(aui_tokens::ThemeKind::Dark, cx));
+        let vc = cx.add_empty_window();
+        let state = vc.update(|_, cx| cx.new(|cx| WebviewState::new(Box::new(FakeWebBackend::new()), cx)));
+        vc.update(|_, cx| {
+            state.update(cx, |state, cx| {
+                assert!(!state.has_unsent_notes());
+                state.set_annotate(true);
+                pin_fake(state, "h1");
+                assert!(state.has_unsent_notes(), "a note being written is unsent");
+                state.answer_note(aui::workbench::NoteAction::Save, cx);
+                assert!(state.has_unsent_notes(), "a saved pin not yet sent is unsent");
+                state.clear_annotations(cx);
+                assert!(!state.has_unsent_notes());
+                state.reload();
+                assert!(state.navigation_pending, "a reload is a navigation");
             })
         });
     }
