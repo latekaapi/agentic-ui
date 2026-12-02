@@ -904,8 +904,7 @@ impl Ctx {
         let pill = Shape::Pill.rounded(
             div()
                 .h(metrics.control_sm)
-                .min_w(px(scale::SP_7 * 2.0))
-                .max_w(px(scale::SP_7 * 4.0))
+                .w_full()
                 .px(metrics.item_px + px(scale::SP_1))
                 .flex()
                 .items_center()
@@ -919,8 +918,12 @@ impl Ctx {
         );
         div()
             .id(self.child("space-name"))
+            // Room for a name of a word or two: sized to its text it was as
+            // wide as six letters, and a live input has no text width.
+            .flex_basis(px(scale::SP_7 * 4.0))
+            .flex_grow(1.0)
             .flex_shrink(1.0)
-            .min_w(px(0.0))
+            .min_w(px(scale::SP_7 * 2.0))
             .role(gpui::Role::TextInput)
             .aria_label("Space name")
             .on_key_down(self.name_keys(target.clone(), draft.clone()))
