@@ -651,6 +651,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::attachments::build,
     },
     Entry {
+        id: "composer/shell-line",
+        group: "Composer",
+        title: "Shell line",
+        subtitle: "docs/90 10.4: a draft starting with ! shows the Shell chip; the line once run is the $ command card, carried by the next message",
+        width: 760.0,
+        height: 520.0,
+        theme: CardTheme::Both,
+        build: crate::cards::composer_shell::build,
+    },
+    Entry {
         id: "browse/field",
         group: "Browse",
         title: "The Field",
