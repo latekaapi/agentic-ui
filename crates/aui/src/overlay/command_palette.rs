@@ -58,6 +58,8 @@ const ITEM_H: f32 = scale::PALETTE_ROW;
 const ITEM_GAP: f32 = 10.0;
 const ITEM_PAD_X: f32 = 10.0;
 const ITEM_ICON: f32 = 14.0;
+/// A context of at most this many characters is drawn whole.
+const SHORT_CONTEXT: usize = 12;
 /// `.it .hint{gap:4px}`.
 const HINT_GAP: f32 = 4.0;
 /// A project mark in the leading slot: 14 px, as menu rows draw it.
@@ -630,13 +632,13 @@ fn palette_row(
 
     if let Some(context) = item.context {
         // The context yields after the label: a long snippet truncates
-        // inside the row instead of running past the card's right edge.
+        // inside the row instead of running past the card's right edge. A
+        // few characters (a duration, a count) never do.
         // The description: `t-caption` `fg-muted` in the UI face, never mono
         // (docs/83 §7).
         row = row.child(
             div()
-                .flex_shrink(1.0)
-                .min_w(px(0.0))
+                .map(|this| if context.chars().count() <= SHORT_CONTEXT { this.flex_none() } else { this.flex_shrink(1.0).min_w(px(0.0)) })
                 .truncate()
                 .text_role(TextRole::Caption)
                 .text_color(p.fg_muted)
@@ -670,7 +672,7 @@ fn label(p: &Palette, text: &SharedString, matched: &[Range<usize>]) -> impl Int
     div().flex_shrink(1.0).min_w(px(0.0)).truncate().child(StyledText::new(text.clone()).with_highlights(highlights))
 }
 
-/// `.ft`: the key hints, then the quick-open note at the right.
+/// `.ft`: the keys every palette answers to.
 fn footer(p: &Palette) -> impl IntoElement {
     h_flex()
         .flex_none()
@@ -684,9 +686,6 @@ fn footer(p: &Palette) -> impl IntoElement {
         .text_color(p.fg_muted)
         .child(footer_hint("↑↓", "navigate"))
         .child(footer_hint("↩", "open"))
-        .child(footer_hint("⌘↩", "open to the side"))
-        .child(div().flex_1())
-        .child(div().flex_none().child("⌘P files only"))
 }
 
 /// One `<span class="kbd">…</span> word` footer hint.

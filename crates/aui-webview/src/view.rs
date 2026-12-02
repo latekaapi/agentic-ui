@@ -1026,7 +1026,10 @@ impl WebviewState {
     /// typing replaces it the way a browser's address bar does. Paste, `⌘A`
     /// and caret movement all come from the input itself.
     pub fn begin_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.backend.set_focused(false);
+        // Only a page that holds the keyboard gives it back: telling Chromium
+        // to drop a focus it did not have took the host view's, and what was
+        // typed after a click on the address went nowhere.
+        self.release_keyboard();
         let url = self.url.to_string();
         let input = match self.address.clone() {
             Some(input) => input,
@@ -1080,7 +1083,13 @@ impl WebviewState {
         // The field unmounts next frame: park the keyboard on the pane so
         // ⌘L and Escape keep reaching it, not an element that is gone.
         window.focus(&self.focus, cx);
-        self.navigate(&normalize_url(&typed));
+        let url = match cx.try_global::<AddressResolver>() {
+            Some(resolver) => (resolver.0)(&typed, cx),
+            None => Some(normalize_url(&typed)),
+        };
+        if let Some(url) = url {
+            self.navigate(&url);
+        }
         cx.notify();
     }
 
@@ -1609,6 +1618,13 @@ impl Drop for WebviewState {
         self.backend.set_visible(false);
     }
 }
+
+/// The host's own rule for what is typed in the address (its search engine,
+/// its schemes, files by path): the URL to open, or `None` to stay. Without
+/// one, the pane's small rule below stands.
+pub struct AddressResolver(pub fn(&str, &App) -> Option<String>);
+
+impl gpui::Global for AddressResolver {}
 
 /// What a person types in a URL field is rarely a URL. Anything with a scheme
 /// is taken as it is; a bare host gets `https://`; anything with a space is a

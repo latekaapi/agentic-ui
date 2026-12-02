@@ -382,6 +382,13 @@ fn browser_of(page: &Page) -> Option<Browser> {
 
 /// Sends one DevTools method call; `None` when there is no channel yet.
 fn send(page: &Page, method: &str, params: Value, purpose: Pending) -> Option<i32> {
+    // Chromium drops the page's white ground when an address is opened in
+    // another renderer: the picture under Annotate, and the one an agent
+    // took, were black with the page's black text on it (seen live
+    // 2026-12-03). Set again for each picture.
+    if method == "Page.captureScreenshot" {
+        white_ground(page);
+    }
     let host = browser_of(page)?.host()?;
     let id = {
         let mut s = locked(page);
@@ -422,6 +429,11 @@ const LINK_GESTURE_JS: &str = r#"(function () {
   }, true);
 })();"#;
 
+/// A page with no background of its own is white in its pictures too.
+fn white_ground(page: &Page) -> bool {
+    send(page, "Emulation.setDefaultBackgroundColorOverride", json!({ "color": { "r": 255, "g": 255, "b": 255, "a": 1 } }), Pending::Setup { last: false }).is_some()
+}
+
 /// Register the binding and the page scripts for every new document; true
 /// when the DevTools channel took all three calls. `first` releases the
 /// first navigation when the last one is answered.
@@ -437,7 +449,7 @@ fn install_page_scripts(page: &Page, first: bool) -> bool {
         // margins) is the view's ground, which `Page.captureScreenshot` never
         // draws: the JPEG stand-in had transparent margins, i.e. black, while
         // a Peek or a popover covered the page (owner, 12 Nov).
-        && send(page, "Emulation.setDefaultBackgroundColorOverride", json!({ "color": { "r": 255, "g": 255, "b": 255, "a": 1 } }), Pending::Setup { last: false }).is_some()
+        && white_ground(page)
         && send(page, "Page.addScriptToEvaluateOnNewDocument", json!({ "source": page_scripts() }), Pending::Setup { last: first }).is_some();
     if ok {
         locked(page).scripts_installed = true;

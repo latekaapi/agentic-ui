@@ -63,7 +63,7 @@ Conventions used below: **anatomy** (parts, left to right / top to bottom), **si
 ### 1.3 Command palette (card 12)
 - Scrim rgba(0,0,0,.25→.45) gradient. Panel 560 wide, overlay ground, radius 16, elevation 3, opens with fade + 6 px rise + scale .985 (enter 220 ms out).
 - Query row 46 px: search icon, input 14 px, `esc` kbd. Sections with caps headers; rows 34 px: icon (ink-3), label, muted context, right shortcut kbds; selected row surface-3 with ink text; matched substrings accent-ink 600. Footer 32 px hints.
-- Keys: ⌘K palette, ⌘P files, ↑↓, ↩ open, ⌘↩ open to the side, esc.
+- Keys: ⌘K palette, ↑↓, ↩ open, esc.
 
 ### 1.4 Toasts and banners (card 13)
 - Toast: 320 wide, overlay ground, 1 px line-strong, radius 12, elevation 2, grid 22 px icon | text | close. Title 13 600, body 12 ink-2, actions row (xs buttons) 8 px below. Auto-dismiss hairline 2 px at the bottom, ink-3, pauses on hover.
