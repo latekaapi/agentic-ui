@@ -20,9 +20,9 @@ pub use login::{login, Login, LoginIntent, LoginMethod, LoginState};
 pub use providers::{
     connect_providers, connect_ready, default_provider_picker, provider_card, signed_out_banner, usage_card, usage_warns,
     ActionStyle, AssistRun, CardDetails, ConnectIntent, ConnectRowData, ConnectScreen,
-    DefaultPicker, DetailRow, ProviderAction, ProviderActionDef, ProviderCard, ProviderCardData,
+    DefaultPicker, DetailRow, DeviceCode, ProviderAction, ProviderActionDef, ProviderCard, ProviderCardData,
     ProviderHeadline, ProviderIntent, SignedOutBanner, StatusLine, StatusTone, UsageCard,
-    UsageRowData, UsageRowState, UsageWindow,
+    UsageRowData, UsageRowState, UsageWindow, COPY_CODE_KEY, OPEN_PAGE_KEY,
 };
 pub use usage_page::{usage_page, UsageIntent, UsageLimits, UsageLine, UsagePage, UsagePageModel, USAGE_BLURB, USAGE_RANGES, USAGE_SPLITS};
 pub use setup_sheet::{

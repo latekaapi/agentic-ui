@@ -516,8 +516,9 @@ fn url_row(id: &ElementId, p: &Palette, url: SharedString, on_intent: Option<Int
 }
 
 /// The device code: big, mono, 600, centred. gpui has no letter-spacing, so
-/// size is what makes it read as something to copy out.
-fn code_line(p: &Palette, code: SharedString) -> impl IntoElement {
+/// size is what makes it read as something to copy out. The provider rows'
+/// device code is this too.
+pub(super) fn code_line(p: &Palette, code: SharedString) -> impl IntoElement {
     div()
         .w_full()
         .py(px(CODE_PAD_Y))

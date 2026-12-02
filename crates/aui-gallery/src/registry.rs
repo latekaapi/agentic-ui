@@ -1170,7 +1170,7 @@ pub static ENTRIES: &[Entry] = &[
         title: "Provider cards",
         subtitle: "D5 B4/B5: the Settings provider card with Details (open, closed), an API-key login, too old, not installed, Codex signing in; and the signed-out banner",
         width: 760.0,
-        height: 1900.0,
+        height: 2280.0,
         theme: CardTheme::Both,
         build: crate::cards::providers::build,
     },
