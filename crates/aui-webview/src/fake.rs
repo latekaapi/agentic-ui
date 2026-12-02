@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use aui::workbench::Annotation;
 use gpui::SharedString;
 
-use crate::agent_js::{json_string, CLICK_MARKER, LINKS_MARKER, PAGE_TEXT_MARKER, SELECTION_MARKER, TYPE_MARKER};
+use crate::agent_js::{json_string, CLICK_MARKER, LINKS_MARKER, PAGE_TEXT_MARKER, REVEAL_MARKER, SELECTION_MARKER, TYPE_MARKER};
 use crate::backend::{BackendFeature, DownloadState, ElementInfo, FindState, PageAutomation, PageEvent, PageSecurity, PermissionDecision, PermissionKind, PermissionRequest, WebBackend, WebEvent, PAGE_EVENT_LIMIT};
 use crate::page::{fake_elements, FakeElement};
 
@@ -330,6 +330,13 @@ impl FakeWebBackend {
     /// Anything else is `Err("unsupported in the fake page")`. Every `Ok`
     /// holds the JSON-stringified value, exactly as the real backend delivers.
     fn answer(&mut self, js: &str) -> Result<String, String> {
+        if let Some(selector) = literal_after(js, REVEAL_MARKER) {
+            // The scripted page does not scroll: the box is where it is laid out.
+            return match fake_elements().into_iter().find(|e| e.selector.as_ref() == selector) {
+                Some(e) => Ok(format!("{{\"x\":{},\"y\":{},\"w\":{},\"h\":{}}}", e.origin.0, e.origin.1, e.size.0, e.size.1)),
+                None => Err(format!("element not found: {selector}")),
+            };
+        }
         if let Some(selector) = literal_after(js, CLICK_MARKER) {
             return match element_text(&selector) {
                 Some(text) => Ok(json_string(text)),

@@ -31,8 +31,22 @@ pub const PAGE_NAV_NARROW: f32 = 300.0;
 /// Under this width Annotate, Screenshot, Send and Keep leave the nav row but
 /// back and forward stay: a row that also ends in the pane's controls (the
 /// pane's title bar, owner 2026-11-27) left the address "ex…" at the
-/// default pane width with all four beside it.
+/// default pane width with all four beside it. They move into the host's
+/// page menu behind a `⋯` ([`PageNavExtras::page_menu`], docs/90 8.6:
+/// Annotate is always reachable).
 pub const PAGE_NAV_COMPACT: f32 = 400.0;
+
+/// Whether a nav row `width` wide (what [`page_nav_row_with`] is given) is
+/// compact: its Annotate, Screenshot, Send and Keep stand in the page menu.
+pub fn page_nav_compact(width: f32) -> bool {
+    width > 0.0 && width < PAGE_NAV_COMPACT
+}
+
+/// Whether a nav row `width` wide is narrow: back and forward leave, and
+/// with a page menu Open in Browse moves into it behind the `⋯`.
+pub fn page_nav_narrow(width: f32) -> bool {
+    width > 0.0 && width < PAGE_NAV_NARROW
+}
 
 /// Where the address field starts in the bar, from the pane's left edge:
 /// padding 6, then back, forward and reload (28 each, gap 2) — reload only
@@ -97,6 +111,9 @@ pub enum PageNavAction {
     SendPage,
     /// Keep this tab: a session's page becomes the person's.
     KeepTab,
+    /// `⋯` under the compact width: open the host's page menu, which then
+    /// carries the controls the row had no room for.
+    More,
 }
 
 /// The nav row's optional controls, each shown only where the host says it
@@ -107,9 +124,13 @@ pub struct PageNavExtras {
     pub send_page: bool,
     /// "Keep this tab".
     pub keep_tab: bool,
+    /// The host has a page menu ([`page_menu`]) the row's `⋯` opens: under
+    /// [`PAGE_NAV_COMPACT`] Annotate, Screenshot, Send and Keep move there.
+    pub page_menu: bool,
 }
 
-type NavHandler = Rc<dyn Fn(PageNavAction, &mut Window, &mut App) + 'static>;
+/// What a nav-row control (or its page-menu row) does.
+pub type NavHandler = Rc<dyn Fn(PageNavAction, &mut Window, &mut App) + 'static>;
 
 /// `https://localhost:3000/pricing?x=1` → (`localhost:3000`, `/pricing?x=1`).
 pub fn split_url(url: &str) -> (SharedString, SharedString) {
@@ -230,7 +251,7 @@ pub fn page_nav_row_with(
         icon_button((id.clone(), key), glyph).ghost().accessibility_label(label).on_click(move |_, w, cx| on(action, w, cx))
     };
     let narrow = width > 0.0 && width < PAGE_NAV_NARROW;
-    let compact = width > 0.0 && width < PAGE_NAV_COMPACT;
+    let compact = page_nav_compact(width);
     let mut row = crate::workbench::pane_subheader(cx).id(id.clone()).relative().px(px(6.0)).gap(px(2.0));
     if !narrow {
         row = row
@@ -243,9 +264,11 @@ pub fn page_nav_row_with(
     }
     row = row.child(button("reload", IconName::Refresh, "Reload", PageNavAction::Reload)).child(address);
     // Under [`PAGE_NAV_COMPACT`] Annotate, Screenshot, Send and Keep leave
-    // (under [`PAGE_NAV_NARROW`] back and forward too): beside them the
-    // address had room for "ex…". Those four are one Open in Browse away
-    // (the page menu there carries them all).
+    // the row (under [`PAGE_NAV_NARROW`] back and forward too): beside them
+    // the address had room for "ex…". They move into the host's page menu
+    // behind a `⋯` (docs/90 8.6, F-049: at the default pane width a person
+    // never saw Annotate). A host with no page menu (the gallery's frozen
+    // rows) has nowhere to put them.
     if !compact {
         row = row
             .child({
@@ -255,8 +278,16 @@ pub fn page_nav_row_with(
             .child(button("shot", IconName::Camera, "Screenshot to the composer", PageNavAction::Screenshot))
             .when(extras.send_page, |row| row.child(button("send", IconName::MessagePlus, "Send page to session", PageNavAction::SendPage)))
             .when(extras.keep_tab, |row| row.child(button("keep", IconName::Pin, "Keep this tab", PageNavAction::KeepTab)));
+    } else if extras.page_menu && !narrow {
+        row = row.child(button("more", IconName::Dots, "More page actions", PageNavAction::More));
     }
-    row = row.child(button("browse", IconName::External, "Open in Browse", PageNavAction::OpenInBrowse));
+    // Under [`PAGE_NAV_NARROW`] the `⋯` stands where Open in Browse stood,
+    // and Open in Browse joins the menu: the address keeps the room it had.
+    if narrow && extras.page_menu {
+        row = row.child(button("more", IconName::Dots, "More page actions", PageNavAction::More));
+    } else {
+        row = row.child(button("browse", IconName::External, "Open in Browse", PageNavAction::OpenInBrowse));
+    }
     if let Some(progress) = loading {
         // A 2 px muted bar grows under the address while the page loads.
         row = row.child(div().absolute().left(px(0.0)).bottom(px(0.0)).h(px(2.0)).w(relative(progress.clamp(0.0, 1.0))).bg(p.fg_muted));
@@ -365,10 +396,40 @@ pub fn notes_panel(
     compact: bool,
     cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
+    notes_panel_with(id, notes, agent, on_clear, on_send, None, compact, cx)
+}
+
+/// What a notes-panel row does when clicked: it gets the row's position.
+pub type NotePick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
+/// [`notes_panel`] whose rows answer a click (docs/90 8.6, F-049: a tray
+/// row did nothing): `on_pick` gets the row's position, and the host
+/// selects that pin, scrolls the page to it and opens its note.
+#[allow(clippy::too_many_arguments)]
+pub fn notes_panel_with(
+    id: impl Into<ElementId>,
+    notes: &[PageNote],
+    agent: &str,
+    on_clear: Option<Click>,
+    on_send: Option<Click>,
+    on_pick: Option<NotePick>,
+    compact: bool,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
     let d: Palette = cx.aui().colors;
     let id: ElementId = id.into();
-    let rows = notes.iter().map(|n| {
+    let row_key = SharedString::from(format!("{id}-note"));
+    let rows = notes.iter().enumerate().map(|(position, n)| {
+        let label = if n.note.is_empty() { format!("Note {}: {}", n.index, n.selector) } else { format!("Note {}: {}", n.index, n.note) };
         h_flex()
+            .id(ElementId::NamedInteger(row_key.clone(), position as u64))
+            .when_some(on_pick.clone(), |row, pick| {
+                crate::data::record_ax_label(&label);
+                row.role(gpui::Role::Button)
+                    .aria_label(label.clone())
+                    .paint_states(StatePaint::new(), &d)
+                    .on_click(move |_, w, cx| pick(position, w, cx))
+            })
             .gap(px(8.0))
             .px(px(6.0))
             .py(px(6.0))
@@ -561,9 +622,64 @@ pub fn recent_pages_menu(
     on_remove: RecentSelect,
     on_close: RecentClose,
 ) -> crate::interact::Dropdown {
+    page_menu(id, None, rows, pane_width, on_select, on_remove, on_close)
+}
+
+/// The page menu's controls the nav row had no room for (docs/90 8.6):
+/// under [`PAGE_NAV_COMPACT`] Annotate and Screenshot (and Send page / Keep
+/// this tab where the host offers them) stand here, above Recent pages.
+#[derive(Clone)]
+pub struct PageMenuTools {
+    /// Annotate mode is on: its row is checked.
+    pub annotating: bool,
+    /// Which optional controls the host offers.
+    pub extras: PageNavExtras,
+    /// The row is narrow ([`page_nav_narrow`]): Open in Browse is here too.
+    pub open_in_browse: bool,
+    /// What a row does: the same action its nav-row button raises.
+    pub on_action: NavHandler,
+}
+
+/// The Page's menu (the Recent pages chevron and, under the compact width,
+/// the nav row's `⋯` open it): `tools` first when given, then Recent pages
+/// (when there are any), then "Close page". See [`recent_pages_menu`].
+pub fn page_menu(
+    id: impl Into<ElementId>,
+    tools: Option<PageMenuTools>,
+    rows: &[RecentRow],
+    pane_width: f32,
+    on_select: RecentSelect,
+    on_remove: RecentSelect,
+    on_close: RecentClose,
+) -> crate::interact::Dropdown {
     use crate::interact::{dropdown, DropdownEntry, DropdownItem, DropdownTrailing};
     let narrow = pane_width < PAGE_NAV_NARROW;
-    let mut menu = dropdown(id, "Recent pages").width(px(recent_menu_width(pane_width))).entry(DropdownEntry::Label("Recent pages".into()));
+    let mut menu = dropdown(id, if tools.is_some() { "Page" } else { "Recent pages" }).width(px(recent_menu_width(pane_width)));
+    let label_recent = tools.is_none() || !rows.is_empty();
+    if let Some(tools) = tools {
+        let item = |label: &'static str, glyph: IconName, action: PageNavAction| {
+            let on = tools.on_action.clone();
+            DropdownItem::new(label).icon(glyph).on_select(move |w, cx| on(action, w, cx))
+        };
+        menu = menu
+            .entry(item("Annotate", IconName::MapPin, PageNavAction::Annotate).checked(tools.annotating))
+            .entry(item("Screenshot to the composer", IconName::Camera, PageNavAction::Screenshot));
+        if tools.extras.send_page {
+            menu = menu.entry(item("Send page to session", IconName::MessagePlus, PageNavAction::SendPage));
+        }
+        if tools.extras.keep_tab {
+            menu = menu.entry(item("Keep this tab", IconName::Pin, PageNavAction::KeepTab));
+        }
+        if tools.open_in_browse {
+            menu = menu.entry(item("Open in Browse", IconName::External, PageNavAction::OpenInBrowse));
+        }
+        if !rows.is_empty() {
+            menu = menu.entry(DropdownEntry::Separator);
+        }
+    }
+    if label_recent {
+        menu = menu.entry(DropdownEntry::Label("Recent pages".into()));
+    }
     for (i, row) in rows.iter().enumerate() {
         let pick = on_select.clone();
         let remove = on_remove.clone();
@@ -697,5 +813,153 @@ mod tests {
             assert_eq!((menus.get(), edits.get()), (1, 1), "the address text starts an edit");
         }
     }
+
+    /// docs/90 8.6, F-049 part 1: Annotate is always reachable. At 380 pt
+    /// (a ~480 pt pane less its controls) the row's tools move behind a
+    /// `⋯` that opens the host's page menu, whose first row is Annotate.
+    mod compact {
+        use super::super::{page_menu, page_nav_row_with, PageMenuTools, PageNavAction, PageNavExtras, RecentRow};
+        use gpui::{div, point, prelude::*, px, Context, IntoElement, Window};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        type Log = Rc<RefCell<Vec<PageNavAction>>>;
+
+        struct Row {
+            log: Log,
+            page_menu: bool,
+        }
+
+        impl Render for Row {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let log = self.log.clone();
+                let extras = PageNavExtras { page_menu: self.page_menu, ..Default::default() };
+                div().w(px(380.0)).child(page_nav_row_with("nav", div().flex_1().into_any_element(), true, true, false, 380.0, None, extras, move |a, _, _| log.borrow_mut().push(a), cx))
+            }
+        }
+
+        fn clicks(cx: &mut gpui::TestAppContext, page_menu: bool, xs: &[f32]) -> Vec<PageNavAction> {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let log: Log = Rc::default();
+            let l = log.clone();
+            let (_view, vc) = cx.add_window_view(move |_, _| Row { log: l, page_menu });
+            vc.run_until_parked();
+            for x in xs {
+                vc.simulate_click(point(px(*x), px(super::super::PAGE_NAV_H / 2.0)), Default::default());
+                vc.run_until_parked();
+            }
+            let out = log.borrow().clone();
+            out
+        }
+
+        // From the right: padding 6, Open in Browse 28, gap 2, then the
+        // next button's 28.
+        const LAST_BUT_ONE: f32 = 380.0 - 6.0 - 28.0 - 2.0 - 14.0;
+
+        #[gpui::test]
+        fn at_380_the_tools_stand_behind_more(cx: &mut gpui::TestAppContext) {
+            assert!(super::super::page_nav_compact(380.0));
+            assert_eq!(clicks(cx, true, &[LAST_BUT_ONE]), [PageNavAction::More]);
+        }
+
+        /// At 280 the `⋯` takes Open in Browse's seat (and its action moves
+        /// into the menu), so the address keeps the room it had.
+        #[gpui::test]
+        fn at_280_more_stands_where_open_in_browse_stood(cx: &mut gpui::TestAppContext) {
+            assert!(super::super::page_nav_narrow(280.0) && !super::super::page_nav_narrow(380.0));
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let log: Log = Rc::default();
+            let l = log.clone();
+            let (_view, vc) = cx.add_window_view(move |_, _| Narrow { log: l });
+            vc.run_until_parked();
+            vc.simulate_click(point(px(280.0 - 6.0 - 14.0), px(super::super::PAGE_NAV_H / 2.0)), Default::default());
+            vc.run_until_parked();
+            assert_eq!(*log.borrow(), [PageNavAction::More]);
+        }
+
+        struct Narrow {
+            log: Log,
+        }
+
+        impl Render for Narrow {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let log = self.log.clone();
+                let extras = PageNavExtras { page_menu: true, ..Default::default() };
+                div().w(px(280.0)).child(page_nav_row_with("nav", div().flex_1().into_any_element(), true, true, false, 280.0, None, extras, move |a, _, _| log.borrow_mut().push(a), cx))
+            }
+        }
+
+        #[gpui::test]
+        fn at_380_with_no_page_menu_nothing_stands_there(cx: &mut gpui::TestAppContext) {
+            assert!(clicks(cx, false, &[LAST_BUT_ONE]).is_empty());
+        }
+
+        struct Menu {
+            log: Log,
+        }
+
+        impl Render for Menu {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let log = self.log.clone();
+                let tools = PageMenuTools { annotating: false, extras: PageNavExtras { send_page: true, ..Default::default() }, open_in_browse: false, on_action: Rc::new(move |a, _, _| log.borrow_mut().push(a)) };
+                let rows = [RecentRow::new("https://a.example/x", "A page", true)];
+                div().w(px(400.0)).h(px(400.0)).child(page_menu("menu", Some(tools), &rows, 400.0, Rc::new(|_, _, _| {}), Rc::new(|_, _, _| {}), Rc::new(|_, _| {})).at_rest())
+            }
+        }
+
+        /// The page menu leads with the tools: Annotate, Screenshot, Send.
+        #[gpui::test]
+        fn the_page_menu_leads_with_annotate(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let log: Log = Rc::default();
+            let l = log.clone();
+            let (_view, vc) = cx.add_window_view(move |_, _| Menu { log: l });
+            vc.run_until_parked();
+            // Rows 28 each under the panel's 4 px pad, no label above them.
+            for y in [18.0, 46.0, 74.0] {
+                vc.simulate_click(point(px(100.0), px(y)), Default::default());
+                vc.run_until_parked();
+            }
+            assert_eq!(*log.borrow(), [PageNavAction::Annotate, PageNavAction::Screenshot, PageNavAction::SendPage]);
+        }
+    }
+
+
+    /// docs/90 8.6, F-049 part 3: a notes-tray row answers a click with its
+    /// position (it was a plain row that did nothing).
+    mod tray {
+        use super::super::{notes_panel_with, PageNote};
+        use gpui::{div, point, prelude::*, px, Context, Window};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        struct Tray {
+            picks: Rc<RefCell<Vec<usize>>>,
+        }
+
+        impl Render for Tray {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let picks = self.picks.clone();
+                let notes = [PageNote { index: 1, selector: "h1".into(), note: "bigger".into() }, PageNote { index: 2, selector: "p.sub".into(), note: "".into() }];
+                div().w(px(400.0)).child(notes_panel_with("notes", &notes, "Codex", None, None, Some(Rc::new(move |i, _, _| picks.borrow_mut().push(i))), false, cx))
+            }
+        }
+
+        #[gpui::test]
+        fn a_tray_row_click_picks_its_pin(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let picks: Rc<RefCell<Vec<usize>>> = Rc::default();
+            let p = picks.clone();
+            let (_view, vc) = cx.add_window_view(move |_, _| Tray { picks: p });
+            vc.run_until_parked();
+            // Panel pad 6; each row 6 + 2 lines of 18 + 6 = 48.
+            vc.simulate_click(point(px(100.0), px(6.0 + 48.0 + 24.0)), Default::default());
+            vc.run_until_parked();
+            vc.simulate_click(point(px(100.0), px(6.0 + 24.0)), Default::default());
+            vc.run_until_parked();
+            assert_eq!(*picks.borrow(), [1, 0]);
+        }
+    }
+
 }
 

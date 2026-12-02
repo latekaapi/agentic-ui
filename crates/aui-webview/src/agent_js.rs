@@ -29,6 +29,8 @@ pub const TYPE_MARKER: &str = "aui-agent-type";
 pub const LINKS_MARKER: &str = "aui-agent-links";
 /// Marks [`selection_text`].
 pub const SELECTION_MARKER: &str = "aui-agent-selection";
+/// Marks a [`reveal_box`] script.
+pub const REVEAL_MARKER: &str = "aui-agent-reveal";
 
 /// Encodes `value` as a JSON string literal, quotes included.
 ///
@@ -73,6 +75,23 @@ pub fn selection_text(max_chars: usize) -> String {
     format!(
         "return (function () {{ /*{SELECTION_MARKER}*/ var s = window.getSelection ? String(window.getSelection() || \"\") : \"\"; \
          return s.length > {max_chars} ? s.slice(0, {max_chars}) : s; }})()"
+    )
+}
+
+/// Scrolls the first match of `selector` to the middle of the page and
+/// answers with its box afterwards, in viewport points:
+/// `{"x":…,"y":…,"w":…,"h":…}`. Throws when nothing matches. A pinned
+/// note's tray row runs it (docs/90 8.6), so the note opens on a box that
+/// is known, not the one the pin was dropped on.
+///
+/// The selector is bound in the first string literal after the marker.
+pub fn reveal_box(selector: &str) -> String {
+    let sel = json_string(selector);
+    format!(
+        "return (function () {{ /*{REVEAL_MARKER}*/ var sel = {sel}; var el = document.querySelector(sel); \
+         if (!el) {{ throw new Error(\"element not found: \" + sel); }} \
+         el.scrollIntoView({{ block: \"center\", inline: \"nearest\" }}); var r = el.getBoundingClientRect(); \
+         return {{ x: r.left, y: r.top, w: r.width, h: r.height }}; }})()"
     )
 }
 

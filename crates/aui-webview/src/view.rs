@@ -126,6 +126,20 @@ pub enum WebviewIntent {
     },
 }
 
+/// The request id a tray row's reveal ([`crate::agent_js::reveal_box`])
+/// runs under; its answer is the state's own, never handed to the host.
+const REVEAL_REQUEST: u64 = u64::MAX - 0x5e7e;
+
+/// One number of [`crate::agent_js::reveal_box`]'s answer
+/// (`{"x":1.5,"y":2,…}`), read without a JSON parser (`serde_json` is the
+/// CEF feature's).
+fn box_field(json: &str, key: &str) -> Option<f32> {
+    let at = json.find(&format!("\"{key}\":"))? + key.len() + 3;
+    let rest = json[at..].trim_start();
+    let end = rest.find([',', '}']).unwrap_or(rest.len());
+    rest[..end].trim().parse().ok()
+}
+
 /// How many addresses [`WebviewState::recent_pages`] keeps.
 pub const RECENT_PAGES: usize = 8;
 
@@ -169,6 +183,10 @@ pub struct WebviewState {
     selected: Option<usize>,
     /// The pin whose note popover is open.
     note: Option<usize>,
+    /// A pin whose note waits for its element's box: a pin filed with no
+    /// box yet, or a tray row's reveal while the page scrolls to it and
+    /// measures (docs/90 8.6). The note opens once the box is known.
+    awaiting_box: Option<usize>,
     /// The open note's text field (D6 follow-up: Save used to keep a fixed
     /// stand-in). Made on the first render with a note open; one per page,
     /// cleared for each new note. A host drawing the popover over a native
@@ -339,6 +357,7 @@ impl WebviewState {
             hovered: None,
             selected: None,
             note: None,
+            awaiting_box: None,
             note_input: None,
             screenshot: None,
             favicon: None,
@@ -1156,6 +1175,20 @@ impl WebviewState {
                 }
             }
         }
+        let (reveals, eval_results): (Vec<_>, Vec<_>) = eval_results.into_iter().partition(|(id, _)| *id == REVEAL_REQUEST);
+        for (_, answer) in reveals {
+            self.land_reveal(answer);
+            changed = true;
+        }
+        // A pin filed before its box was known opens its note once the
+        // backend reports one (unless a reveal is measuring it).
+        if let Some(position) = self.awaiting_box.filter(|p| self.elements.get(*p).is_some_and(|info| info.is_none())) {
+            if let Some(info) = self.annotations.get(position).and_then(|a| self.backend.element_info(a.index)) {
+                self.elements[position] = Some(info);
+                self.open_note_at(position);
+                changed = true;
+            }
+        }
         if !eval_results.is_empty() {
             // Answers for the host's agent tools; they wait in the state until
             // `take_eval_results`, and their arrival is a change worth a
@@ -1257,7 +1290,15 @@ impl WebviewState {
     pub fn ensure_note_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<InputState>> {
         self.note?;
         if self.note_input.is_none() {
-            let input = cx.new(|cx| InputState::new(window, cx));
+            let written = self.note.and_then(|position| self.annotations.get(position)).filter(|a| !a.pending).map(|a| a.note.clone()).unwrap_or_default();
+            let input = cx.new(|cx| {
+                let mut input = InputState::new(window, cx);
+                // A saved note reopened from the tray shows what was written.
+                if !written.is_empty() {
+                    input.set_value(written.clone(), window, cx);
+                }
+                input
+            });
             let sub = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
                 if let InputEvent::PressEnter { .. } = event {
                     this.note_action(NoteAction::Save, cx);
@@ -1280,14 +1321,69 @@ impl WebviewState {
     /// Files a new pin and opens its note.
     fn push_annotation(&mut self, annotation: Annotation) {
         let info = self.backend.element_info(annotation.index);
+        let known = info.is_some();
         self.annotations.push(annotation);
         self.elements.push(info);
         let position = self.annotations.len() - 1;
         self.selected = Some(position);
+        // A note opens only on a known box (docs/90 8.6, F-049: a pin with
+        // none held a note that never drew and could not be typed); one
+        // without waits for the backend to report it.
+        if known {
+            self.open_note_at(position);
+        } else {
+            self.note = None;
+            self.awaiting_box = Some(position);
+        }
+    }
+
+    /// Opens the note of the pin at `position`, its field made fresh by the
+    /// next render (seeded with the note already written).
+    fn open_note_at(&mut self, position: usize) {
+        self.awaiting_box = None;
         self.note = Some(position);
-        // A fresh note starts empty (the input is made, or reused, by the
-        // next render).
         self.note_input = None;
+    }
+
+    /// A notes-tray row (docs/90 8.6, F-049: a click did nothing): selects
+    /// that pin and scrolls the page to it; its note opens once the page
+    /// answers with the element's box there. A backend that cannot run the
+    /// script leaves the pin selected and the note shut.
+    fn reveal_pin(&mut self, position: usize) {
+        let Some(annotation) = self.annotations.get(position) else { return };
+        let selector = self.elements.get(position).and_then(|info| info.as_ref()).map_or(annotation.selector.clone(), |info| info.selector.clone());
+        self.selected = Some(position);
+        self.note = None;
+        self.awaiting_box = Some(position);
+        self.backend.eval_with_result(REVEAL_REQUEST, &crate::agent_js::reveal_box(&selector));
+    }
+
+    /// Folds the page's answer to [`Self::reveal_pin`] in: the measured box
+    /// replaces the one the pin was dropped on, and the note opens.
+    fn land_reveal(&mut self, answer: Result<String, String>) {
+        let Some(position) = self.awaiting_box else { return };
+        let Ok(text) = answer else {
+            self.awaiting_box = None;
+            return;
+        };
+        let rect = (|| Some((box_field(&text, "x")?, box_field(&text, "y")?, box_field(&text, "w")?, box_field(&text, "h")?)))();
+        let Some((x, y, w, h)) = rect else {
+            self.awaiting_box = None;
+            return;
+        };
+        let Some(annotation) = self.annotations.get(position) else { return };
+        let selector = annotation.selector.clone();
+        let slot = &mut self.elements[position];
+        match slot {
+            Some(info) => {
+                info.origin = (x, y);
+                info.size = (w, h);
+            }
+            None => {
+                *slot = Some(ElementInfo { label: selector.split(['.', '#']).next().unwrap_or_default().to_string().into(), selector, origin: (x, y), size: (w, h), source: SharedString::default(), outer_html: SharedString::default() });
+            }
+        }
+        self.open_note_at(position);
     }
 
     /// A window position turned into page coordinates.
@@ -1326,6 +1422,25 @@ impl WebviewState {
         self.backend.point_moved(Some(at));
         self.backend.point_clicked(at);
         self.drain(cx);
+    }
+
+    /// Runs a nav-row control picked somewhere else — the host's page menu
+    /// under the compact width (docs/90 8.6) — answering with the intent the
+    /// host handles, exactly as the row's own button would raise it.
+    pub fn nav_action(&mut self, action: aui::workbench::PageNavAction, window: &mut Window, cx: &mut Context<Self>) -> Option<WebviewIntent> {
+        use aui::workbench::PageNavAction as A;
+        match action {
+            A::Back => self.browser_action(BrowserAction::Back, window, cx),
+            A::Forward => self.browser_action(BrowserAction::Forward, window, cx),
+            A::Reload => self.browser_action(BrowserAction::Reload, window, cx),
+            A::FocusAddress => self.browser_action(BrowserAction::FocusUrl, window, cx),
+            A::Annotate => self.browser_action(BrowserAction::ToggleAnnotate, window, cx),
+            A::Screenshot => self.browser_action(BrowserAction::Screenshot, window, cx),
+            A::OpenInBrowse => Some(WebviewIntent::OpenInBrowse),
+            A::SendPage => Some(WebviewIntent::SendPage),
+            A::KeepTab => Some(WebviewIntent::KeepTab),
+            A::More => None,
+        }
     }
 
     /// Handles a nav-row control, answering with the intent it raises.
@@ -1371,6 +1486,7 @@ impl WebviewState {
         self.elements.clear();
         self.selected = None;
         self.note = None;
+        self.awaiting_box = None;
         // The page's own pins go too (the annotator drops them when
         // annotate mode cycles).
         if self.annotate {
@@ -1393,8 +1509,7 @@ impl WebviewState {
                 None
             }
             AnnotatorAction::Select(position) => {
-                self.selected = Some(position);
-                self.note = None;
+                self.reveal_pin(position);
                 None
             }
             AnnotatorAction::Send => Some(WebviewIntent::SendAnnotations {
@@ -1412,11 +1527,13 @@ impl WebviewState {
         if let Some(position) = self.note.take() {
             match action {
                 NoteAction::Cancel => {
-                    if position < self.annotations.len() {
+                    // Cancel drops a pin whose note was never saved; a saved
+                    // note reopened from the tray just closes.
+                    if self.annotations.get(position).is_some_and(|a| a.pending) {
                         self.annotations.remove(position);
                         self.elements.remove(position);
+                        self.selected = None;
                     }
-                    self.selected = None;
                 }
                 NoteAction::Save => {
                     let typed = self.note_input.as_ref().map(|input| input.read(cx).value().trim().to_string()).unwrap_or_default();
@@ -1530,6 +1647,7 @@ pub struct WebviewPane {
     nav: bool,
     agent: SharedString,
     recent: Option<(bool, BarHandler)>,
+    page_menu: Option<BarHandler>,
     extras: aui::workbench::PageNavExtras,
     trailing: Option<gpui::AnyElement>,
 }
@@ -1539,7 +1657,7 @@ type BarHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 /// The pane for `state`: the nav row, the page with the annotator's overlays,
 /// and — only while annotate mode is on — the annotations panel.
 pub fn webview_pane(id: impl Into<ElementId>, state: &Entity<WebviewState>) -> WebviewPane {
-    WebviewPane { id: id.into(), state: state.clone(), on_intent: None, nav: true, agent: "the agent".into(), recent: None, extras: Default::default(), trailing: None }
+    WebviewPane { id: id.into(), state: state.clone(), on_intent: None, nav: true, agent: "the agent".into(), recent: None, page_menu: None, extras: Default::default(), trailing: None }
 }
 
 impl WebviewPane {
@@ -1581,6 +1699,17 @@ impl WebviewPane {
     /// [`aui::workbench::RECENT_MENU_TOP`]).
     pub fn recent_pages(mut self, open: bool, toggle: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.recent = Some((open, Rc::new(toggle)));
+        self
+    }
+
+    /// The host's page menu ([`aui::workbench::page_menu`], seated like the
+    /// Recent pages menu): under [`aui::workbench::PAGE_NAV_COMPACT`] the
+    /// nav row's `⋯` calls `toggle`, and the menu carries Annotate,
+    /// Screenshot, Send page and Keep this tab (docs/90 8.6). The host runs
+    /// a picked row through [`WebviewState::nav_action`].
+    pub fn page_menu(mut self, toggle: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.extras.page_menu = true;
+        self.page_menu = Some(Rc::new(toggle));
         self
     }
 
@@ -1663,6 +1792,7 @@ impl RenderOnce for WebviewPane {
         let nav = {
             let nav_handler = nav_handler.clone();
             let handler = handler.clone();
+            let page_menu = self.page_menu.clone();
             aui::workbench::page_nav_row_with(
                 (id.clone(), "nav"),
                 address,
@@ -1677,6 +1807,12 @@ impl RenderOnce for WebviewPane {
                 self.extras,
                 move |action, window, cx| {
                     use aui::workbench::PageNavAction as A;
+                    if action == A::More {
+                        if let Some(toggle) = page_menu.clone() {
+                            toggle(window, cx);
+                        }
+                        return;
+                    }
                     let mapped = match action {
                         A::Back => Some(BrowserAction::Back),
                         A::Forward => Some(BrowserAction::Forward),
@@ -1684,7 +1820,7 @@ impl RenderOnce for WebviewPane {
                         A::FocusAddress => Some(BrowserAction::FocusUrl),
                         A::Annotate => Some(BrowserAction::ToggleAnnotate),
                         A::Screenshot => Some(BrowserAction::Screenshot),
-                        A::OpenInBrowse | A::SendPage | A::KeepTab => None,
+                        A::OpenInBrowse | A::SendPage | A::KeepTab | A::More => None,
                     };
                     let intent = match action {
                         A::SendPage => WebviewIntent::SendPage,
@@ -1872,13 +2008,20 @@ impl RenderOnce for WebviewPane {
                     }
                 })
             };
+            let pick: aui::workbench::NotePick = {
+                let state = state.clone();
+                std::rc::Rc::new(move |position, _, cx| {
+                    state.update(cx, |state, cx| state.annotator_action(AnnotatorAction::Select(position), cx));
+                })
+            };
             page = page.child(
-                div().absolute().left(px(8.0)).right(px(8.0)).bottom(px(8.0)).child(aui::workbench::notes_panel(
+                div().absolute().left(px(8.0)).right(px(8.0)).bottom(px(8.0)).child(aui::workbench::notes_panel_with(
                     (id.clone(), "notes"),
                     &notes,
                     &self.agent,
                     Some(act(AnnotatorAction::Clear)),
                     Some(act(AnnotatorAction::Send)),
+                    Some(pick),
                     f32::from(self.state.read(cx).page_size.width) < 360.0,
                     cx,
                 )),
@@ -2007,16 +2150,88 @@ mod tests {
         let state = vc.update(|_, cx| cx.new(|cx| WebviewState::new(Box::new(FakeWebBackend::new()), cx)));
         vc.update(|window, cx| {
             state.update(cx, |state, cx| {
-                state.push_annotation(aui::workbench::Annotation::new(1, "h1", "").pending(true));
+                state.set_annotate(true);
+                pin_fake(state, "h1");
                 let input = state.ensure_note_input(window, cx).expect("an open note has a field");
                 input.update(cx, |input, cx| input.set_value("make this heading blue", window, cx));
                 state.answer_note(aui::workbench::NoteAction::Save, cx);
                 assert_eq!(state.annotations[0].note.as_ref(), "make this heading blue");
                 assert!(!state.annotations[0].pending);
                 assert!(state.open_note().is_none(), "Save closes the note");
-                state.push_annotation(aui::workbench::Annotation::new(2, "p", "").pending(true));
+                pin_fake(state, "p.lead");
                 let next = state.ensure_note_input(window, cx).expect("the next note's field");
                 assert_eq!(next.read(cx).value().as_ref(), "", "a new note starts empty");
+            })
+        });
+    }
+
+    /// Pins the fake page's `selector` as a click would.
+    fn pin_fake(state: &mut WebviewState, selector: &str) {
+        let element = crate::page::fake_elements().into_iter().find(|e| e.selector.as_ref() == selector).expect("a fake element");
+        let at = (element.origin.0 + 1.0, element.origin.1 + 1.0);
+        state.backend.point_moved(Some(at));
+        state.backend.point_clicked(at);
+        let _ = state.apply_pending();
+    }
+
+    /// docs/90 8.6, F-049 part 3: a pin whose element has no box yet opens
+    /// no note (it drew nowhere and could not be typed), until the box is
+    /// known.
+    #[gpui::test]
+    fn a_note_opens_only_once_its_box_is_known(cx: &mut gpui::TestAppContext) {
+        use gpui::AppContext as _;
+        cx.update(|cx| aui::init(aui_tokens::ThemeKind::Dark, cx));
+        let vc = cx.add_empty_window();
+        let state = vc.update(|_, cx| cx.new(|cx| WebviewState::new(Box::new(FakeWebBackend::new()), cx)));
+        vc.update(|window, cx| {
+            state.update(cx, |state, cx| {
+                state.set_annotate(true);
+                // An annotation the backend has no element for.
+                state.push_annotation(aui::workbench::Annotation::new(9, "h1", "").pending(true));
+                assert!(state.open_note().is_none(), "no box, no note");
+                assert!(state.ensure_note_input(window, cx).is_none(), "and no field taking keys");
+                assert_eq!(state.selected, Some(0), "the pin is still selected");
+                // Its tray row measures it; the note opens on that box.
+                let _ = state.annotator_action(aui::workbench::AnnotatorAction::Select(0), cx);
+                let _ = state.apply_pending();
+                let open = state.open_note().expect("the measured box opens the note");
+                let h1 = crate::page::fake_elements().into_iter().next().unwrap();
+                assert_eq!((open.origin, open.size), (h1.origin, h1.size));
+            })
+        });
+    }
+
+    /// docs/90 8.6, F-049 part 3: a notes-tray row click selects its pin,
+    /// scrolls the page to it and opens its note with what was written;
+    /// Cancel then closes it without dropping the pin. The reveal's answer
+    /// stays the state's own.
+    #[gpui::test]
+    fn a_tray_row_click_reveals_its_pin_and_opens_the_note(cx: &mut gpui::TestAppContext) {
+        use gpui::AppContext as _;
+        cx.update(|cx| aui::init(aui_tokens::ThemeKind::Dark, cx));
+        let vc = cx.add_empty_window();
+        let state = vc.update(|_, cx| cx.new(|cx| WebviewState::new(Box::new(FakeWebBackend::new()), cx)));
+        vc.update(|window, cx| {
+            state.update(cx, |state, cx| {
+                state.set_annotate(true);
+                for (selector, note) in [("h1", "bigger"), ("div.card.team", "rename")] {
+                    pin_fake(state, selector);
+                    let input = state.ensure_note_input(window, cx).unwrap();
+                    input.update(cx, |input, cx| input.set_value(note, window, cx));
+                    state.answer_note(aui::workbench::NoteAction::Save, cx);
+                }
+                assert!(state.open_note().is_none());
+                let _ = state.annotator_action(aui::workbench::AnnotatorAction::Select(0), cx);
+                assert_eq!(state.selected, Some(0), "the row's pin is selected");
+                let _ = state.apply_pending();
+                let open = state.open_note().expect("the row's note opens");
+                assert_eq!(open.position, 0);
+                let input = state.ensure_note_input(window, cx).unwrap();
+                assert_eq!(input.read(cx).value().as_ref(), "bigger", "the note shows what was written");
+                assert!(state.take_eval_results().is_empty(), "the reveal's answer is not the host's");
+                state.answer_note(aui::workbench::NoteAction::Cancel, cx);
+                assert_eq!(state.annotations().len(), 2, "Cancel on a saved note keeps the pin");
+                assert_eq!(state.annotations()[0].note.as_ref(), "bigger");
             })
         });
     }

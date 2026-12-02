@@ -731,6 +731,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::d6_page::build_offers,
     },
     Entry {
+        id: "workbench/page-nav-compact",
+        group: "Workbench",
+        title: "Page nav row · compact",
+        subtitle: "At 380 the row's Annotate, Screenshot, Send and Keep stand behind ⋯; the page menu it opens leads with them (docs/90 8.6)",
+        width: 420.0,
+        height: 380.0,
+        theme: CardTheme::Both,
+        build: crate::cards::d6_page::build_compact,
+    },
+    Entry {
         id: "workbench/d6-page",
         group: "Workbench",
         title: "D6 · Page",
