@@ -2593,7 +2593,7 @@ fn key_block(key: &SelectionKey) -> Option<usize> {
 /// range). A settled whole-JSON source is one block over the whole text.
 fn document_block_ranges(source: &str) -> Vec<Range<usize>> {
     if aui_protocol::json::pretty_json_document(source).is_some() {
-        return vec![0..source.len()];
+        return std::iter::once(0..source.len()).collect();
     }
     let (events, ranges): (Vec<Event>, Vec<Range<usize>>) = Parser::new_ext(source, parser_options())
         .into_offset_iter()
