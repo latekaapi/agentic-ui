@@ -480,6 +480,20 @@ impl WebviewState {
         }
     }
 
+    /// Annotate ends because the page is needed for something else: an agent
+    /// acts on it, or asks the person to (harness F-202). While it is on every
+    /// click is a pin, the agent's and the person's sign-in alike. The notes
+    /// stay, with the one being written; Annotate shows them again.
+    pub fn end_annotate(&mut self, cx: &mut Context<Self>) {
+        if !self.annotate {
+            return;
+        }
+        let written = self.note_input.as_ref().is_some_and(|input| !input.read(cx).value().trim().is_empty());
+        self.note_action(if written { NoteAction::Save } else { NoteAction::Cancel }, cx);
+        self.set_annotate(false);
+        cx.notify();
+    }
+
     /// Loads `url` through the backend.
     pub fn navigate(&mut self, url: &str) {
         self.url = SharedString::from(url.to_string());
@@ -2320,6 +2334,24 @@ mod tests {
             state.clear_annotations(cx);
             assert!(state.annotations().is_empty(), "the panel empties");
             assert!(state.annotating(), "annotate stays on");
+        });
+    }
+
+    /// Harness F-202: an agent about to act on the page ends Annotate; the
+    /// saved notes stay for the person, an empty pin does not.
+    #[gpui::test]
+    fn an_agent_acting_ends_annotate_and_keeps_the_notes(cx: &mut gpui::TestAppContext) {
+        use gpui::AppContext as _;
+        let state = cx.new(|cx| WebviewState::new(Box::new(FakeWebBackend::new()), cx));
+        state.update(cx, |state, cx| {
+            state.set_annotate(true);
+            pin_fake(state, "h1");
+            state.answer_note(aui::workbench::NoteAction::Save, cx);
+            pin_fake(state, "p.lead");
+            state.end_annotate(cx);
+            assert!(!state.annotating());
+            assert_eq!(state.annotations().len(), 1, "the empty pin goes, the saved one stays");
+            assert!(state.has_unsent_notes());
         });
     }
 
