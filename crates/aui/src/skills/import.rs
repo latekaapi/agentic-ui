@@ -196,6 +196,9 @@ const IMPORT_GAP: f32 = 12.0;
 const IMPORT_PAD_Y: f32 = 10.0;
 const IMPORT_PAD_X: f32 = 12.0;
 const IMPORT_TOK_W: f32 = 48.0;
+/// The rows' tallest: a pack of many skills scrolls inside the card, so the
+/// action row never leaves the window.
+const IMPORT_LIST_MAX_H: f32 = 360.0;
 /// Installed rows sit below full ink, like dimmed skill rows.
 const INSTALLED_OPACITY: f32 = 0.5;
 
@@ -268,7 +271,14 @@ impl RenderOnce for ImportPreview {
         let primary: SharedString =
             self.primary_label.clone().unwrap_or_else(|| default_primary_label(selected).into());
 
-        let mut list = v_flex().flex_none().w_full().px(px(12.0)).gap(px(2.0));
+        let mut list = v_flex()
+            .id((id.clone(), "rows"))
+            .flex_none()
+            .w_full()
+            .max_h(px(IMPORT_LIST_MAX_H))
+            .overflow_y_scroll()
+            .px(px(12.0))
+            .gap(px(2.0));
         for row_model in &self.rows {
             let installed = !row_model.status.selectable();
             let row_id: ElementId = (id.clone(), row_model.id.clone()).into();
@@ -284,6 +294,7 @@ impl RenderOnce for ImportPreview {
             }
             let mut item = h_flex()
                 .id(row_id)
+                .flex_none()
                 .w_full()
                 .items_center()
                 .gap(px(IMPORT_GAP))

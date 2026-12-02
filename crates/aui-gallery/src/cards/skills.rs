@@ -343,6 +343,31 @@ pub fn build_add_menu(_window: &mut Window, cx: &mut App) -> AnyElement {
 
 // ── the import preview ────────────────────────────────────────────────────
 
+/// Builds the preview of a pack read from a link: long enough to scroll.
+pub fn build_import_link(_window: &mut Window, _cx: &mut App) -> AnyElement {
+    let rows = [
+        ("accessibility-audit", "MIT · Check a page with a keyboard and a screen reader.", ImportStatus::New, "710", 710),
+        ("changelog", "MIT · Write the changelog entry for what changed since the last tag.", ImportStatus::New, "420", 420),
+        ("commit-message", "MIT · Word a commit from its diff.", ImportStatus::New, "260", 260),
+        ("release-notes", "MIT · 2 scripts · Turn merged pull requests into release notes people can read.", ImportStatus::Replaces, "980", 980),
+        ("review-pr", "Apache 2.0 · Review a pull request against the project's own rules.", ImportStatus::Installed, "1.3k", 1310),
+        ("seo-audit", "MIT · 1 script · Read a page the way a search engine does.", ImportStatus::New, "1.1k", 1100),
+        ("spellcheck", "No licence named · 1 script · No description.", ImportStatus::New, "160", 160),
+        ("test-plan", "MIT · List what to try by hand before a release.", ImportStatus::New, "540", 540),
+    ];
+    let mut preview = import_preview("card-import-link", "Add skills from a link")
+        .subtitle("8 skills in acme/skills at 4f2c9ab · left out: hooks, MCP servers")
+        .summary("Copied to ~/.agents/skills, which every agent reads. Adds 4.1k tokens · 7 skills")
+        .hint("Nothing in the link is run.")
+        .primary_label("Add 7 skills")
+        .at_rest();
+    for (name, description, status, tokens, weight) in rows {
+        let row = ImportRow::new(name, name, description, status, tokens, weight);
+        preview = preview.row(if status == ImportStatus::Installed { row.unchecked() } else { row });
+    }
+    div().relative().size_full().child(preview).into_any_element()
+}
+
 /// Builds the import preview dialog over its scrim.
 pub fn build_import_preview(_window: &mut Window, _cx: &mut App) -> AnyElement {
     div().relative().size_full().child(
