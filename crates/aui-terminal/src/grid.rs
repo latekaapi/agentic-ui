@@ -2596,7 +2596,7 @@ fn block_chrome_el(
         .child(chrome.label.clone());
     if chrome.author == BlockAuthor::Agent {
         // Every provider's agent runs commands here, so it names none.
-        meta = meta.child(div().ml(px(scale::SP_1)).text_color(palette.fg_muted).child(AGENT_MARK));
+        meta = meta.child(div().text_color(palette.fg_muted).child(AGENT_MARK));
     }
     let mut inner = div().flex().flex_row().items_center().child(gutter).child(meta);
     // The chrome only: the block's own command text, highlighted. The
@@ -2722,7 +2722,7 @@ fn anchor_used_cols(term: &Term<SessionEventProxy>, line: Line, cols: usize) -> 
 }
 
 /// What a command an agent ran says beside its duration.
-const AGENT_MARK: &str = "agent";
+const AGENT_MARK: &str = " \u{b7} agent";
 
 /// Grid cells the chrome strip's text needs: the status glyph, the meta
 /// label, the command and the agent mark in display cells (see
@@ -4703,13 +4703,13 @@ mod tests {
     // ------------------------------------------------------------------
 
     /// D17: the chrome accounts for its real rendered width — the agent mark
-    /// counts as a cell, and the strip's text right edge sits exactly at the
+    /// counts its cells, and the strip's text right edge sits exactly at the
     /// grid edge, so the whole strip stays visible. Without the fix the mark
     /// is free and the strip's tail runs off the grid.
     #[test]
     fn chrome_accounts_for_its_real_width() {
         // Human: the text right edge is flush with the grid edge.
-        let h = live_session("v4human", 20, 6);
+        let h = live_session("v4human", 40, 6);
         h.feed(&running_bytes(&h.nonce, "run", b"hi"));
         let chrome = h.session.overlay_chrome();
         assert_eq!(chrome.len(), 1, "{chrome:?}");
@@ -4719,15 +4719,15 @@ mod tests {
             &chrome[0].command,
             chrome[0].author,
         );
-        assert_eq!(chrome[0].col + need, 20, "strip not flush: {chrome:?}");
-        // Agent, same content: one cell earlier for the mark.
-        let a = live_session("v4agent", 20, 6);
+        assert_eq!(chrome[0].col + need, 40, "strip not flush: {chrome:?}");
+        // Agent, same content: the mark's cells earlier.
+        let a = live_session("v4agent", 40, 6);
         a.feed(&running_bytes(&a.nonce, "run", b"hi"));
         a.session.set_block_author(0, BlockAuthor::Agent);
         let agent = a.session.overlay_chrome();
         assert_eq!(agent.len(), 1, "{agent:?}");
         assert_eq!(agent[0].author, BlockAuthor::Agent);
-        assert_eq!(agent[0].col + 1, chrome[0].col, "no room for the mark: {agent:?}");
+        assert_eq!(agent[0].col + str_cells(AGENT_MARK), chrome[0].col, "no room for the mark: {agent:?}");
     }
 
     /// One finished failed command with `tail` output bytes after its `C`
