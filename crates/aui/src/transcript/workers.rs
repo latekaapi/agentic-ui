@@ -84,6 +84,16 @@ pub struct WorkerRow {
     /// `4m`, `1h 2m`.
     /// How long it has run.
     pub elapsed: SharedString,
+    /// A row that folds several tasks (a finished chain): each one's state.
+    /// Empty for a row that is one task, whose state is [`state`](Self::state).
+    pub tasks: Vec<WorkerState>,
+}
+
+impl WorkerRow {
+    /// The states of the tasks this row stands for.
+    fn states(&self) -> &[WorkerState] {
+        if self.tasks.is_empty() { std::slice::from_ref(&self.state) } else { &self.tasks }
+    }
 }
 
 /// What a row's controls ask for.
@@ -120,13 +130,14 @@ impl WorkersBlock {
     }
 }
 
-/// `2 working · 1 passed`: the header's count of each state present.
+/// `2 working · 1 passed`: the header's count of each state present, over
+/// the tasks, not the rows a finished chain folds to.
 pub fn workers_headline(rows: &[WorkerRow]) -> String {
     let mut parts: Vec<(WorkerState, usize)> = Vec::new();
-    for row in rows {
-        match parts.iter_mut().find(|(s, _)| *s == row.state) {
+    for state in rows.iter().flat_map(WorkerRow::states) {
+        match parts.iter_mut().find(|(s, _)| s == state) {
             Some((_, n)) => *n += 1,
-            None => parts.push((row.state, 1)),
+            None => parts.push((*state, 1)),
         }
     }
     parts.iter().map(|(s, n)| format!("{n} {}", s.word().to_lowercase())).collect::<Vec<_>>().join(" · ")
@@ -140,7 +151,7 @@ impl RenderOnce for WorkersBlock {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let headline = workers_headline(&self.rows);
-        let count = self.rows.len();
+        let count: usize = self.rows.iter().map(|row| row.states().len()).sum();
         let label: SharedString = format!("Workers: {headline}").into();
         record_ax_label(&label);
         let mut body = v_flex().w_full();
@@ -304,12 +315,16 @@ mod tests {
     use super::*;
 
     fn row(state: WorkerState) -> WorkerRow {
-        WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, elapsed: "1m".into() }
+        WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, elapsed: "1m".into(), tasks: Vec::new() }
     }
 
     #[test]
     fn the_headlines_count_states_and_criteria() {
         assert_eq!(workers_headline(&[row(WorkerState::Running), row(WorkerState::Running), row(WorkerState::Passed)]), "2 working · 1 passed");
+        // A finished chain is one row of several tasks.
+        let chain = WorkerRow { tasks: vec![WorkerState::Passed, WorkerState::Stopped, WorkerState::Passed], ..row(WorkerState::Stopped) };
+        assert_eq!(workers_headline(&[chain.clone(), row(WorkerState::Passed)]), "3 passed · 1 stopped");
+        assert_eq!(chain.states().len(), 3);
         let line = |state| CriterionLine { text: "x".into(), state, by: "the check".into() };
         let tasks = vec![CriteriaTask { title: "a".into(), provider: "Codex".into(), lines: vec![line(CriterionState::Met), line(CriterionState::NotProven)] }];
         assert_eq!(criteria_headline(&tasks), "1 of 2 criteria met");

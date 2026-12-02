@@ -89,6 +89,20 @@ pub fn cut_preview_line(line: &str) -> String {
     cut_line(line, PREVIEW_LINE_CHARS)
 }
 
+/// What a one-line row shows of a command: its first written line, with an
+/// ellipsis when more follow. A heredoc drawn whole in a fixed-height row
+/// shows slivers of the lines above and below (F-032); the card's own body
+/// and the host's full text keep every line.
+pub fn one_line(text: &str) -> gpui::SharedString {
+    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    match (lines.next(), lines.next()) {
+        (Some(first), Some(_)) => format!("{first} …").into(),
+        (Some(first), None) if first.len() == text.len() => text.to_owned().into(),
+        (Some(first), None) => first.to_owned().into(),
+        (None, _) => gpui::SharedString::default(),
+    }
+}
+
 /// The collapsed preview: at most [`PREVIEW_MAX_LINES`] lines and
 /// [`PREVIEW_MAX_CHARS`] characters in total, each long line cut at
 /// [`PREVIEW_LINE_CHARS`] with an ellipsis. Empty text previews to nothing.
@@ -133,6 +147,14 @@ pub fn cap_expanded(text: &str) -> (String, Remainder) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_multi_line_command_is_one_line_in_a_row() {
+        assert_eq!(one_line("python3 - <<'E'\nfrom pathlib import Path\nE"), "python3 - <<'E' …");
+        assert_eq!(one_line("\nls -la\n"), "ls -la");
+        assert_eq!(one_line("ls -la"), "ls -la");
+        assert_eq!(one_line(" \n"), "");
+    }
 
     #[test]
     fn counts_group_by_thousands() {

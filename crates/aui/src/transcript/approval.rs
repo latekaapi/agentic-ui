@@ -38,6 +38,7 @@ use gpui_kit::base::{h_flex, v_flex};
 use crate::data::{pill, spinner, PillVariant};
 use crate::icons::{icon, IconName};
 use crate::transcript::controls::{control, key_hints, ControlKind};
+use crate::transcript::caps::one_line;
 use crate::transcript::quiet_row::{quiet_status_row, status_check, status_cross, status_skipped};
 
 /// `.ap .hd{padding:10px 12px;gap:10px}`.
@@ -611,7 +612,7 @@ impl ApprovalCard {
         };
         let mut row = quiet_status_row(id, glyph)
             .part(div().flex_none().child(verdict))
-            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(self.command.clone()));
+            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(one_line(&self.command)));
         if let Some(tail) = tail {
             row = row.part(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(tail));
         }

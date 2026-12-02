@@ -9,6 +9,7 @@ use gpui_kit::base::{h_flex, v_flex};
 
 use crate::data::{glyph_err, glyph_ok, spinner};
 use crate::icons::{icon, IconName};
+use crate::transcript::caps::one_line;
 use crate::transcript::transcript_card;
 use crate::util::ClickHandler;
 
@@ -164,7 +165,7 @@ impl RenderOnce for ActivityGroup {
                         .flex_1()
                         .min_w(px(0.0))
                         .child(div().medium().mr(px(VERB_GAP)).whitespace_nowrap().child(step.verb.clone()))
-                        .child(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).text_color(p.fg_muted).child(step.target.clone())),
+                        .child(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).text_color(p.fg_muted).child(one_line(&step.target))),
                 );
             if let Some(result) = &step.result {
                 row = row.child(div().flex_none().mono(TextRole::Caption).font_weight(gpui::FontWeight::MEDIUM).text_color(result_color).child(result.clone()));

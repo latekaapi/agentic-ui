@@ -595,10 +595,10 @@ impl QuestionOutcome {
     fn label(&self) -> SharedString {
         match self {
             QuestionOutcome::Answered => "Answered".into(),
-            QuestionOutcome::Skipped => "Skipped".into(),
+            QuestionOutcome::Skipped => "You skipped the question".into(),
             QuestionOutcome::Clarified(_) => "Clarified".into(),
             QuestionOutcome::TimedOut => "Timed out".into(),
-            QuestionOutcome::Interrupted => "Interrupted".into(),
+            QuestionOutcome::Interrupted => "Not answered — stopped".into(),
         }
     }
 

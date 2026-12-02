@@ -19,7 +19,7 @@ use crate::interact::paint::{PaintStates, StatePaint};
 use crate::data::{record_ax_label, spinner};
 use crate::icons::{icon, IconName};
 use crate::transcript::ansi::{ansi_runs, ansi_spans};
-use crate::transcript::caps::{cap_expanded, cut_preview_line, Remainder};
+use crate::transcript::caps::{cap_expanded, cut_preview_line, one_line, Remainder};
 use crate::transcript::selectable::{intersect_range, line_span_event, selectable_text, SelectionKey, SpanEvent};
 use crate::transcript::quiet_row::{status_check, status_cross, STATUS_GLYPH};
 use crate::transcript::transcript_card;
@@ -315,7 +315,7 @@ impl RenderOnce for ToolCard {
             .flat(self.flat)
             .header(glyph)
             .header(div().whitespace_nowrap().child(self.verb.clone()))
-            .header(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).text_color(p.fg_muted).child(self.target.clone()))
+            .header(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).text_color(p.fg_muted).child(one_line(&self.target)))
             .header(div().flex_1());
 
         // The right cluster, gap 8: the result, then the duration, in faint
@@ -340,10 +340,11 @@ impl RenderOnce for ToolCard {
         }
         match &self.body {
             ToolBody::Shell { exit_code, live, .. } => match (live, exit_code) {
-                (true, _) => right = right.child("live"),
+                // A finished call is not live, whatever its body still says.
+                (true, _) if matches!(self.status, ToolStatus::Pending | ToolStatus::Running) => right = right.child("live"),
+                (true, _) | (false, None) => {}
                 (false, Some(0)) => right = right.child("exit 0"),
                 (false, Some(code)) => right = right.child(div().text_color(p.danger).child(format!("exit {code}"))),
-                (false, None) => {}
             },
             ToolBody::Read { lines, .. } => {
                 right = right.child(format!("{lines} lines"));

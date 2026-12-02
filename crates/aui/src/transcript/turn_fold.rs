@@ -22,7 +22,8 @@ use gpui::{div, prelude::*, px, AnyElement, App, ElementId, IntoElement, SharedS
 use gpui_kit::base::{h_flex, v_flex};
 
 use crate::data::{record_ax_label, spinner};
-use crate::transcript::quiet_row::{quiet_row, quiet_status_row, status_check};
+use crate::transcript::caps::one_line;
+use crate::transcript::quiet_row::{quiet_row, quiet_status_row, status_check, status_waiting};
 use crate::util::ClickHandler;
 
 /// `read 12 files, edited 3, ran 5 commands`: zero counts are omitted, so a
@@ -207,6 +208,7 @@ pub struct LiveActivityRow {
     earlier: usize,
     elapsed_ms: u64,
     running: bool,
+    waiting: bool,
     open: bool,
     tail: Option<SharedString>,
     children: Vec<AnyElement>,
@@ -218,7 +220,7 @@ pub struct LiveActivityRow {
 /// it in the run, `elapsed_ms` is the run's wall-clock time. Clicking
 /// expands to the run's cards, given as children in run order.
 pub fn live_activity_row(id: impl Into<ElementId>, verb: impl Into<SharedString>, target: impl Into<SharedString>, earlier: usize, elapsed_ms: u64) -> LiveActivityRow {
-    LiveActivityRow { id: id.into(), verb: verb.into(), target: target.into(), earlier, elapsed_ms, running: true, open: false, tail: None, children: Vec::new(), on_toggle: None }
+    LiveActivityRow { id: id.into(), verb: verb.into(), target: target.into(), earlier, elapsed_ms, running: true, waiting: false, open: false, tail: None, children: Vec::new(), on_toggle: None }
 }
 
 impl LiveActivityRow {
@@ -235,6 +237,13 @@ impl LiveActivityRow {
     /// whose calls have all finished shows the done glyph, not a spinner.
     pub fn running(mut self, running: bool) -> Self {
         self.running = running;
+        self
+    }
+
+    /// Whether the current call waits on the person: an empty ring, no time
+    /// and no shimmer — it has neither run nor finished (F-108).
+    pub fn waiting(mut self, waiting: bool) -> Self {
+        self.waiting = waiting;
         self
     }
 
@@ -267,26 +276,32 @@ impl RenderOnce for LiveActivityRow {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        // Spinner 12 while a call runs, the done check once the run settles;
+        // Spinner 12 while a call runs, an empty ring while it waits on the
+        // person, the done check once the run settles;
         // the verb shimmers (muted → foreground → muted, 1.6 s) only while
         // it runs (docs/41 §2.4).
-        let lead = if self.running {
+        let running = self.running && !self.waiting;
+        let lead = if self.waiting {
+            status_waiting(p.fg_muted).into_any_element()
+        } else if running {
             spinner((id.clone(), "spinner")).size(px(LIVE_GLYPH)).fluid(cx).into_any_element()
         } else {
             status_check(p.success).into_any_element()
         };
-        let verb = if self.running {
+        let verb = if running {
             shimmer_text((id.clone(), "verb"), self.verb, cx).duration(LIVE_SHIMMER).into_any_element()
         } else {
             div().child(self.verb).into_any_element()
         };
         let mut row = quiet_status_row(id.clone(), lead)
             .part(div().flex_none().child(verb))
-            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(self.target));
+            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(one_line(&self.target)));
         if let Some(earlier) = earlier_label(self.earlier) {
             row = row.part(div().flex_none().text_color(p.ink_4).child(earlier));
         }
-        row = row.part(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(turn_fold_elapsed(self.elapsed_ms)));
+        if !self.waiting {
+            row = row.part(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(turn_fold_elapsed(self.elapsed_ms)));
+        }
         if !self.children.is_empty() {
             row = row.body(fold_body(self.children));
         }
@@ -296,7 +311,7 @@ impl RenderOnce for LiveActivityRow {
         // A status row has no open state of its own; the run's cards are
         // the body, shown while the host says so.
         let row = row.open_body(self.open);
-        match self.tail.filter(|_| self.running && !self.open) {
+        match self.tail.filter(|_| running && !self.open) {
             // Under the label, on the trace's indent (the row's 8 px bleed
             // plus the glyph and its gap), faint mono, one line.
             Some(tail) => gpui_kit::base::v_flex()
@@ -324,6 +339,7 @@ mod tests {
     fn a_live_row_spins_by_default_and_a_finished_run_does_not() {
         assert!(live_activity_row("r", "Running", "ls", 0, 10).running);
         assert!(!live_activity_row("r", "Ran", "ls", 0, 10).running(false).running);
+        assert!(live_activity_row("r", "Waiting to run", "ls", 0, 0).waiting(true).waiting);
     }
 
     #[test]

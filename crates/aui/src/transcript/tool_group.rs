@@ -16,6 +16,7 @@ use gpui_kit::base::{h_flex, v_flex};
 
 use crate::data::spinner;
 use crate::icons::{icon, IconName};
+use crate::transcript::caps::one_line;
 use crate::transcript::quiet_row::{status_check, status_cross, STATUS_GLYPH};
 use crate::transcript::{tool_card, transcript_card, ToolCardIntent};
 
@@ -250,7 +251,7 @@ impl RenderOnce for ToolGroup {
                         .gap(px(HEADER_GAP))
                         .child(glyph)
                         .child(div().whitespace_nowrap().child(call.verb.clone()))
-                        .child(div().flex_1().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(call.target.clone())),
+                        .child(div().flex_1().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(one_line(&call.target))),
                 );
             }
             let hidden = preview_hidden(count);
