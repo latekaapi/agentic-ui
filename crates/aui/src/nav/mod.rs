@@ -35,6 +35,6 @@ pub use views::{
     ProjectGroupRow, SidebarView, StatusGroup,
 };
 pub use virtual_sidebar::{
-    ensure_row_visible, flatten_sidebar, row_index_for_session, sidebar_list_state, virtual_sidebar_view, SessionScope, SidebarRow, VirtualSidebarView,
+    ensure_row_visible, flatten_sidebar, row_index_for_session, row_session, sidebar_list_state, virtual_sidebar_view, SessionScope, SidebarRow, VirtualSidebarView,
     SIDEBAR_OVERDRAW,
 };

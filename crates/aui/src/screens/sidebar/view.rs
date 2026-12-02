@@ -53,7 +53,7 @@ use gpui_kit::base::{
 
 use crate::data::{icon_button, record_ax_label, spinner, ButtonSize};
 use crate::interact::{interactive, row_list, surface, ListItems, PaintHover as _, RowList, Shape, StatePaint, HOVER_GROUP, ROW_GAP, ROW_PAD_X, R_ITEM};
-use crate::nav::{flatten_sidebar, Grouping, GroupAction, RowAction, SessionSummary, SidebarRow};
+use crate::nav::{flatten_sidebar, row_session, Grouping, GroupAction, RowAction, SessionSummary, SidebarRow};
 
 use super::menus::{account_menu, avatar_tile, session_menu, view_options_menu};
 use super::{AccountAction, AccountStatus, BrowseIntent, BrowseMenu, BrowseMenuTarget, BrowseNaming, Bylines, FolderKind, Mode, SidebarIntent, SidebarModel};
@@ -514,30 +514,12 @@ impl Ctx {
     /// list's item box, never from the row; the title keeps its weight when
     /// selected (docs/83 §4: selection is the fill).
     fn session_row(&self, session: &SessionSummary, window: &mut Window, cx: &mut App) -> AnyElement {
-        let row = self.session_row_at(session, false, window, cx);
-        if session.children.is_empty() {
-            return row;
-        }
-        // A lead's workers (harness docs/85 14.9): one indented row each,
-        // right under it, each selecting its own session.
-        let mut col = v_flex().w_full().child(row);
-        for child in &session.children {
-            let ctx = self.clone();
-            let id = child.id.clone();
-            col = col.child(
-                div()
-                    .w_full()
-                    .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| {
-                        cx.stop_propagation();
-                        ctx.emit(SidebarIntent::Select(id.clone()), w, cx);
-                    })
-                    .child(self.session_row_at(child, true, window, cx)),
-            );
-        }
-        col.into_any_element()
+        self.session_row_at(session, false, window, cx)
     }
 
-    /// One session row; `nested` indents it one step under its lead.
+    /// One session row; `nested` indents it one step under its lead (a
+    /// worker, a branch): a list row of its own, so it is selected, hovered
+    /// and reached by the arrows like any other.
     fn session_row_at(&self, session: &SessionSummary, nested: bool, window: &mut Window, cx: &mut App) -> AnyElement {
         let p = cx.aui().colors;
         let metrics = cx.aui().metrics;
@@ -1063,6 +1045,7 @@ impl Ctx {
                     Some(summary) => self.session_row(summary, window, cx),
                     None => div().into_any_element(),
                 },
+                SidebarRow::Child { .. } => self.child_row(item, window, cx),
                 _ => div().into_any_element(),
             };
         }
@@ -1078,6 +1061,7 @@ impl Ctx {
                 Some(summary) => self.session_row(summary, window, cx),
                 None => div().into_any_element(),
             },
+            SidebarRow::Child { .. } => self.child_row(item, window, cx),
             SidebarRow::Fold { group } => match groups.get(*group) {
                 Some(project) => {
                     let (hidden, expanded) = project.fold.unwrap_or((0, false));
@@ -1094,6 +1078,14 @@ impl Ctx {
                 None => div().into_any_element(),
             },
             _ => div().into_any_element(),
+        }
+    }
+
+    /// The row of a [`SidebarRow::Child`].
+    fn child_row(&self, item: &SidebarRow, window: &mut Window, cx: &mut App) -> AnyElement {
+        match row_session(item, &self.model.grouping) {
+            Some(summary) => self.session_row_at(summary, true, window, cx),
+            None => div().into_any_element(),
         }
     }
 
@@ -1396,9 +1388,10 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 targets.borrow_mut().insert(next, Target::Intent(SidebarIntent::TogglePinned));
                 next += 1;
                 if model.pinned_open {
-                    for (i, session) in model.pinned.iter().enumerate() {
+                    let rows = model.pinned.iter().flat_map(|lead| std::iter::once((lead, false)).chain(lead.children.iter().map(|child| (child, true))));
+                    for (i, (session, nested)) in rows.enumerate() {
                         let index = PINNED_BASE + i;
-                        list = list.item(index, ctx.session_row(session, window, cx));
+                        list = list.item(index, ctx.session_row_at(session, nested, window, cx));
                         targets.borrow_mut().insert(index, Target::Session(session.id.clone()));
                         index_of_session.insert(session.id.clone(), index);
                     }
@@ -1462,13 +1455,8 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                                 }
                             }
                         }
-                        SidebarRow::Session { group, session, .. } => {
-                            let summary = match model.grouping.as_ref() {
-                                Grouping::Project(groups) => groups.get(*group).and_then(|g| g.sessions.get(*session)),
-                                Grouping::Date(buckets) => buckets.get(*group).and_then(|b| b.sessions.get(*session)),
-                                Grouping::Status(_) => None,
-                            };
-                            if let Some(summary) = summary {
+                        SidebarRow::Session { .. } | SidebarRow::Child { .. } => {
+                            if let Some(summary) = row_session(row, &model.grouping) {
                                 targets.borrow_mut().insert(index, Target::Session(summary.id.clone()));
                                 index_of_session.insert(summary.id.clone(), index);
                             }

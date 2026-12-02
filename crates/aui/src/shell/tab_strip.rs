@@ -216,7 +216,8 @@ impl RenderOnce for TabStrip {
         // box, so the strip's own padding is taken back out.
         let strip_pad = if self.in_shell_header { 0.0 } else { STRIP_PAD };
         let target = {
-            let g = geometry.borrow();
+            let mut g = geometry.borrow_mut();
+            g.tabs.truncate(self.tabs.len());
             match (g.strip, g.tabs.get(self.active).copied().flatten()) {
                 (Some(strip), Some(tab)) => {
                     Some((tab.origin.x - strip.origin.x + px(INDICATOR_INSET - strip_pad), tab.size.width - px(2.0 * INDICATOR_INSET)))
