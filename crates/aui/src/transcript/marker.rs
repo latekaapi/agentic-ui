@@ -121,6 +121,8 @@ impl RenderOnce for MarkerRow {
                             .id(id)
                             .debug_selector(|| "marker-link".to_owned())
                             .flex_none()
+                            // A link is its own thing, not the next word.
+                            .when(i > 0, |d| d.ml(px(GAP - scale::SP_1)))
                             .whitespace_nowrap()
                             .underline()
                             .cursor_pointer()

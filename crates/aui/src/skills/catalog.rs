@@ -14,6 +14,7 @@ use gpui::{div, prelude::*, px, App, ElementId, IntoElement, SharedString, Windo
 use gpui_kit::base::{h_flex, v_flex};
 
 use crate::data::{record_ax_label, switch, SwitchIntent};
+use crate::interact::paint::{PaintStates, StatePaint};
 
 /// How one provider sees the skill.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,6 +85,12 @@ pub fn not_seen_reasons(providers: &[CatalogProvider]) -> Vec<SharedString> {
     out
 }
 
+type RemoveHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
+
+/// The least room the name and description take before the providers move
+/// under them (the page's list beside an open skill).
+const WORDS_MIN: f32 = 220.0;
+
 type Handler = Rc<dyn Fn(CatalogIntent, &mut Window, &mut App)>;
 
 /// The row. Build with [`catalog_row`].
@@ -91,11 +98,12 @@ type Handler = Rc<dyn Fn(CatalogIntent, &mut Window, &mut App)>;
 pub struct CatalogRow {
     model: CatalogRowModel,
     on_intent: Option<Handler>,
+    on_remove: Option<RemoveHandler>,
 }
 
 /// A row for `model`.
 pub fn catalog_row(model: CatalogRowModel) -> CatalogRow {
-    CatalogRow { model, on_intent: None }
+    CatalogRow { model, on_intent: None, on_remove: None }
 }
 
 impl CatalogRow {
@@ -104,13 +112,20 @@ impl CatalogRow {
         self.on_intent = Some(Rc::new(f));
         self
     }
+
+    /// Offer "Remove…" beside the skill's place; `f` is given the row's id.
+    /// For a skill in a folder the host may take it out of.
+    pub fn on_remove(mut self, f: impl Fn(SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.on_remove = Some(Rc::new(f));
+        self
+    }
 }
 
 impl RenderOnce for CatalogRow {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let m = self.model;
-        let mut reach = h_flex().flex_none().gap(px(scale::SP_4)).items_center();
+        let mut reach = h_flex().min_w_0().flex_wrap().gap(px(scale::SP_4)).items_center();
         for provider in &m.providers {
             let cell = h_flex().gap(px(scale::SP_2)).items_center().child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(provider.name.clone()));
             let cell = match &provider.reach {
@@ -148,17 +163,35 @@ impl RenderOnce for CatalogRow {
             };
             reach = reach.child(cell);
         }
+        let remove = self.on_remove.map(|handler| {
+            let label = format!("Remove {}", m.name);
+            record_ax_label(&label);
+            let skill = m.id.clone();
+            div()
+                .id(ElementId::Name(SharedString::from(format!("catalog-{}-remove", m.id))))
+                .role(gpui::Role::Button)
+                .aria_label(label)
+                .flex_none()
+                .cursor_pointer()
+                .role_in(TextRole::Micro, cx)
+                .underline()
+                .paint_states(StatePaint::new().tint(false).ink(p.ink_4, p.ink), &p)
+                .on_click(move |_, w, cx| handler(skill.clone(), w, cx))
+                .child("Remove…")
+        });
         h_flex()
             .w_full()
-            .gap(px(scale::SP_4))
+            .flex_wrap()
+            .gap_x(px(scale::SP_4))
+            .gap_y(px(scale::SP_2))
             .py(px(scale::SP_3))
             .items_center()
             .child(
                 v_flex()
                     .flex_1()
-                    .min_w(px(0.0))
+                    .min_w(px(WORDS_MIN))
                     .gap(px(scale::SP_1))
-                    .child(h_flex().gap(px(scale::SP_2)).items_center().child(div().role_in(TextRole::Body, cx).text_color(p.ink).child(m.name.clone())).child(div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(m.place.clone())))
+                    .child(h_flex().gap(px(scale::SP_2)).items_center().child(div().role_in(TextRole::Body, cx).text_color(p.ink).child(m.name.clone())).child(div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(m.place.clone())).children(remove))
                     .when(!m.description.is_empty(), |d| d.child(div().truncate().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(m.description.clone())))
                     .children(not_seen_reasons(&m.providers).into_iter().map(|reason| div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(reason))),
             )

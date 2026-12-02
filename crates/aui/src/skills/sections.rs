@@ -475,11 +475,13 @@ impl RenderOnce for SkillDetail {
                 .child(div().flex_none().w_full().mt(px(SECTION_GAP)).child(section.body));
         }
 
-        // The footer action row: hint left, spacer, secondaries, primary.
+        // The footer action row: hint left, then the buttons at the right;
+        // in a narrow pane they go under the hint, never off the edge.
         let mut foot = h_flex()
             .flex_none()
             .w_full()
             .items_center()
+            .flex_wrap()
             .gap(px(FOOT_GAP))
             .px(px(FOOT_PAD_X))
             .py(px(FOOT_PAD_Y))
@@ -488,7 +490,7 @@ impl RenderOnce for SkillDetail {
         if let Some(hint) = self.hint {
             foot = foot.child(div().flex_none().text_role(TextRole::Caption).text_color(p.fg_muted).child(hint));
         }
-        foot = foot.child(div().flex_1());
+        let mut buttons = h_flex().flex_none().items_center().gap(px(FOOT_GAP)).ml_auto();
         if let Some(label) = self.overflow_label {
             let mut dots = crate::data::icon_button((id.clone(), "overflow"), aui_icons::IconName::Dots).ghost();
             dots = dots.accessibility_label(label);
@@ -497,7 +499,7 @@ impl RenderOnce for SkillDetail {
                 // through the shared intent as the `overflow` action.
                 dots = dots.on_click(move |_, w, cx| handler(SkillDetailIntent::Action("overflow".into()), w, cx));
             }
-            foot = foot.child(dots);
+            buttons = buttons.child(dots);
         }
         let (secondaries, primaries): (Vec<_>, Vec<_>) = self.actions.iter().partition(|a| !a.primary);
         for action in secondaries.into_iter().chain(primaries) {
@@ -510,8 +512,9 @@ impl RenderOnce for SkillDetail {
                 let action_id = action.id.clone();
                 btn = btn.on_click(move |_, w, cx| handler(SkillDetailIntent::Action(action_id.clone()), w, cx));
             }
-            foot = foot.child(btn);
+            buttons = buttons.child(btn);
         }
+        let foot = foot.child(buttons);
 
         v_flex().w_full().h_full().child(div().flex_none().w_full().child(body)).child(foot)
     }
