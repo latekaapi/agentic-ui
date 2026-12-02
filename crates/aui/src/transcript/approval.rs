@@ -30,13 +30,14 @@ use aui_tokens::TextRole;
 use std::time::Duration;
 
 use aui_motion::{presence, EnterExit, PresenceStyle};
-use aui_protocol::{ApprovalBadges, ApprovalBodyKind, ApprovalChoice, ApprovalDecision, ApprovalStage, ApprovalState, ResolvedBy};
+use aui_protocol::{ApprovalBadges, ApprovalBodyKind, ApprovalChoice, ApprovalDecision, ApprovalStage, ApprovalState, Diff, DiffKind, DiffLine, ResolvedBy};
 use aui_tokens::{scale, ActiveAui, AuiStyled, Palette};
 use gpui::{div, prelude::*, px, relative, AnyElement, App, ElementId, IntoElement, SharedString, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
 use crate::data::{pill, spinner, PillVariant};
 use crate::icons::{icon, IconName};
+use crate::interact::paint::{PaintStates, StatePaint};
 use crate::transcript::controls::{control, key_hints, ControlKind};
 use crate::transcript::caps::one_line;
 use crate::transcript::quiet_row::{quiet_status_row, status_check, status_cross, status_skipped};
@@ -68,6 +69,10 @@ const RULE_OPACITY: f32 = 0.7;
 const STAGE_GAP: f32 = 6.0;
 const STAGE_ROW_GAP: f32 = 8.0;
 const STAGE_GLYPH: f32 = 12.0;
+/// A change under the subject: the lines drawn before the "more" row, and
+/// the unchanged lines kept on each side of a changed one.
+pub const CHANGE_FOLD: usize = 24;
+const CHANGE_CONTEXT: usize = 3;
 /// The badge pills in the header sit on the title's own line.
 const BADGE_GAP: f32 = 6.0;
 /// The host's feedback field, inset like the command block, with its own row.
@@ -104,6 +109,7 @@ pub struct ApprovalCard {
     current_stage: Option<usize>,
     badges: ApprovalBadges,
     resolved_by: Option<ResolvedBy>,
+    changes: Vec<Diff>,
     feedback: Option<SharedString>,
     feedback_open: Option<String>,
     feedback_slot: Option<AnyElement>,
@@ -137,6 +143,7 @@ pub fn approval_card(id: impl Into<ElementId>, tool: impl Into<SharedString>, co
         current_stage: None,
         badges: ApprovalBadges::default(),
         resolved_by: None,
+        changes: Vec::new(),
         feedback: None,
         feedback_open: None,
         feedback_slot: None,
@@ -185,6 +192,13 @@ impl ApprovalCard {
     /// resolution read as one and never actionable.
     pub fn resolved_by(mut self, resolved_by: Option<ResolvedBy>) -> Self {
         self.resolved_by = resolved_by;
+        self
+    }
+
+    /// What a file write would change, one entry per file, drawn under the
+    /// subject: the first [`CHANGE_FOLD`] lines, then "Show N more lines".
+    pub fn changes(mut self, changes: Vec<Diff>) -> Self {
+        self.changes = changes;
         self
     }
 
@@ -476,6 +490,10 @@ impl RenderOnce for ApprovalCard {
             ApprovalBodyKind::Other => subject.ui(TextRole::Caption),
         });
 
+        if !self.changes.is_empty() {
+            card = card.child(changes_block(&id, &self.changes, &p, window, cx));
+        }
+
         // The stage strip: a pipeline is decided one stage at a time, so the
         // card says which stage this decision is for. One stage needs no strip.
         if self.stages.len() > 1 {
@@ -565,6 +583,104 @@ impl RenderOnce for ApprovalCard {
     }
 }
 
+/// One drawn row of a pending change.
+#[derive(Clone, Debug, PartialEq)]
+enum ChangeRow {
+    /// Whose lines follow, when the request touches several files.
+    File(String),
+    Line(DiffLine),
+    /// A run of unchanged lines left out.
+    Skipped(usize),
+}
+
+/// The change as drawn: every changed line with its near context, the rest
+/// of the unchanged lines counted.
+fn change_rows(changes: &[Diff]) -> Vec<ChangeRow> {
+    let mut rows = Vec::new();
+    for diff in changes {
+        if changes.len() > 1 {
+            rows.push(ChangeRow::File(diff.path.clone()));
+        }
+        for hunk in &diff.hunks {
+            let changed: Vec<usize> = hunk.lines.iter().enumerate().filter(|(_, l)| l.kind != DiffKind::Context).map(|(i, _)| i).collect();
+            let mut skipped = 0;
+            for (i, line) in hunk.lines.iter().enumerate() {
+                let after = changed.partition_point(|&c| c < i);
+                let near = [after.checked_sub(1), Some(after)].into_iter().flatten().filter_map(|k| changed.get(k)).any(|&c| c.abs_diff(i) <= CHANGE_CONTEXT);
+                if !near {
+                    skipped += 1;
+                    continue;
+                }
+                if skipped > 0 {
+                    rows.push(ChangeRow::Skipped(std::mem::take(&mut skipped)));
+                }
+                rows.push(ChangeRow::Line(line.clone()));
+            }
+            if skipped > 0 {
+                rows.push(ChangeRow::Skipped(skipped));
+            }
+        }
+    }
+    rows
+}
+
+/// The change on the Well: whole lines, wrapped, so nothing being approved
+/// is cut off at the card's edge.
+fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    let open = window.use_keyed_state((id.clone(), "change-open"), cx, |_, _| false);
+    let rows = change_rows(changes);
+    let hidden = if *open.read(cx) { 0 } else { rows.len().saturating_sub(CHANGE_FOLD) };
+    let mut block = v_flex()
+        .mx(px(BODY_INSET_X))
+        .mb(px(BODY_INSET_BOTTOM))
+        .py(px(CMD_PAD_Y))
+        .rounded(px(WELL_RADIUS))
+        .overflow_hidden()
+        .bg(p.well)
+        .mono(TextRole::Micro)
+        .line_height(relative(CMD_LINE_HEIGHT))
+        .text_color(p.ink);
+    for row in &rows[..rows.len() - hidden] {
+        let line = h_flex().w_full().items_start().gap(px(STAGE_ROW_GAP)).px(px(CMD_PAD_X));
+        block = block.child(match row {
+            ChangeRow::File(path) => line.text_color(p.fg_muted).child(div().flex_1().min_w(px(0.0)).child(path.clone())),
+            ChangeRow::Skipped(n) => line.text_color(p.ink_4).child(if *n == 1 { "1 unchanged line".to_owned() } else { format!("{n} unchanged lines") }),
+            ChangeRow::Line(diff) => {
+                let (sign, line) = match diff.kind {
+                    DiffKind::Add => ("+", line.bg(p.diff_add)),
+                    DiffKind::Del => ("\u{2212}", line.bg(p.diff_del)),
+                    DiffKind::Context => (" ", line),
+                };
+                line.child(div().flex_none().w(px(STAGE_GLYPH)).text_color(p.fg_muted).child(sign)).child(div().flex_1().min_w(px(0.0)).child(diff.text.clone()))
+            }
+        });
+    }
+    if hidden > 0 {
+        let label = if hidden == 1 { "Show 1 more line".to_owned() } else { format!("Show {hidden} more lines") };
+        crate::data::record_ax_label(&label);
+        block = block.child(
+            h_flex()
+                .id((id.clone(), "change-more"))
+                .w_full()
+                .pt(px(STAGE_GAP))
+                .px(px(CMD_PAD_X))
+                .gap(px(STAGE_GAP))
+                .ui(TextRole::Caption)
+                .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), p)
+                .cursor_pointer()
+                .role(gpui::Role::Button)
+                .aria_label(label.clone())
+                .on_click(move |_, _, cx| open.update(cx, |open, cx| {
+                    *open = true;
+                    cx.notify();
+                }))
+                .child(icon(IconName::ChevronDown).size(px(STAGE_GLYPH)))
+                .child(label),
+        );
+    }
+    block
+}
+
 /// The verdict a person's own allow settles under: "Allowed once", or
 /// "Allowed for this session" when they pressed a for-this-session choice
 /// (docs/90 2.6: that press used to read "Allowed once", which promised the
@@ -631,8 +747,22 @@ impl ApprovalCard {
 
 #[cfg(test)]
 mod tests {
-    use super::{allowed_verdict, cancelled_verdict};
-    use aui_protocol::ApprovalState;
+    use super::{allowed_verdict, cancelled_verdict, change_rows, ChangeRow};
+    use aui_protocol::{ApprovalState, Diff, DiffKind, DiffLine, Hunk};
+
+    #[test]
+    fn a_change_shows_its_lines_and_counts_the_far_ones() {
+        let line = |kind, n: u32| DiffLine { kind, old_no: None, new_no: None, text: n.to_string() };
+        let mut lines: Vec<DiffLine> = (0..10).map(|n| line(DiffKind::Context, n)).collect();
+        lines.push(line(DiffKind::Add, 10));
+        let diff = |path: &str| Diff { path: path.into(), hunks: vec![Hunk { header: String::new(), lines: lines.clone() }], added: 1, removed: 0 };
+        let rows = change_rows(&[diff("a.rs")]);
+        assert_eq!(rows[0], ChangeRow::Skipped(7));
+        assert_eq!(rows.len(), 5, "three near lines and the added one: {rows:?}");
+        assert!(matches!(&rows[4], ChangeRow::Line(line) if line.kind == DiffKind::Add));
+        let two = change_rows(&[diff("a.rs"), diff("b.rs")]);
+        assert_eq!((&two[0], &two[6]), (&ChangeRow::File("a.rs".into()), &ChangeRow::File("b.rs".into())), "several files are named");
+    }
 
     #[test]
     fn an_allow_for_the_session_says_so() {

@@ -128,6 +128,10 @@ pub enum Block {
         /// Who settled the request, once it is settled.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         resolved_by: Option<ResolvedBy>,
+        /// What the file would change to, one entry per file, when the
+        /// request says: a yes to a file write is a yes to these lines.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        changes: Vec<crate::Diff>,
     },
     /// A structured question with options (card 36).
     Question {
@@ -350,6 +354,7 @@ impl Block {
             badges: ApprovalBadges::default(),
             feedback: None,
             resolved_by: None,
+            changes: Vec::new(),
         }
     }
 
