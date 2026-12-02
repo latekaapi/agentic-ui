@@ -576,6 +576,15 @@ fn allowed_verdict(state: &ApprovalState) -> &'static str {
     }
 }
 
+/// What an allowed call's row ends with: how long it took, and for a command
+/// how it exited (a tool or a file write has no exit code).
+fn allowed_tail(kind: ApprovalBodyKind, exit_code: i32, duration_ms: u64) -> String {
+    match kind {
+        ApprovalBodyKind::Command => format!("· exit {exit_code} · {}", duration_label(duration_ms)),
+        ApprovalBodyKind::FileWrite | ApprovalBodyKind::Other => format!("· {}", duration_label(duration_ms)),
+    }
+}
+
 impl ApprovalCard {
     /// The quiet row an answered request leaves (docs/41 §2.4): the status
     /// glyph, the verdict, the command in mono, the result faint. Not
@@ -589,12 +598,12 @@ impl ApprovalCard {
             ApprovalState::AllowedOnce { exit_code, duration_ms } => (
                 status_check(p.success).into_any_element(),
                 if policy { resolution_title(self.resolved_by.unwrap_or(ResolvedBy::User), true).into() } else { allowed_verdict(&self.state).into() },
-                Some(format!("· exit {exit_code} · {}", duration_label(*duration_ms))),
+                Some(allowed_tail(self.body_kind, *exit_code, *duration_ms)),
             ),
             ApprovalState::AllowedForSession { exit_code, duration_ms } => (
                 status_check(p.success).into_any_element(),
                 allowed_verdict(&self.state).into(),
-                Some(format!("· exit {exit_code} · {}", duration_label(*duration_ms))),
+                Some(allowed_tail(self.body_kind, *exit_code, *duration_ms)),
             ),
             ApprovalState::Denied => (
                 status_cross(p.danger).into_any_element(),
