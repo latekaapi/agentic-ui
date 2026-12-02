@@ -582,6 +582,9 @@ impl ComposerQuote {
         let head = self.location.as_ref().unwrap_or(lang);
         Some(if head.is_empty() { count } else { format!("{head} · {count}") })
     }
+    /// The person's comment on the quote (harness docs/90 10.1), drawn
+    /// under it in their ink.
+    pub note: Option<SharedString>,
 }
 
 /// The rule's alpha on a quote (white 18 % in dark: the foreground at 18 %).
@@ -633,7 +636,13 @@ fn composer_quote_block(id: &ElementId, q: &ComposerQuote, p: &aui_tokens::Palet
         .border_l(px(2.0))
         .border_color(p.fg.alpha(QUOTE_RULE_ALPHA))
         .role(gpui::Role::Group)
-        .aria_label(SharedString::from(format!("Quote: {}", q.text)))
+    let body = body.when_some(q.note.clone(), |body, note| {
+        body.child(div().mt(px(4.0)).ui(TextRole::Body).text_color(p.ink).line_clamp(3).overflow_hidden().child(note))
+    });
+        .aria_label(SharedString::from(match &q.note {
+            Some(note) => format!("Comment: {note} on {}", q.text),
+            None => format!("Quote: {}", q.text),
+        }))
         .child(body)
         .child(
             div()

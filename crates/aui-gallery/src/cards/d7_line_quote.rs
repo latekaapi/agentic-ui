@@ -134,8 +134,9 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 text: "pub fn cents(v: u32) -> String {\n    format!(\"{}.{:02}\", v / 100, v % 100)\n}".into(),
                 code: Some(("rust".into(), 3)),
                 location: Some("src/lib.rs:6–8".into()),
+                note: None,
             },
-            ComposerQuote { id: "q2".into(), text: "-    a + b\n+    a.saturating_add(b)".into(), code: Some(("diff".into(), 2)), location: Some("src/lib.rs:2".into()) },
+            ComposerQuote { id: "q2".into(), text: "-    a + b\n+    a.saturating_add(b)".into(), code: Some(("diff".into(), 2)), location: Some("src/lib.rs:2".into()), note: None },
         ]);
     let sent = user_turn("d7-q-sent", "Does cents need the same guard?").attachments(vec![Attachment {
         name: "pub fn cents(v: u32) -> String {\n    format!(\"{}.{:02}\", v / 100, v % 100)\n}".into(),
@@ -159,6 +160,100 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         )
         .child(label("Quotes in the composer"))
         .child(div().w(px(820.0)).child(composer))
+        .child(label("Sent"))
+        .child(h_flex().child(div().w(px(560.0)).child(sent)))
+        .into_any_element()
+}
+
+const BRIEF: &str = "# Launch brief\n\n## Risks and open questions\n\n- The timeline slips if the review waits on legal.\n- Nobody owns the rollout yet.\n\n## Next steps\n\nAgree an owner this week, then\nbook the review.\n";
+
+/// The live drag over the rendered preview: the span fold and the held span.
+#[derive(Default)]
+struct MdSample {
+    session: aui::transcript::SpanSession,
+    held: Option<aui::transcript::MessageSelection>,
+}
+
+/// Comment on a rendered Markdown file (harness docs/90 10.1, F-039): words
+/// selected in the rendered preview get Quote and Comment over the preview's
+/// foot; Comment opens the Page note's popover; a saved comment waits above
+/// the composer as the quote chip with the note under it, and the sent
+/// bubble shows both with the file and its lines. Live: drag over the words.
+pub fn build_md_comment(window: &mut Window, cx: &mut App) -> AnyElement {
+    use aui::transcript::{quote_meta_with_note, selection_bar, MessageSelection, SelectionEndpoint, SelectionKey};
+    let p = cx.aui().colors;
+    let state = window.use_keyed_state("md-c-sel", cx, |_, _| MdSample {
+        session: Default::default(),
+        held: MessageSelection::new(
+            SelectionEndpoint { cell: SelectionKey::new("b2-1"), offset: 0 },
+            SelectionEndpoint { cell: SelectionKey::new("b2-1"), offset: 29 },
+        ),
+    });
+    let held = state.read(cx).held.clone();
+    let fold = state.clone();
+    let view = aui::workbench::selectable_markdown_view("md-c-view", BRIEF, held.as_ref(), move |event, _, cx| {
+        fold.update(cx, |s, cx| {
+            let held = s.held.take();
+            s.held = s.session.apply(held, &event);
+            cx.notify();
+        })
+    }, cx);
+    let bar = selection_bar("md-c-bar", held.is_some(), |_, _, _| {}, Some(|_: &ClickEvent, _: &mut Window, _: &mut App| {}), window, cx);
+    let preview = div()
+        .relative()
+        .w(px(400.0))
+        .h(px(380.0))
+        .overflow_hidden()
+        .rounded(px(8.0))
+        .border_1()
+        .border_color(p.line)
+        .bg(p.surface_1)
+        .child(view)
+        .child(
+            v_flex()
+                .absolute()
+                .right(px(12.0))
+                .bottom(px(12.0))
+                .items_end()
+                .gap(px(8.0))
+                .child(aui::workbench::note_popover("md-c-note", "brief.md:5–6", "Name an owner by Friday."))
+                .children(bar),
+        );
+
+    let field = window.use_keyed_state("md-c-field", cx, |w, cx| {
+        let mut s = composer_state_rows("Ask Muse, or type / for commands", 1, 8, w, cx);
+        s.set_value("Fix these in the brief.", w, cx);
+        s
+    });
+    let composer = composer("md-c-composer", &field, Provider::Muse, "Muse Spark 1.3")
+        .docked(true)
+        .raised(true)
+        .mode("Auto")
+        .effort("Default")
+        .can_send(true)
+        .quotes(vec![ComposerQuote {
+            id: "c1".into(),
+            text: "Nobody owns the rollout yet.".into(),
+            code: Some(("".into(), 2)),
+            location: Some("brief.md:5–6".into()),
+            note: Some("Name an owner by Friday.".into()),
+        }]);
+    let sent = user_turn("md-c-sent", "Fix these in the brief.").attachments(vec![Attachment {
+        name: "Nobody owns the rollout yet.".into(),
+        kind: AttachmentKind::Quote,
+        size_bytes: None,
+        meta: Some(quote_meta_with_note("", Some("brief.md:5–6"), Some("Name an owner by Friday."))),
+        state: UploadState::Ready,
+        path: None,
+        quote_of: None,
+    }]);
+    let label = |t: &'static str| div().role_size(TextRole::Caption).text_color(p.fg_muted).child(t);
+    v_flex()
+        .gap(px(16.0))
+        .child(label("Rendered preview · words selected, Comment open"))
+        .child(preview)
+        .child(label("The comment in the composer"))
+        .child(div().w(px(640.0)).child(composer))
         .child(label("Sent"))
         .child(h_flex().child(div().w(px(560.0)).child(sent)))
         .into_any_element()

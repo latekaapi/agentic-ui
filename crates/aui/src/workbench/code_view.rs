@@ -483,6 +483,33 @@ impl RenderOnce for CodeView {
 /// h2 20 / 28 with 28 above and 10 below, code blocks Raised), inline code on
 /// the 9 % overlay, padded 16 / 20 / 24 on the sheet. Not the white page.
 pub fn markdown_view(id: impl Into<ElementId>, source: impl Into<SharedString>, cx: &App) -> gpui::Div {
+    markdown_view_with(id, source, None, None, cx)
+}
+
+/// [`markdown_view`] that selects (harness docs/90 10.1, F-039): a drag,
+/// double or triple click over its text reports [`SpanEvent`]s for the
+/// host's [`SpanSession`](crate::transcript::SpanSession), and `selection`
+/// paints. The host turns a held span into its words with
+/// [`document_selected_text`](crate::transcript::document_selected_text)
+/// and into source lines with
+/// [`document_source_lines`](crate::transcript::document_source_lines).
+pub fn selectable_markdown_view(
+    id: impl Into<ElementId>,
+    source: impl Into<SharedString>,
+    selection: Option<&crate::transcript::MessageSelection>,
+    on_span: impl Fn(crate::transcript::SpanEvent, &mut gpui::Window, &mut App) + 'static,
+    cx: &App,
+) -> gpui::Div {
+    markdown_view_with(id, source, selection, Some(std::rc::Rc::new(on_span)), cx)
+}
+
+fn markdown_view_with(
+    id: impl Into<ElementId>,
+    source: impl Into<SharedString>,
+    selection: Option<&crate::transcript::MessageSelection>,
+    on_span: Option<crate::transcript::SpanHandler>,
+    cx: &App,
+) -> gpui::Div {
     let p = cx.aui().colors;
     let style = crate::transcript::ProseStyle {
         ink: p.ink,
@@ -492,12 +519,11 @@ pub fn markdown_view(id: impl Into<ElementId>, source: impl Into<SharedString>, 
         role: TextRole::Read,
         paragraph_gap: 16.0,
     };
-    div()
-        .w_full()
-        .pt(px(16.0))
-        .px(px(20.0))
-        .pb(px(24.0))
-        .child(crate::transcript::markdown(id, source, style).settled(true).commonmark_breaks(true))
+    let mut md = crate::transcript::markdown(id, source, style).settled(true).commonmark_breaks(true);
+    if let Some(on_span) = on_span {
+        md = md.span_selection(selection).on_span_event(move |event, window, cx| on_span(event, window, cx));
+    }
+    div().w_full().pt(px(16.0)).px(px(20.0)).pb(px(24.0)).child(md)
 }
 
 /// The preview's loading body (docs/43 §2.5): the gutter and line bars at the
@@ -594,5 +620,77 @@ mod tests {
         assert_eq!(reveal_top_row(&(2953..2956), 5000), 2949);
         assert_eq!(reveal_top_row(&(2..3), 10), 0);
         assert_eq!(reveal_top_row(&(40..41), 20), 19);
+    }
+
+    /// harness docs/90 10.1 (F-039): the rendered preview selects. A drag
+    /// across a paragraph reports span events the host folds into a held
+    /// selection, whose words and source lines read back; the plain view
+    /// reports nothing.
+    mod selectable {
+        use crate::transcript::{document_selected_text, document_source_lines, MessageSelection, SpanEvent, SpanSession};
+        use gpui::{div, point, prelude::*, px, Context, IntoElement, Modifiers, MouseButton, Render, Window};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        const SOURCE: &str = "# Brief\n\nShip the importer before Friday, with tests over both paths.\n";
+
+        struct Host {
+            selectable: bool,
+            got: Rc<RefCell<Vec<SpanEvent>>>,
+        }
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let got = self.got.clone();
+                let view = if self.selectable {
+                    super::super::selectable_markdown_view("md", SOURCE, None, move |event, _, _| got.borrow_mut().push(event), cx)
+                } else {
+                    super::super::markdown_view("md", SOURCE, cx)
+                };
+                div().w(px(600.0)).child(view)
+            }
+        }
+
+        fn drag(cx: &mut gpui::TestAppContext, selectable: bool) -> Vec<SpanEvent> {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let got = Rc::new(RefCell::new(Vec::new()));
+            let host = got.clone();
+            let (_view, vc) = cx.add_window_view(move |_, _| Host { selectable, got: host });
+            vc.run_until_parked();
+            // Find the paragraph's row: a press there reports its cell.
+            for y in (40..200).step_by(4) {
+                got.borrow_mut().clear();
+                let y = px(y as f32);
+                vc.simulate_mouse_down(point(px(24.0), y), MouseButton::Left, Modifiers::default());
+                vc.simulate_mouse_move(point(px(160.0), y), Some(MouseButton::Left), Modifiers::default());
+                vc.simulate_mouse_up(point(px(160.0), y), MouseButton::Left, Modifiers::default());
+                vc.run_until_parked();
+                let events = got.borrow().clone();
+                if events.iter().any(|e| matches!(e, SpanEvent::Press { cell, .. } if cell.as_str() == "p1")) {
+                    return events;
+                }
+            }
+            let rest = got.borrow().clone();
+            rest
+        }
+
+        #[gpui::test]
+        fn a_drag_over_the_rendered_preview_selects_its_words(cx: &mut gpui::TestAppContext) {
+            let events = drag(cx, true);
+            let mut session = SpanSession::default();
+            let mut held: Option<MessageSelection> = None;
+            for event in &events {
+                held = session.apply(held, event);
+            }
+            let held = held.unwrap_or_else(|| panic!("a drag over the paragraph holds a selection: {events:?}"));
+            let words = document_selected_text(SOURCE, &held).expect("the selection reads back");
+            assert!(words.starts_with("Ship") && words.len() > 4, "the dragged words: {words:?}");
+            assert_eq!(document_source_lines(SOURCE, &held), Some((3, 3)));
+        }
+
+        #[gpui::test]
+        fn the_plain_preview_reports_no_selection(cx: &mut gpui::TestAppContext) {
+            assert!(drag(cx, false).is_empty());
+        }
     }
 }

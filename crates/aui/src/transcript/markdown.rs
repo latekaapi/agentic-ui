@@ -2552,6 +2552,102 @@ pub fn message_select_all_settled(source: &str, settled: bool) -> Option<Message
     )
 }
 
+/// [`message_selected_text`] for a document view
+/// ([`Markdown::commonmark_breaks`], the file preview's
+/// [`markdown_view`](crate::workbench::markdown_view)): reads the blocks it
+/// paints, where a soft break is a space.
+pub fn document_selected_text(source: &str, selection: &MessageSelection) -> Option<String> {
+    selected_span_text(&document_blocks(source), selection)
+}
+
+/// The selection over the first place `words` are drawn inside one cell of
+/// a document view of `source`, as a drag across them would hold; `None`
+/// when no cell draws them (harness probe steps select by words).
+pub fn document_find_selection(source: &str, words: &str) -> Option<MessageSelection> {
+    if words.is_empty() {
+        return None;
+    }
+    let mut cells = Vec::new();
+    walk_slices(&document_blocks(source), "", 0, &mut cells);
+    cells.into_iter().find_map(|cell| {
+        let start = cell.text.find(words)?;
+        MessageSelection::new(
+            SelectionEndpoint { cell: cell.key.clone(), offset: start },
+            SelectionEndpoint { cell: cell.key, offset: start + words.len() },
+        )
+    })
+}
+
+/// The top-level block a cell key belongs to: `p3`, `h2`, `o4-1`, `code6`,
+/// `t7-h0` and `q8-p0` all name their block's index in the view.
+fn key_block(key: &SelectionKey) -> Option<usize> {
+    let s = key.as_str();
+    let digits = s.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+    let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+    digits[..end].parse().ok()
+}
+
+/// The source byte range of each block a document view paints, in block
+/// order: every top-level element of the parse gives its range to each
+/// block it produces (a paragraph split by an image gives two blocks one
+/// range). A settled whole-JSON source is one block over the whole text.
+fn document_block_ranges(source: &str) -> Vec<Range<usize>> {
+    if aui_protocol::json::pretty_json_document(source).is_some() {
+        return vec![0..source.len()];
+    }
+    let (events, ranges): (Vec<Event>, Vec<Range<usize>>) = Parser::new_ext(source, parser_options())
+        .into_offset_iter()
+        .map(|(event, range)| match event {
+            Event::SoftBreak => (Event::Text(" ".into()), range),
+            other => (other, range),
+        })
+        .unzip();
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < events.len() {
+        // One top-level element: a start through its matching end, or a
+        // single event (a rule, stray inline text).
+        let start = at;
+        let mut depth = 0usize;
+        loop {
+            match &events[at] {
+                Event::Start(_) => depth += 1,
+                Event::End(_) => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            at += 1;
+            if depth == 0 || at >= events.len() {
+                break;
+            }
+        }
+        let mut pos = 0;
+        let produced = blocks_until(&events[start..at], &mut pos, None, 0).len();
+        let mut end = ranges[at - 1].end.max(ranges[start].end);
+        // A list's range runs over the blank lines after it.
+        while end > ranges[start].start && source.as_bytes()[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+        let range = ranges[start].start..end;
+        out.extend(std::iter::repeat_n(range, produced));
+    }
+    out
+}
+
+/// The source lines (1-based, inclusive) of the blocks `selection` touches
+/// in a document view of `source` (harness docs/90 10.1: a comment on a
+/// rendered Markdown file names the lines to edit). Block granularity: a
+/// word picked in a paragraph names the paragraph's lines. `None` when a
+/// key no longer names a block of this source.
+pub fn document_source_lines(source: &str, selection: &MessageSelection) -> Option<(usize, usize)> {
+    let blocks = document_block_ranges(source);
+    let a = blocks.get(key_block(&selection.anchor.cell)?)?.clone();
+    let b = blocks.get(key_block(&selection.focus.cell)?)?.clone();
+    let (start, end) = (a.start.min(b.start), a.end.max(b.end));
+    let line_of = |byte: usize| source[..byte.min(source.len())].matches('\n').count() + 1;
+    let last = line_of(end.saturating_sub(1).max(start));
+    Some((line_of(start), last))
+}
+
 impl RenderOnce for Markdown {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = cx.aui().colors;
@@ -3205,4 +3301,31 @@ mod tests {
         assert!(markdown_fences_settled(source, false).is_empty());
     }
 
+
+    /// harness docs/90 10.1: a selection in a rendered document names the
+    /// source lines of the blocks it touches, and its text is what the
+    /// document view drew (a soft break reads as a space).
+    #[test]
+    fn a_document_selection_names_its_blocks_source_lines() {
+        use super::{document_selected_text, document_source_lines};
+        let source = "# Title\n\nFirst line of a\nwrapped paragraph.\n\n- one\n- two\n\n```rust\nfn a() {}\n```\n\n> quoted\n> words\n";
+        let at = |cell: &str, offset: usize| SelectionEndpoint { cell: SelectionKey::new(cell), offset };
+        // A word in the paragraph: the paragraph's two lines.
+        let word = MessageSelection::new(at("p1", 0), at("p1", 5)).unwrap();
+        assert_eq!(document_source_lines(source, &word), Some((3, 4)));
+        assert_eq!(document_selected_text(source, &word).as_deref(), Some("First"));
+        let whole = MessageSelection::new(at("p1", 0), at("p1", 34)).unwrap();
+        assert_eq!(document_selected_text(source, &whole).as_deref(), Some("First line of a wrapped paragraph."));
+        // From the heading into the list, dragged backwards.
+        let span = MessageSelection::new(at("b2-1", 2), at("h0", 0)).unwrap();
+        assert_eq!(document_source_lines(source, &span), Some((1, 7)));
+        // The code block and the quote.
+        let code = MessageSelection::new(at("code3", 0), at("code3", 4)).unwrap();
+        assert_eq!(document_source_lines(source, &code), Some((9, 11)));
+        let quote = MessageSelection::new(at("q4-p0", 0), at("q4-p0", 3)).unwrap();
+        assert_eq!(document_source_lines(source, &quote), Some((13, 14)));
+        // A key past the document names nothing.
+        let gone = MessageSelection::new(at("p9", 0), at("p9", 1)).unwrap();
+        assert_eq!(document_source_lines(source, &gone), None);
+    }
 }
