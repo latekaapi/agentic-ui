@@ -40,7 +40,7 @@ mod turns;
 pub use crate::data::{arm_ax_probe, record_ax_label, take_ax_labels};
 pub use activity::{activity_group, ActivityGroup};
 pub use card::{attention_edge, transcript_card, TranscriptCard, ATTENTION_RING_ALPHA, CARD_HEADER_H};
-pub use quiet_row::{quiet_row, quiet_status_row, status_check, status_cross, status_skipped, QuietLead, QuietRow, QUIET_ROW_BLEED, quiet_row_h, STATUS_GLYPH};
+pub use quiet_row::{quiet_row, quiet_status_row, status_check, status_cross, status_skipped, status_waiting, QuietLead, QuietRow, QUIET_ROW_BLEED, quiet_row_h, STATUS_GLYPH};
 pub use thinking::{thinking_block, ThinkingBlock};
 pub use prose::{caret_top_in_line, caret_visible, prose, ProseStyle, CARET_BASELINE_DROP, CARET_H, CARET_MARGIN_LEFT, CARET_W};
 pub use markdown::{document_find_selection, document_selected_text, document_source_lines, last_block_runs, markdown, markdown_fences, markdown_fences_settled, markdown_selected_text, markdown_selected_text_settled, markdown_span_selected_text, message_select_all, message_select_all_settled, message_selected_text, message_selected_text_settled, parse_markdown, parse_markdown_document, parse_markdown_settled, parsed_markdown, span_runs, Block, Block as MarkdownBlock, LinkHandler, LinkRange, LinkTarget, ListItem, ListMarker, Markdown, MarkdownFence, Span, Span as MarkdownSpan, TableAlign};
@@ -73,7 +73,7 @@ pub use handoff::{
 };
 pub use question::{answered_row, question_card, settled_question_text, AnsweredRow, QuestionCard, QuestionOutcome, Wizard};
 pub use caps::{
-    cap_expanded, cap_preview, cut_preview_line, Remainder, EXPANDED_LINE_CHARS,
+    cap_expanded, cap_preview, cut_preview_line, one_line, Remainder, EXPANDED_LINE_CHARS,
     EXPANDED_MAX_CHARS, EXPANDED_MAX_LINES, PREVIEW_LINE_CHARS, PREVIEW_MAX_CHARS,
     PREVIEW_MAX_LINES,
 };

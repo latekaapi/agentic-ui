@@ -11,7 +11,7 @@ use gpui::{div, prelude::*, px, AnyElement, App, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
 fn rows(settled: bool) -> Vec<WorkerRow> {
-    let row = |id: &str, title: &str, provider: &str, state, elapsed: &str| WorkerRow { id: id.to_owned().into(), title: title.to_owned().into(), provider: provider.to_owned().into(), state, elapsed: elapsed.to_owned().into() };
+    let row = |id: &str, title: &str, provider: &str, state, elapsed: &str| WorkerRow { id: id.to_owned().into(), title: title.to_owned().into(), provider: provider.to_owned().into(), state, elapsed: elapsed.to_owned().into(), tasks: Vec::new() };
     if settled {
         vec![
             row("w-write", "Write 15 questions", "Claude Code", WorkerState::Passed, "6m"),

@@ -187,6 +187,13 @@ pub fn status_skipped(color: Hsla) -> impl IntoElement {
     icon(IconName::Stop).size(px(STATUS_GLYPH)).color(color).lit(true)
 }
 
+/// The waiting glyph: an empty ring in `color` (a quiet ink) for a call that
+/// has not run because it waits on the person, the mark a todo not started
+/// wears.
+pub fn status_waiting(color: Hsla) -> impl IntoElement {
+    div().flex_none().size(px(STATUS_GLYPH)).p(px(1.5)).child(div().size_full().rounded_full().border(px(1.5)).border_color(color))
+}
+
 /// The status glyph size in card headers and quiet rows.
 pub const STATUS_GLYPH: f32 = 14.0;
 

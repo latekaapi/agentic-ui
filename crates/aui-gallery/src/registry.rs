@@ -531,6 +531,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::turn_fold::build,
     },
     Entry {
+        id: "transcript/turn-states",
+        group: "Transcript",
+        title: "Turn states",
+        subtitle: "An unclosed bold run while streaming, a call waiting on the person, a heredoc on one line, a skipped and a stopped question",
+        width: 760.0,
+        height: 620.0,
+        theme: CardTheme::Both,
+        build: crate::cards::turn_states::build,
+    },
+    Entry {
         id: "transcript/approval",
         group: "Transcript",
         title: "Approval card",
