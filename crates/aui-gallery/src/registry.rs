@@ -1105,6 +1105,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::skills::build_import_preview,
     },
     Entry {
+        id: "skills/import-link",
+        group: "Skills",
+        title: "Skills from a link",
+        subtitle: "The import preview over a pack: licence and scripts before each description, more rows than fit scrolling inside the card (harness docs/90 4.4)",
+        width: 700.0,
+        height: 680.0,
+        theme: CardTheme::Both,
+        build: crate::cards::skills::build_import_link,
+    },
+    Entry {
         id: "workbench/diff-narrow",
         group: "Workbench",
         title: "Diff review, narrow pane",
