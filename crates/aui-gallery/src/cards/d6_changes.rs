@@ -170,7 +170,11 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     let rows_only = |id: &str| {
         let mut col = v_flex().pt(px(4.0)).px(px(6.0)).child(changes_caption(SharedString::from(format!("{id}-cap")), "This session", Some(3), true, cx));
         for (i, c) in session.iter().enumerate() {
-            col = col.child(change_row((SharedString::from(id.to_string()), i), c.clone(), false).width(px(W)));
+            let mut row = change_row((SharedString::from(id.to_string()), i), c.clone(), false).width(px(W));
+            if i == 1 {
+                row = row.note("you also edited this");
+            }
+            col = col.child(row);
         }
         col.into_any_element()
     };
