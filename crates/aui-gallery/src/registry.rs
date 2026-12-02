@@ -471,6 +471,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::turns::build,
     },
     Entry {
+        id: "transcript/annotation-words",
+        group: "Transcript",
+        title: "Annotation turn · with words",
+        subtitle: "A Page note batch sent with words typed in the composer: the notes, then the words (docs/90 10.2)",
+        width: 760.0,
+        height: 350.0,
+        theme: CardTheme::Both,
+        build: crate::cards::turns::build_annotation_words,
+    },
+    Entry {
         id: "transcript/thinking",
         group: "Transcript",
         title: "Thinking block",

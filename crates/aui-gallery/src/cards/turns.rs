@@ -249,3 +249,22 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(note("D4 (docs/41 §2.2): nothing shows under a turn at rest. Hover the person's turn for edit · copy · age in its 24 px rail; hover an answer for one copy button and the footer (model · time · tokens · reasoning · age). Both rails keep their height while hidden, so nothing shifts. Pictures and videos sent with a turn are 64 px tiles (a video adds the play glyph and its length), files 30 px chips; a quotation sits at the top of the bubble with \"from the reply above\"; a Browse annotation batch is one turn with the page strip, pins and notes. The streaming answer ends in a solid 2 px caret."))
         .into_any_element()
 }
+
+/// A Browse annotation turn sent with words of the person's own (harness
+/// docs/90 10.2, F-049): the batch, then what they typed, in one bubble.
+pub fn build_annotation_words(_window: &mut Window, _cx: &mut App) -> AnyElement {
+    let picture = std::path::Path::new(PICTURE).is_file().then_some(PICTURE);
+    let batch = AnnotationBatch {
+        screenshot: picture.map(Into::into),
+        size: (1520.0, 900.0),
+        address: "localhost:3000/pricing".into(),
+        notes: vec![
+            AnnotationNote { index: 1, at: (300.0, 40.0), selector: "h1 · “Simple pricing”".into(), note: "Headline is fine; subtitle needs the free-trial length.".into() },
+            AnnotationNote { index: 2, at: (700.0, 70.0), selector: "div.card.starter".into(), note: "Make the Starter card stand out.".into() },
+        ],
+    };
+    v_flex()
+        .w_full()
+        .child(user_turn("annotation-words", "Also raise the dark theme's contrast on the footer, and keep the cards the same height.").annotations(Some(batch)))
+        .into_any_element()
+}

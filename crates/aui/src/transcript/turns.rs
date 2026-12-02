@@ -63,6 +63,8 @@ const QUOTE_PAD_L: f32 = 12.0;
 /// The annotation batch: a 120 px screenshot strip with 18 px numbered pins.
 const SHOT_H: f32 = 120.0;
 const PIN: f32 = 18.0;
+/// Words the person added to a batch sit this far under its notes.
+const ANNOTATION_WORDS_GAP: f32 = 10.0;
 /// The assistant answer and the bubble are `TextRole::Read`, 16 / 26
 /// (docs/83 §2.4, the owner's reading scale of 2026-10-14), paragraphs 16
 /// apart.
@@ -241,8 +243,9 @@ impl UserTurn {
         self
     }
 
-    /// Draws the turn as a Browse annotation batch instead of the bubble's
-    /// own text.
+    /// Draws the turn as a Browse annotation batch: the batch, then the
+    /// turn's markdown under it when there is any — pass only the words the
+    /// person added (the batch's own note lines are the batch).
     pub fn annotations(mut self, batch: Option<AnnotationBatch>) -> Self {
         self.annotations = batch;
         self
@@ -610,7 +613,7 @@ fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, loca
 
 /// The annotation batch drawn inside the bubble.
 fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w: f32) -> impl IntoElement {
-    let mut col = v_flex().w_full().gap(px(8.0));
+    let mut col = v_flex().w_full().gap(px(8.0)).debug_selector(|| "user-annotation-batch".into());
     if let Some(shot) = batch.screenshot.as_ref().map(std::path::PathBuf::from).filter(|path| path.is_file()) {
         // The strip shows the page's top: the picture at the strip's width,
         // clipped to 120 px (object-position top).
@@ -749,7 +752,11 @@ impl RenderOnce for UserTurn {
         if let Some(batch) = &self.annotations {
             // An annotation batch is wide: the bubble takes the column.
             bubble = bubble.w_full().child(annotation_body(&p, &id, batch, 600.0));
-        } else {
+        }
+        // The person's own words: the whole bubble, or under a batch the
+        // words they added to it (harness docs/90 10.2, F-049: words typed
+        // with a pinned note were sent but never drawn).
+        if !annotated || !self.markdown.trim().is_empty() {
             // A long message clamps to its first lines with "Show all · N
             // lines" (docs/90 7.4); expanded, "Show less" folds it again.
             // The choice is the element's own state, per turn id. A find
@@ -770,6 +777,7 @@ impl RenderOnce for UserTurn {
                     body = body.on_code_action(move |action, window, cx| on_code(action, window, cx));
                 }
                 body = body.selection(self.selection.as_ref());
+        let annotated = self.annotations.is_some();
                 if let Some(on_change) = self.on_selection_change.clone() {
                     body = body.on_selection_change(move |next, window, cx| on_change(next, window, cx));
                 }
@@ -805,6 +813,7 @@ impl RenderOnce for UserTurn {
                                 cx.notify();
                             })
                         })
+                    .when(annotated, |d| d.mt(px(ANNOTATION_WORDS_GAP)).debug_selector(|| "user-annotation-words".into()))
                         // The icon set has no up chevron: "Show less" is words alone.
                         .when(!open, |row| row.child(icon(IconName::ChevronDown).size(px(CLAMP_GLYPH))))
                         .child(label),
