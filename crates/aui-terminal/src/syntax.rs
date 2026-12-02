@@ -505,7 +505,7 @@ mod tests {
             command_runs(command, &dark()).into_iter().map(|r| r.color).collect();
         let light_colors: Vec<gpui::Hsla> =
             command_runs(command, &light()).into_iter().map(|r| r.color).collect();
-        assert_eq!(dark_colors.len(), light_colors.len());
+        // Neighbouring roles of one colour share a run, so the counts may differ.
         assert_ne!(dark_colors, light_colors, "both themes must read differently");
     }
 
