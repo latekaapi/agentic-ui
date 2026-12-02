@@ -183,6 +183,10 @@ pub struct WebviewState {
     selected: Option<usize>,
     /// The pin whose note popover is open.
     note: Option<usize>,
+    /// The address field was opened by a click on the URL display and no
+    /// press has landed in it since: a second click of that same double
+    /// click keeps the whole address selected (docs/90 8.10, F-098).
+    opened_by_click: bool,
     /// A pin whose note waits for its element's box: a pin filed with no
     /// box yet, or a tray row's reveal while the page scrolls to it and
     /// measures (docs/90 8.6). The note opens once the box is known.
@@ -357,6 +361,7 @@ impl WebviewState {
             hovered: None,
             selected: None,
             note: None,
+            opened_by_click: false,
             awaiting_box: None,
             note_input: None,
             screenshot: None,
@@ -1771,6 +1776,21 @@ impl RenderOnce for WebviewPane {
         let address: gpui::AnyElement = match (view.editing, view.address.clone()) {
             (true, Some(input)) => aui::workbench::address_frame((id.clone(), "url"), cx)
                 .debug_selector(|| "address-box".into())
+                // The second click of a double click that opened the field
+                // lands in the new input, whose own double click selects a
+                // word ("com" of the host): typing then replaced only that
+                // (F-098). It keeps the whole address selected instead; any
+                // later press is the input's own.
+                .on_mouse_up(MouseButton::Left, {
+                    let state = state.clone();
+                    let input = input.clone();
+                    move |event, window, cx| {
+                        let reselect = state.update(cx, |state, _| std::mem::take(&mut state.opened_by_click)) && event.click_count >= 2;
+                        if reselect {
+                            input.update(cx, |input, cx| input.select_all(window, cx));
+                        }
+                    }
+                })
                 .on_mouse_down_out({
                     let dismiss = dismiss.clone();
                     move |_, _, cx| dismiss(cx)
@@ -1780,9 +1800,13 @@ impl RenderOnce for WebviewPane {
             _ => {
                 record_ax_label("Address");
                 let nav_handler = nav_handler.clone();
+                let opened = state.clone();
                 let mut address = aui::workbench::page_address((id.clone(), "url"), &view.url, cx)
                     .debug_selector(|| "address-display".into())
-                    .on_click(move |_, window, cx| nav_handler(BrowserAction::FocusUrl, window, cx));
+                    .on_click(move |_, window, cx| {
+                        nav_handler(BrowserAction::FocusUrl, window, cx);
+                        opened.update(cx, |state, _| state.opened_by_click = state.editing);
+                    });
                 if let Some((open, toggle)) = self.recent.clone() {
                     address = address.child(aui::workbench::recent_pages_chevron((id.clone(), "recent"), open, move |w, cx| toggle(w, cx), cx));
                 }
@@ -3030,6 +3054,52 @@ mod tests {
             vcx.simulate_keystrokes("a b c");
             let typed = vcx.update(|_, cx| state.read(cx).address_input().unwrap().read(cx).value().to_string());
             assert_eq!(typed, "abc", "typed text replaces the selected URL instead of going nowhere");
+        });
+    }
+
+    /// docs/90 8.10, F-098: a double click on the URL display (its first
+    /// click opens the field, its second lands in the new input) keeps the
+    /// whole address selected, so what is typed replaces it. The input's own
+    /// double click selected the word under the pointer ("com"), and
+    /// `news.ycombinator.com/show` + Return opened
+    /// `news.ycombinator.news.ycombinator.com`.
+    #[gpui::test]
+    fn a_double_click_on_the_address_then_typing_opens_what_was_typed(cx: &mut TestAppContext) {
+        with_pane(cx, |state, vcx| {
+            vcx.update(|_, cx| state.update(cx, |state, _| state.navigate("https://news.ycombinator.com/")));
+            vcx.run_until_parked();
+            vcx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+            // Over the host's last letters, where a word select takes "com".
+            let bounds = vcx.debug_bounds("address-display").expect("the URL display is painted");
+            let at = gpui::point(bounds.left() + gpui::px(110.0), bounds.center().y);
+            for click_count in [1, 2] {
+                vcx.simulate_event(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position: at, modifiers: gpui::Modifiers::none(), click_count, first_mouse: false });
+                vcx.simulate_event(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position: at, modifiers: gpui::Modifiers::none(), click_count });
+                vcx.run_until_parked();
+            }
+            assert!(vcx.update(|_, cx| state.read(cx).is_editing()), "still editing after the double click");
+            let (value, selected) = address_snapshot(&state, vcx);
+            assert_eq!(selected, 0..value.len(), "the double click keeps the whole address selected: {value:?} {selected:?}");
+            vcx.simulate_keystrokes(&"news.ycombinator.com/show".chars().map(String::from).collect::<Vec<_>>().join(" "));
+            let (typed, _) = address_snapshot(&state, vcx);
+            assert_eq!(typed, "news.ycombinator.com/show", "typing replaced the whole address");
+            vcx.simulate_keystrokes("enter");
+            let url = vcx.update(|_, cx| state.read(cx).url().to_string());
+            assert_eq!(url, "https://news.ycombinator.com/show");
+            // A double click once the field is open still selects a word.
+            click_address_display(vcx);
+            let field = vcx.debug_bounds("address-slot").expect("the input is painted");
+            let at = gpui::point(field.left() + gpui::px(110.0), field.center().y);
+            vcx.simulate_event(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position: at, modifiers: gpui::Modifiers::none(), click_count: 1, first_mouse: false });
+            vcx.simulate_event(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position: at, modifiers: gpui::Modifiers::none(), click_count: 1 });
+            vcx.run_until_parked();
+            vcx.simulate_event(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position: at, modifiers: gpui::Modifiers::none(), click_count: 2, first_mouse: false });
+            vcx.simulate_event(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position: at, modifiers: gpui::Modifiers::none(), click_count: 2 });
+            vcx.run_until_parked();
+            let (value, selected) = address_snapshot(&state, vcx);
+            assert!(selected.len() < value.len(), "a later double click is the input's own: {value:?} {selected:?}");
         });
     }
 
