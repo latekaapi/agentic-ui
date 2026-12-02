@@ -172,7 +172,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         for (i, c) in session.iter().enumerate() {
             let mut row = change_row((SharedString::from(id.to_string()), i), c.clone(), false).width(px(W));
             if i == 1 {
-                row = row.note("you also edited this");
+                row = row.note("your edits too");
             }
             col = col.child(row);
         }

@@ -205,6 +205,8 @@ pub fn import_preview(id: impl Into<ElementId>, title: impl Into<SharedString>) 
 const PREVIEW_W: f32 = 600.0;
 /// `.ir{gap:12px;padding:10px 12px}` with the 48 px token column.
 const IMPORT_GAP: f32 = 12.0;
+/// The checkbox's width: what the skill's own lines are indented past.
+const IMPORT_BOX: f32 = 16.0;
 const IMPORT_PAD_Y: f32 = 10.0;
 const IMPORT_PAD_X: f32 = 12.0;
 const IMPORT_TOK_W: f32 = 48.0;
@@ -304,15 +306,11 @@ impl RenderOnce for ImportPreview {
                         box_el.on_intent(move |_: CheckboxIntent, w, cx| handler(ImportPreviewIntent::ToggleRow(row_key.clone()), w, cx));
                 }
             }
-            let mut item = h_flex()
-                .id(row_id)
+            let mut head = h_flex()
                 .flex_none()
                 .w_full()
                 .items_center()
                 .gap(px(IMPORT_GAP))
-                .px(px(IMPORT_PAD_X))
-                .py(px(IMPORT_PAD_Y))
-                .rounded(px(scale::R_SM))
                 .child(box_el)
                 .child(
                     v_flex()
@@ -336,31 +334,14 @@ impl RenderOnce for ImportPreview {
                                 .ui(TextRole::Body)
                                 .text_color(p.fg_muted)
                                 .child(row_model.description.clone()),
-                        )
-                        .when(!row_model.excerpt.is_empty(), |col| {
-                            let lines = row_model.excerpt.lines().map(|line| {
-                                div().flex_none().w_full().truncate().child(SharedString::from(line.to_owned()))
-                            });
-                            col.child(
-                                v_flex()
-                                    .flex_none()
-                                    .w_full()
-                                    .mt(px(scale::SP_2))
-                                    .pl(px(scale::SP_3))
-                                    .border_l_1()
-                                    .border_color(p.line)
-                                    .ui(TextRole::Caption)
-                                    .text_color(p.fg_muted)
-                                    .children(lines),
-                            )
-                        }),
+                        ),
                 );
             if let Some(chip_label) = row_model.status.chip_label() {
                 let variant =
                     if row_model.status == ImportStatus::Replaces { PillVariant::Warning } else { PillVariant::Line };
-                item = item.child(pill(chip_label).variant(variant));
+                head = head.child(pill(chip_label).variant(variant));
             }
-            item = item.child(
+            head = head.child(
                 div()
                     .flex_none()
                     .w(px(IMPORT_TOK_W))
@@ -372,6 +353,33 @@ impl RenderOnce for ImportPreview {
                     .text_color(p.ink_4)
                     .child(row_model.tokens.clone()),
             );
+            // The skill's own lines sit under the row, so the box, the chip
+            // and the tokens stay beside its name.
+            let mut item = v_flex()
+                .id(row_id)
+                .flex_none()
+                .w_full()
+                .px(px(IMPORT_PAD_X))
+                .py(px(IMPORT_PAD_Y))
+                .rounded(px(scale::R_SM))
+                .child(head)
+                .when(!row_model.excerpt.is_empty(), |row| {
+                    let lines = row_model.excerpt.lines().map(|line| {
+                        div().flex_none().w_full().truncate().child(SharedString::from(line.to_owned()))
+                    });
+                    row.child(
+                        div().flex_none().w_full().mt(px(scale::SP_2)).pl(px(IMPORT_BOX + IMPORT_GAP)).child(
+                            v_flex()
+                                .w_full()
+                                .pl(px(scale::SP_3))
+                                .border_l_1()
+                                .border_color(p.line)
+                                .ui(TextRole::Caption)
+                                .text_color(p.fg_muted)
+                                .children(lines),
+                        ),
+                    )
+                });
             if installed {
                 item = item.opacity(INSTALLED_OPACITY);
             }

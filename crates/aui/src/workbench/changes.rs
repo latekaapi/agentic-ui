@@ -142,7 +142,7 @@ impl ChangeRow {
     }
 
     /// A few quiet words about the file, before its counts (harness docs/90
-    /// 12.6: "you also edited this"). The folder gives way to them first.
+    /// 12.6: "your edits too"). Never cut: the folder gives way, so keep it short.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
         self
@@ -206,7 +206,7 @@ impl RenderOnce for ChangeRow {
             .child(div().flex_none().child(name.clone()))
             .when(show_folder, |d| d.child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().role_size(TextRole::Body).text_color(p.fg_muted).child(folder)))
             .child(div().flex_1().min_w(px(0.0)))
-            .when_some(self.note.clone(), |d, note| d.child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().role_size(TextRole::Caption).text_color(p.fg_muted).child(note)))
+            .when_some(self.note.clone(), |d, note| d.child(div().flex_none().role_size(TextRole::Caption).text_color(p.fg_muted).child(note)))
             .child(counts);
         // The hover tray: over the row's end, shown while the row is hovered,
         // on the row's lit fill (the list's hover overlay on the pane's
