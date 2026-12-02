@@ -371,6 +371,9 @@ impl RenderOnce for ToolCard {
 
         let unfolded = self.unfolded;
         let body: Option<gpui::AnyElement> = match &self.body {
+            // A command that printed nothing has a header alone (F-198): an
+            // empty Well read as something that failed to draw.
+            ToolBody::Shell { output_lines, .. } if output_lines.is_empty() => None,
             ToolBody::Shell { output_lines, .. } => Some(well_body(&p, &id, output_lines, true, unfolded, self.select.as_ref(), emit.clone()).into_any_element()),
             ToolBody::Read { output_lines, .. } if !output_lines.is_empty() => Some(well_body(&p, &id, output_lines, false, unfolded, self.select.as_ref(), emit.clone()).into_any_element()),
             ToolBody::Read { .. } | ToolBody::None => None,

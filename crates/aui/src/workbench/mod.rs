@@ -25,7 +25,7 @@ pub use terminal::{block_terminal, BlockState, BlockTerminal, TermBlock, TermPro
 pub use terminal_dock::{terminal_dock, terminal_tabs, TermTab, TerminalDock, TerminalDockAction, TerminalTabs, TerminalTabsAction};
 pub use tui::{tui_pane, TuiPane};
 pub use browser::{
-    agent_action_pill, annotation_pin, annotations_panel, browser_nav, element_outline, note_popover, AgentActionPill, Annotation, AnnotationPin,
+    agent_action_pill, annotation_pin, annotations_panel, browser_nav, element_outline, note_field, note_popover, AgentActionPill, Annotation, AnnotationPin,
     AnnotationsPanel, AnnotatorAction, BrowserAction, BrowserNav, ElementOutline, NoteAction, NotePopover,
 };
 pub use diff_review::{diff_review, DiffHighlight, DiffReview, DiffReviewAction, DiffScope, DiffView, ReviewFile, ReviewNote};

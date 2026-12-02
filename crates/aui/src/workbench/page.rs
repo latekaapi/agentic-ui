@@ -133,12 +133,42 @@ pub struct PageNavExtras {
 pub type NavHandler = Rc<dyn Fn(PageNavAction, &mut Window, &mut App) + 'static>;
 
 /// `https://localhost:3000/pricing?x=1` → (`localhost:3000`, `/pricing?x=1`).
+/// A file has no host, and its whole path cuts off before the name: it reads
+/// (`index.html`, ` in site`).
 pub fn split_url(url: &str) -> (SharedString, SharedString) {
+    if let Some(path) = url.strip_prefix("file://") {
+        let path = path.split(['?', '#']).next().unwrap_or(path);
+        let mut parts = path.trim_end_matches('/').rsplit('/').map(percent_decoded);
+        if let Some(name) = parts.next().filter(|name| !name.is_empty()) {
+            let folder = parts.next().filter(|folder| !folder.is_empty());
+            return (name.into(), folder.map(|folder| format!(" in {folder}")).unwrap_or_default().into());
+        }
+    }
     let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
     match rest.find('/') {
         Some(i) => (rest[..i].to_string().into(), rest[i..].to_string().into()),
         None => (rest.to_string().into(), SharedString::default()),
     }
+}
+
+/// `My%20Site` → `My Site`; an escape that is not one stays as it is.
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let (mut out, mut i) = (Vec::with_capacity(bytes.len()), 0);
+    while i < bytes.len() {
+        let hex = (bytes[i] == b'%').then(|| text.get(i + 1..i + 3)).flatten();
+        match hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// The address at rest (docs/43 §2.7): the Well, 28, r 6, a field border, padding
@@ -710,6 +740,8 @@ mod tests {
         assert_eq!(split_url("http://localhost:3000/pricing"), ("localhost:3000".into(), "/pricing".into()));
         assert_eq!(split_url("https://example.com"), ("example.com".into(), "".into()));
         assert_eq!(split_url("example.com/a?b=1"), ("example.com".into(), "/a?b=1".into()));
+        assert_eq!(split_url("file:///Users/me/My%20Site/a%20100%.html#top"), ("a 100%.html".into(), " in My Site".into()));
+        assert_eq!(split_url("file:///a.html"), ("a.html".into(), "".into()));
     }
 
     mod recent_menu {

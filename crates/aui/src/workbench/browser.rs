@@ -486,9 +486,15 @@ pub struct NotePopover {
     id: ElementId,
     path: SharedString,
     draft: SharedString,
-    input: Option<gpui::Entity<gpui_kit::base::input::InputState>>,
+    input: Option<gpui::Entity<gpui_kit::base::input::TextareaState>>,
     visible: bool,
     on_action: Option<NoteHandler>,
+}
+
+/// The note's field as [`NotePopover::input`] draws it: two rows that wrap,
+/// Enter saving and Shift-Enter starting a line.
+pub fn note_field(window: &mut Window, cx: &mut gpui::Context<gpui_kit::base::input::TextareaState>) -> gpui_kit::base::input::TextareaState {
+    gpui_kit::base::input::TextareaState::new(window, cx).auto_grow(2, 2).submit_on_enter(true)
 }
 
 /// The 236 px popover that opens on a pinned element: its path, the note
@@ -500,7 +506,8 @@ pub fn note_popover(id: impl Into<ElementId>, path: impl Into<SharedString>, dra
 impl NotePopover {
     /// The note's real text field (D6 follow-up: the box was a stand-in and
     /// Save kept a fixed placeholder). Without one the draft text shows.
-    pub fn input(mut self, input: gpui::Entity<gpui_kit::base::input::InputState>) -> Self {
+    /// A two-row textarea ([`note_field`]): a long note wraps.
+    pub fn input(mut self, input: gpui::Entity<gpui_kit::base::input::TextareaState>) -> Self {
         self.input = Some(input);
         self
     }
@@ -572,7 +579,10 @@ impl RenderOnce for NotePopover {
                     .bg(p.surface_2)
                     .ui(TextRole::Caption)
                     .child(match &self.input {
-                        Some(input) => crate::a11y_text::a11y_text_input((id.clone(), "note-input"), "Note for the agent", input, cx).w_full().into_any_element(),
+                        Some(input) => crate::a11y_text::a11y_text_field((id.clone(), "note-input"), "Note for the agent", input, true, cx)
+                            .w_full()
+                            .child(gpui_kit::component::input::Textarea::new(input).appearance(false).bordered(false).role_size(TextRole::Caption))
+                            .into_any_element(),
                         None => self.draft.clone().into_any_element(),
                     }),
             )
