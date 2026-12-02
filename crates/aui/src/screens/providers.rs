@@ -47,8 +47,13 @@ use crate::data::{button, spinner, ButtonSize};
 // the `p5*` CSS). Text sizes are text roles (docs/83 §2.4); line heights
 // are the roles' whole pixels.
 
-/// The connect column.
-const CONNECT_W: f32 = 440.0;
+/// The connect column: wide enough for the footer with the longest
+/// provider name in the default picker (about 465), so Continue ends
+/// where the rows do.
+const CONNECT_W: f32 = 480.0;
+/// The intro line wraps narrower than the rows, so its last line is not
+/// one word.
+const INTRO_W: f32 = 440.0;
 /// The column's gap between masthead, rows and footer.
 const COLUMN_GAP: f32 = 8.0;
 const CAPTION_LH: f32 = 18.0;
@@ -697,6 +702,7 @@ impl RenderOnce for ConnectScreen {
             .child(
                 div()
                     .mb(px(8.0))
+                    .max_w(px(INTRO_W))
                     .text_center()
                     .text_role(TextRole::Body)
                     .text_color(p.fg_muted)
