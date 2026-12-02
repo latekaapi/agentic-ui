@@ -126,7 +126,7 @@ pub fn build_line_states(window: &mut Window, cx: &mut App) -> AnyElement {
         ask_state(),
         LineState::from_task(TaskFace::Reading, "Claude is reading UDISE+ · dropout"),
         LineState::YouDrive,
-        LineState::NeedsYou { text: "data.gov.in asks you to sign in".into() },
+        LineState::NeedsYou { text: "data.gov.in asks you to sign in".into(), note: None },
         approval_state(),
     ];
     let mut stack = v_flex().w(px(STRIP_W)).gap(px(STRIP_GAP));
@@ -147,6 +147,22 @@ pub fn build_line_states(window: &mut Window, cx: &mut App) -> AnyElement {
         .p(px(STRIP_PAD))
         .child(stack)
         .into_any_element()
+}
+
+/// The hand-over with its second line, at the strip's width and in a narrow
+/// pane, where both lines truncate and the buttons stay.
+pub fn build_line_note(window: &mut Window, cx: &mut App) -> AnyElement {
+    let p = cx.aui().colors;
+    let state = LineState::NeedsYou {
+        text: "github.com asks you to sign in".into(),
+        note: Some("For your sessions, not Browse".into()),
+    };
+    let mut stack = v_flex().gap(px(STRIP_GAP));
+    for (id, width, compact) in [("browse-line-note", STRIP_W, false), ("browse-line-note-narrow", NARROW_W, true)] {
+        let input = window.use_keyed_state(id, cx, |window, cx| composer_state_rows("Ask about this page", 1, 1, window, cx));
+        stack = stack.child(div().w(px(width)).child(agent_line(id, &state, &input).compact(compact)));
+    }
+    div().w(px(STRIP_W + STRIP_PAD * 2.0)).bg(p.surface_2).rounded(px(scale::R_LG)).p(px(STRIP_PAD)).child(stack).into_any_element()
 }
 
 /// The width of a narrow side pane's line: Baaz's right pane at its

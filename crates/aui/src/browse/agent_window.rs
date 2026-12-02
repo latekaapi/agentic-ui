@@ -151,6 +151,8 @@ pub enum LineState {
     NeedsYou {
         /// What needs the person.
         text: SharedString,
+        /// A second, muted line about it (whose sign-in this is).
+        note: Option<SharedString>,
     },
     /// The line grown into a card: shield, title, pill, detail, deny/allow.
     Approval(ApprovalData),
@@ -548,10 +550,13 @@ impl RenderOnce for AgentLine {
                 work_row(&id, TaskFace::Paused, label, vec![hand_back.into_any_element()], handler, &p)
                     .into_any_element()
             }
-            LineState::NeedsYou { text } => {
+            LineState::NeedsYou { text, note } => {
                 let stop = button((id.clone(), "stop"), "Stop").on_click(click(handler.clone(), LineIntent::Stop));
                 let done = button((id.clone(), "done"), "Done").primary().on_click(click(handler.clone(), LineIntent::Done));
-                let label = div().child(format!("Needs you · {text}"));
+                let label = v_flex()
+                    .min_w(px(0.0))
+                    .child(div().truncate().child(format!("Needs you · {text}")))
+                    .children(note.clone().map(|note| div().truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(note)));
                 work_row(&id, TaskFace::NeedsYou, label, vec![stop.into_any_element(), done.into_any_element()], handler, &p)
                     .into_any_element()
             }
