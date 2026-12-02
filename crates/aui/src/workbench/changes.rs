@@ -96,11 +96,12 @@ pub struct ChangeRow {
     on_open_file: Option<Click>,
     on_open_in: Option<(SharedString, Click)>,
     actions: Vec<AnyElement>,
+    note: Option<SharedString>,
 }
 
 /// A change row for `change`; `open` = its diff shows.
 pub fn change_row(id: impl Into<ElementId>, change: FileChange, open: bool) -> ChangeRow {
-    ChangeRow { id: id.into(), change, open, width: None, flash: 0.0, on_toggle: None, on_open_file: None, on_open_in: None, actions: Vec::new() }
+    ChangeRow { id: id.into(), change, open, width: None, flash: 0.0, on_toggle: None, on_open_file: None, on_open_in: None, actions: Vec::new(), note: None }
 }
 
 /// How far a change row's hover tray fades in over the path.
@@ -140,6 +141,13 @@ impl ChangeRow {
         self
     }
 
+    /// A few quiet words about the file, before its counts (harness docs/90
+    /// 12.6: "you also edited this"). The folder gives way to them first.
+    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+
     /// The second hover button (docs/82 7.5): open the file outside Baaz,
     /// in the host's chosen editor. `label` names where ("Open in Zed").
     pub fn on_open_in(mut self, label: impl Into<SharedString>, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
@@ -155,7 +163,10 @@ impl RenderOnce for ChangeRow {
         let (name, folder) = split_path(&self.change.path);
         let show_folder = self.width.is_none_or(|w| f32::from(w) >= CHANGE_FOLDER_MIN_WIDTH) && !folder.is_empty();
         let turn = open_close((self.id.clone(), "chevron"), self.open, SpringKind::Moderate, COLLAPSE_EXIT, window, cx);
-        let label = format!("{} the diff for {}", if self.open { "Hide" } else { "Show" }, self.change.path);
+        let mut label = format!("{} the diff for {}", if self.open { "Hide" } else { "Show" }, self.change.path);
+        if let Some(note) = &self.note {
+            label.push_str(&format!(", {note}"));
+        }
         let mut counts = h_flex().flex_none().gap(px(6.0)).font_family(scale::FONT_MONO).role_size(TextRole::Caption);
         if self.change.added > 0 {
             counts = counts.child(div().text_color(p.success).child(format!("+{}", self.change.added)));
@@ -195,6 +206,7 @@ impl RenderOnce for ChangeRow {
             .child(div().flex_none().child(name.clone()))
             .when(show_folder, |d| d.child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().role_size(TextRole::Body).text_color(p.fg_muted).child(folder)))
             .child(div().flex_1().min_w(px(0.0)))
+            .when_some(self.note.clone(), |d, note| d.child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().role_size(TextRole::Caption).text_color(p.fg_muted).child(note)))
             .child(counts);
         // The hover tray: over the row's end, shown while the row is hovered,
         // on the row's lit fill (the list's hover overlay on the pane's
