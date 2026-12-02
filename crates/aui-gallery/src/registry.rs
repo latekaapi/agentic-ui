@@ -1355,6 +1355,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::browse_agent::build_line_states,
     },
     Entry {
+        id: "browse/line-note",
+        group: "Browse",
+        title: "Agent line, with a note",
+        subtitle: "The hand-over with a second line (whose sign-in it is), wide and in a 260 px pane",
+        width: 712.0,
+        height: 240.0,
+        theme: CardTheme::Both,
+        build: crate::cards::browse_agent::build_line_note,
+    },
+    Entry {
         id: "browse/line-narrow",
         group: "Browse",
         title: "Agent line, narrow",

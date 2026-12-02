@@ -153,7 +153,7 @@ fn you_drive_renders_its_labels(cx: &mut TestAppContext) {
 /// The blocked line offers stopping and finishing.
 #[gpui::test]
 fn needs_you_renders_its_labels(cx: &mut TestAppContext) {
-    let labels = drawn_labels(cx, LineState::NeedsYou { text: "data.gov.in asks you to sign in".into() });
+    let labels = drawn_labels(cx, LineState::NeedsYou { text: "data.gov.in asks you to sign in".into(), note: None });
     for want in ["Stop", "Done", "Expand"] {
         assert!(labels.iter().any(|l| l == want), "the NeedsYou line must label {want:?}, got {labels:?}");
     }
@@ -488,7 +488,7 @@ fn driving_click_reports_take_over(cx: &mut TestAppContext) {
 /// Clicking the blocked row's buttons reports stopping and finishing.
 #[gpui::test]
 fn needs_you_clicks_report_stop_and_done(cx: &mut TestAppContext) {
-    let state = LineState::NeedsYou { text: "data.gov.in asks you to sign in".into() };
+    let state = LineState::NeedsYou { text: "data.gov.in asks you to sign in".into(), note: None };
     let entries = sweep_line(cx, state);
     assert!(entries.iter().any(|e| e == "Stop"), "a Stop click must report Stop, got {entries:?}");
     assert!(entries.iter().any(|e| e == "Done"), "a Done click must report Done, got {entries:?}");

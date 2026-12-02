@@ -597,7 +597,7 @@ impl BrowseView {
             StoryLine::Ask => ask_chips(&self.chips),
             StoryLine::Driving { status, face } => LineState::from_task(face, status),
             StoryLine::YouDrive => LineState::YouDrive,
-            StoryLine::NeedsYou { text } => LineState::NeedsYou { text },
+            StoryLine::NeedsYou { text } => LineState::NeedsYou { text, note: None },
             StoryLine::Approval => LineState::Approval(approval_data()),
         }
     }
