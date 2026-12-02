@@ -1247,7 +1247,7 @@ impl RenderOnce for AssistantTurn {
                     // Settled once `streaming` clears: only then may a
                     // whole-JSON message flip to its `json` code block, so a
                     // streaming turn never flickers mid-chunk.
-                    body = body.settled(!self.streaming);
+                    body = body.settled(!self.streaming).streaming(self.streaming);
                     if let Some(on_link) = self.on_link.clone() {
                         body = body.on_link(move |target, window, cx| on_link(target, window, cx));
                     }

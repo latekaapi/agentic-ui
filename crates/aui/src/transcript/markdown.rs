@@ -1176,6 +1176,12 @@ pub(super) fn parsed_blocks(source: &str) -> Arc<Vec<Block>> {
     PARSED.get_or_insert("", source, super::markdown_stream::streamed_blocks)
 }
 
+/// The blocks a still-streaming turn paints ([`Markdown::streaming`]),
+/// memoised under their own scope.
+fn live_blocks(source: &str) -> Arc<Vec<Block>> {
+    PARSED.get_or_insert("live", source, super::markdown_stream::live_blocks)
+}
+
 /// One fenced code block in a markdown source, in document order.
 ///
 /// `index` numbers every fenced or indented code block from 0 in the order
@@ -1376,13 +1382,13 @@ pub fn span_runs(
 /// ends (the streaming caret) shapes the same glyphs that are painted.
 /// `None` when a list, code block, table, rule or image closes the text: the
 /// caret does not follow those. Headings count as text — a turn can stream a
-/// heading first.
+/// heading first. Reads the blocks a streaming turn paints.
 pub fn last_block_runs(
     source: &str,
     style: &ProseStyle,
     link_ink: Hsla,
 ) -> Option<(String, Vec<TextRun>)> {
-    let blocks = parsed_blocks(source);
+    let blocks = live_blocks(source);
     let spans = match blocks.last()? {
         Block::Paragraph(spans) => spans,
         Block::Heading { spans, .. } => spans,
@@ -1999,6 +2005,8 @@ pub struct Markdown {
     on_code_action: Option<FenceCodeHandler>,
     image_root: Option<SharedString>,
     settled: bool,
+    /// Still growing ([`Markdown::streaming`]).
+    streaming: bool,
     /// Soft breaks join with a space ([`Markdown::commonmark_breaks`]).
     document: bool,
     find: Option<Rc<Vec<super::find::FindMark>>>,
@@ -2023,6 +2031,7 @@ pub fn markdown(
         on_code_action: None,
         image_root: None,
         settled: false,
+        streaming: false,
         document: false,
         find: None,
     }
@@ -2037,6 +2046,17 @@ impl Markdown {
     /// from the turn state; raw hosts set it when their message is done.
     pub fn settled(mut self, settled: bool) -> Self {
         self.settled = settled;
+        self
+    }
+
+    /// Marks the message still growing: an emphasis opener its tail has not
+    /// closed yet is held back or drawn closed
+    /// ([`MarkdownStream::live_blocks`](super::MarkdownStream::live_blocks)),
+    /// never as a raw `**`. Copy reads the source as it stands
+    /// ([`message_selected_text`]), so a range inside such a run is exact again
+    /// the moment its closer arrives.
+    pub fn streaming(mut self, streaming: bool) -> Self {
+        self.streaming = streaming;
         self
     }
 
@@ -2055,6 +2075,8 @@ impl Markdown {
     fn view_blocks(&self) -> Arc<Vec<Block>> {
         if self.document {
             document_blocks(&self.source)
+        } else if self.streaming {
+            live_blocks(&self.source)
         } else {
             blocks_for(&self.source, self.settled)
         }
@@ -2587,14 +2609,46 @@ fn key_block(key: &SelectionKey) -> Option<usize> {
     digits[..end].parse().ok()
 }
 
-/// The source byte range of each block a document view paints, in block
-/// order: every top-level element of the parse gives its range to each
-/// block it produces (a paragraph split by an image gives two blocks one
-/// range). A settled whole-JSON source is one block over the whole text.
-fn document_block_ranges(source: &str) -> Vec<Range<usize>> {
-    if aui_protocol::json::pretty_json_document(source).is_some() {
-        return std::iter::once(0..source.len()).collect();
+/// The row of its block a cell key names: a list's item (`b2-1`, `o4-0`), or
+/// a table's row with the header first (`t7-h0` is 0, `t7-2-1` is 3). `None`
+/// for every other key.
+fn key_row(key: &SelectionKey) -> Option<usize> {
+    let (block, rest) = key.as_str().split_once('-')?;
+    let row = rest.split('-').next()?;
+    match block.as_bytes().first()? {
+        b'b' | b'o' => row.parse().ok(),
+        b't' if row.starts_with('h') => Some(0),
+        b't' => row.parse::<usize>().ok().map(|row| row + 1),
+        _ => None,
     }
+}
+
+/// Where a block a document view paints is in its source: its byte range,
+/// and each list item's or table row's own (header first; none for another
+/// block). An item's range stops where its sub-list starts, whose items have
+/// theirs.
+#[derive(Clone)]
+struct BlockSource {
+    range: Range<usize>,
+    rows: Vec<Range<usize>>,
+}
+
+/// The source of each block a document view paints, in block order: every
+/// top-level element of the parse gives its range to each block it produces
+/// (a paragraph split by an image gives two blocks one range). A settled
+/// whole-JSON source is one block over the whole text.
+fn document_block_sources(source: &str) -> Vec<BlockSource> {
+    if aui_protocol::json::pretty_json_document(source).is_some() {
+        return vec![BlockSource { range: 0..source.len(), rows: Vec::new() }];
+    }
+    // A list's range, and its last item's, run over the blank lines after.
+    let trimmed = |range: Range<usize>| {
+        let mut end = range.end;
+        while end > range.start && source.as_bytes()[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+        range.start..end
+    };
     let (events, ranges): (Vec<Event>, Vec<Range<usize>>) = Parser::new_ext(source, parser_options())
         .into_offset_iter()
         .map(|(event, range)| match event {
@@ -2621,27 +2675,49 @@ fn document_block_ranges(source: &str) -> Vec<Range<usize>> {
             }
         }
         let mut pos = 0;
-        let produced = blocks_until(&events[start..at], &mut pos, None, 0).len();
-        let mut end = ranges[at - 1].end.max(ranges[start].end);
-        // A list's range runs over the blank lines after it.
-        while end > ranges[start].start && source.as_bytes()[end - 1].is_ascii_whitespace() {
-            end -= 1;
+        let blocks = blocks_until(&events[start..at], &mut pos, None, 0);
+        let range = trimmed(ranges[start].start..ranges[at - 1].end.max(ranges[start].end));
+        let mut rows: Vec<Range<usize>> = Vec::new();
+        for (event, row) in events[start..at].iter().zip(&ranges[start..at]) {
+            match event {
+                Event::Start(Tag::Item) => {
+                    if let Some(outer) = rows.last_mut() {
+                        outer.end = outer.end.min(row.start);
+                    }
+                    rows.push(row.clone());
+                }
+                Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(row.clone()),
+                _ => {}
+            }
         }
-        let range = ranges[start].start..end;
-        out.extend(std::iter::repeat_n(range, produced));
+        for block in &blocks {
+            let drawn = match block {
+                Block::BulletList(items) | Block::OrderedList { items, .. } => items.len(),
+                Block::Table { rows, .. } => rows.len() + 1,
+                _ => 0,
+            };
+            // An item that draws nothing is left out of the view: without
+            // a row for each range, the block answers as a whole.
+            let rows = if drawn == rows.len() { rows.iter().cloned().map(trimmed).collect() } else { Vec::new() };
+            out.push(BlockSource { range: range.clone(), rows });
+        }
     }
     out
 }
 
 /// The source lines (1-based, inclusive) of the blocks `selection` touches
 /// in a document view of `source` (harness docs/90 10.1: a comment on a
-/// rendered Markdown file names the lines to edit). Block granularity: a
-/// word picked in a paragraph names the paragraph's lines. `None` when a
-/// key no longer names a block of this source.
+/// rendered Markdown file names the lines to edit). Block granularity, where
+/// a list item and a table row are blocks of their own (docs/90 10.9): a word
+/// picked in a paragraph names the paragraph's lines, one picked in an item
+/// the item's. `None` when a key no longer names a block of this source.
 pub fn document_source_lines(source: &str, selection: &MessageSelection) -> Option<(usize, usize)> {
-    let blocks = document_block_ranges(source);
-    let a = blocks.get(key_block(&selection.anchor.cell)?)?.clone();
-    let b = blocks.get(key_block(&selection.focus.cell)?)?.clone();
+    let blocks = document_block_sources(source);
+    let of = |key: &SelectionKey| {
+        let block = blocks.get(key_block(key)?)?;
+        Some(key_row(key).and_then(|row| block.rows.get(row)).unwrap_or(&block.range).clone())
+    };
+    let (a, b) = (of(&selection.anchor.cell)?, of(&selection.focus.cell)?);
     let (start, end) = (a.start.min(b.start), a.end.max(b.end));
     let line_of = |byte: usize| source[..byte.min(source.len())].matches('\n').count() + 1;
     let last = line_of(end.saturating_sub(1).max(start));
@@ -3319,6 +3395,9 @@ mod tests {
         // From the heading into the list, dragged backwards.
         let span = MessageSelection::new(at("b2-1", 2), at("h0", 0)).unwrap();
         assert_eq!(document_source_lines(source, &span), Some((1, 7)));
+        // One item is its own line; two are theirs.
+        let item = MessageSelection::new(at("b2-1", 0), at("b2-1", 3)).unwrap();
+        assert_eq!(document_source_lines(source, &item), Some((7, 7)));
         // The code block and the quote.
         let code = MessageSelection::new(at("code3", 0), at("code3", 4)).unwrap();
         assert_eq!(document_source_lines(source, &code), Some((9, 11)));
@@ -3327,5 +3406,23 @@ mod tests {
         // A key past the document names nothing.
         let gone = MessageSelection::new(at("p9", 0), at("p9", 1)).unwrap();
         assert_eq!(document_source_lines(source, &gone), None);
+    }
+
+    /// harness docs/90 10.9 (F-160): each list item and each table row is
+    /// its own block for the anchor, nested and wrapped ones too.
+    #[test]
+    fn a_list_item_and_a_table_row_name_their_own_lines() {
+        use super::{document_find_selection, document_source_lines};
+        let source = "Plan\n\n1. first\n2. second, which\n   wraps\n   - inner one\n   - inner two\n3. third\n\n4. loose\n\n| a | b |\n|---|---|\n| r1 | x |\n| r2 | y |\n";
+        let lines = |words: &str| document_source_lines(source, &document_find_selection(source, words).expect(words));
+        assert_eq!(lines("first"), Some((3, 3)));
+        assert_eq!(lines("which wraps"), Some((4, 5)), "without its sub-list");
+        assert_eq!(lines("inner one"), Some((6, 6)));
+        assert_eq!(lines("inner two"), Some((7, 7)));
+        assert_eq!(lines("third"), Some((8, 8)), "not the blank line after it");
+        assert_eq!(lines("loose"), Some((10, 10)));
+        assert_eq!(lines("b"), Some((12, 12)), "the header row");
+        assert_eq!(lines("r1"), Some((14, 14)));
+        assert_eq!(lines("y"), Some((15, 15)));
     }
 }

@@ -43,7 +43,7 @@
 
 use std::sync::Mutex;
 
-use pulldown_cmark::{Event, Parser};
+use pulldown_cmark::{Event, Parser, Tag};
 
 use super::markdown::{blocks_until, parse_markdown, parser_options, Block};
 
@@ -139,6 +139,22 @@ impl MarkdownStream {
         out
     }
 
+    /// What to paint while the source is still growing: [`blocks`](Self::blocks),
+    /// except that an emphasis opener the tail has not closed yet is held back
+    /// (no words after it) or drawn closed (words after it), so a raw `**`
+    /// never shows at the stream tail. Once the closer arrives this is
+    /// `blocks` again.
+    pub fn live_blocks(&self) -> Vec<Block> {
+        match mend_tail(&self.source[self.tail_start..]) {
+            Some(mended) => {
+                let mut out = self.settled.clone();
+                out.extend(parse_markdown(&mended));
+                out
+            }
+            None => self.blocks(),
+        }
+    }
+
     /// All blocks for a message known to be `settled`: exactly
     /// [`parse_markdown_settled`](super::parse_markdown_settled)`(self.source(), settled)`
     /// — a settled source that is one JSON document is one `json` code block.
@@ -211,9 +227,20 @@ static STREAMS: Mutex<Vec<MarkdownStream>> = Mutex::new(Vec::new());
 /// its open tail. A source that extends no stream starts a new one (one
 /// full parse, as before), evicting the least recently used.
 pub(super) fn streamed_blocks(source: &str) -> Vec<Block> {
-    let Ok(mut streams) = STREAMS.lock() else {
-        return parse_markdown(source);
-    };
+    with_stream(source, MarkdownStream::blocks).unwrap_or_else(|| parse_markdown(source))
+}
+
+/// What a still-streaming turn paints for `source`: [`streamed_blocks`] with
+/// the open tail's unmatched emphasis mended ([`MarkdownStream::live_blocks`]),
+/// at the same cost (the tail, not the answer).
+pub(super) fn live_blocks(source: &str) -> Vec<Block> {
+    with_stream(source, MarkdownStream::live_blocks).unwrap_or_else(|| MarkdownStream::from_source(source).live_blocks())
+}
+
+/// Runs `read` on the cached stream moved to `source`; `None` when the cache
+/// is poisoned.
+fn with_stream(source: &str, read: impl FnOnce(&MarkdownStream) -> Vec<Block>) -> Option<Vec<Block>> {
+    let mut streams = STREAMS.lock().ok()?;
     let best = streams
         .iter()
         .enumerate()
@@ -230,9 +257,123 @@ pub(super) fn streamed_blocks(source: &str) -> Vec<Block> {
         }
     };
     stream.set_source(source);
-    let blocks = stream.blocks();
+    let blocks = read(&stream);
     streams.push(stream);
-    blocks
+    Some(blocks)
+}
+
+/// One emphasis opener still waiting for its closer: `run` is `*`, `**`,
+/// `__`, …
+struct Opener {
+    mark: char,
+    run: String,
+}
+
+/// The emphasis openers left unmatched in the last inline run of `tail` (a
+/// paragraph, heading, list item or table cell), outermost first. Empty when
+/// that run cannot grow any more (a blank line or a finished table row
+/// follows it) or is not inline text (a code block).
+///
+/// The parser itself says what is unmatched: a marker it paired never reaches
+/// a `Text` event. A run counts as an opener only where emphasis can start —
+/// not after a letter or digit (`2**3`, `snake_case`), not before a space
+/// (`a * b`), never escaped — and a lone `*` only before a word, so a glob
+/// such as `*.rs` stays as typed. A lone `_` never counts: names start with
+/// one far more often than emphasis does.
+fn open_emphasis(tail: &str) -> Vec<Opener> {
+    let trimmed = tail.trim_end();
+    let after = &tail[trimmed.len()..];
+    if after.matches('\n').count() > 1 {
+        return Vec::new();
+    }
+    let events: Vec<_> = Parser::new_ext(tail, parser_options()).into_offset_iter().collect();
+    // A short table row is padded with empty cells after the one being typed.
+    let last = events.iter().rposition(|(event, range)| {
+        !(matches!(event, Event::Start(Tag::TableCell)) && tail[range.clone()].trim().is_empty()) && matches!(
+            event,
+            Event::Start(
+                Tag::Paragraph | Tag::Heading { .. } | Tag::Item | Tag::TableCell | Tag::CodeBlock(_) | Tag::HtmlBlock
+            )
+        )
+    });
+    let Some(last) = last else { return Vec::new() };
+    match &events[last].0 {
+        Event::Start(Tag::CodeBlock(_) | Tag::HtmlBlock) => return Vec::new(),
+        Event::Start(Tag::TableCell) if trimmed.ends_with('|') => return Vec::new(),
+        _ => {}
+    }
+    let mut literal: Vec<usize> = Vec::new();
+    for (event, range) in &events[last..] {
+        if matches!(event, Event::Text(_)) {
+            literal.extend(range.clone().filter(|&at| matches!(tail.as_bytes()[at], b'*' | b'_')));
+        }
+    }
+    let mut openers = Vec::new();
+    let mut at = 0;
+    while at < literal.len() {
+        let start = literal[at];
+        let byte = tail.as_bytes()[start];
+        let mut end = start + 1;
+        at += 1;
+        while at < literal.len() && literal[at] == end && tail.as_bytes()[end] == byte {
+            end += 1;
+            at += 1;
+        }
+        let before = tail[..start].chars().next_back();
+        let next = tail[end..].chars().next();
+        let single = end - start == 1;
+        let opens = !before.is_some_and(|c| c.is_alphanumeric() || c == '\\')
+            && next.is_some_and(|c| !c.is_whitespace() && (!single || c.is_alphanumeric() || c == '*'))
+            && !(single && byte == b'_');
+        if opens {
+            openers.push(Opener { mark: byte as char, run: tail[start..end].to_string() });
+        }
+    }
+    openers
+}
+
+/// `tail` with its unmatched emphasis made whole, or `None` when nothing is
+/// unmatched: markers typed at the very end with nothing after them yet are
+/// held back, and an opener with words after it is closed there, so the words
+/// stream in their final weight instead of behind a raw `**` (F-007).
+fn mend_tail(tail: &str) -> Option<String> {
+    let text = tail.trim_end();
+    // A complete line ends in a closer, a rule or plain text.
+    let typing = !tail[text.len()..].contains('\n');
+    let Some(mark) = text.chars().next_back().filter(|c| typing && matches!(c, '*' | '_')) else {
+        return close(tail);
+    };
+    let base = text.trim_end_matches(mark);
+    if base.ends_with('\\') {
+        return close(tail);
+    }
+    let run = text.len() - base.len();
+    let open = open_emphasis(base);
+    match open.iter().rev().find(|o| o.mark == mark) {
+        // Half a closer (`**bold*`): finish it.
+        Some(opener) if run < opener.run.len() => Some(close(base).unwrap_or_else(|| base.to_string())),
+        Some(_) => close(tail),
+        // Nothing open: after a word it is text or a closer the parser took
+        // (`**bold**`); anywhere else it is an opener with no words yet.
+        None if base.chars().next_back().is_some_and(|c| !c.is_whitespace() && !matches!(c, '(' | '[' | '"' | '\'' | '“' | '‘' | '—' | '*' | '_' | '|')) => close(tail),
+        // `- ` and `> ` keep their markers; only the emphasis run goes. A
+        // `*` with a space after it is a bullet, not emphasis.
+        None if text.len() < tail.len() => None,
+        None => Some(close(base).unwrap_or_else(|| base.to_string())),
+    }
+}
+
+/// `tail` with every unmatched opener closed after its last word.
+fn close(tail: &str) -> Option<String> {
+    let open = open_emphasis(tail);
+    if open.is_empty() {
+        return None;
+    }
+    let mut out = tail.trim_end().to_string();
+    for opener in open.iter().rev() {
+        out.push_str(&opener.run);
+    }
+    Some(out)
 }
 
 #[cfg(test)]
@@ -395,6 +536,57 @@ Images ![alt text](img/a.png) inline, ~~struck~~ and a café ☕ naïve 日本�
             at = next;
         }
         assert!(checked > 500);
+    }
+
+    /// Every drawn character of `blocks`, styles dropped.
+    fn drawn(blocks: &[Block]) -> String {
+        super::super::markdown::slice_cells(blocks).into_iter().map(|(_, text, _)| text + "\n").collect()
+    }
+
+    /// F-007 (docs/90 11.3): whatever prefix of an answer has arrived, the
+    /// turn never paints an emphasis marker, and the whole answer paints as
+    /// the plain parse does.
+    #[test]
+    fn a_streaming_tail_never_draws_a_raw_emphasis_marker() {
+        let doc = "**Merge** creates a commit, *rebase* moves one. A **bold run of words** here.\n\n\
+- **First** item\n- second with **bold *and italic* inside** it\n  - nested **deep** one\n\n\
+1. ***both at once*** done\n\n> quoted **words** and __more__ words\n\n## A **heading** too\n\n\
+| Name | What |\n|---|---|\n| **a** | b **c** d |\n\nEnd **x**.\n";
+        for cut in (0..=doc.len()).filter(|&c| doc.is_char_boundary(c)) {
+            let stream = MarkdownStream::from_source(&doc[..cut]);
+            let text = drawn(&stream.live_blocks());
+            // The one prefix markdown itself decides: a table's header line
+            // before its delimiter row is a paragraph, markers or not.
+            assert!(!text.contains('*') && !text.contains("__"), "prefix {:?} draws {text:?}", &doc[..cut]);
+        }
+        assert_eq!(live_blocks(doc), parse_markdown(doc));
+    }
+
+    #[test]
+    fn an_open_bold_run_draws_bold_as_it_grows() {
+        use super::super::markdown::Span;
+        let spans = |src: &str| match live_blocks(src).pop() {
+            Some(Block::Paragraph(spans)) => spans,
+            other => panic!("{src:?}: {other:?}"),
+        };
+        let bold = |w: &str| Span::Bold(w.into());
+        let text = |w: &str| Span::Text(w.into());
+        assert_eq!(live_blocks("**"), vec![]);
+        assert_eq!(spans("**Mer"), vec![bold("Mer")]);
+        assert_eq!(spans("**Merge*"), vec![bold("Merge")]);
+        assert_eq!(spans("**Merge**"), vec![bold("Merge")]);
+        assert_eq!(drawn(&live_blocks("so **")), "so\n");
+        assert_eq!(spans("so **it "), vec![text("so "), bold("it")]);
+    }
+
+    #[test]
+    fn a_marker_that_opens_nothing_stays_as_typed() {
+        for src in [
+            "2 * 3 is six", "2**3 is eight", "the *.rs files", "an _private name", "an \\**escaped", "```\n**not bold",
+            "* ", "* item", "a paragraph with a lost **opener\n\n", "a lost **opener\n\nnext", "***\n",
+        ] {
+            assert_eq!(live_blocks(src), parse_markdown(src), "{src:?}");
+        }
     }
 
     #[test]
