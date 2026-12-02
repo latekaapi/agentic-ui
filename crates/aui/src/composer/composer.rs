@@ -300,6 +300,7 @@ pub struct Composer {
     context: Option<ContextMeterState>,
     context_open: Option<bool>,
     plan: bool,
+    shell: bool,
     streaming: bool,
     can_send: bool,
     focused: bool,
@@ -377,6 +378,7 @@ pub fn composer(id: impl Into<ElementId>, state: &Entity<TextareaState>, provide
         context: None,
         context_open: None,
         plan: false,
+        shell: false,
         streaming: false,
         can_send: true,
         focused: false,
@@ -441,6 +443,15 @@ impl Composer {
     /// says what the app is doing, not what the session is.
     pub fn plan(mut self, plan: bool) -> Self {
         self.plan = plan;
+        self
+    }
+
+    /// The draft is a shell line (it starts with `!`, docs/90 10.4): a quiet
+    /// "Shell" chip beside the Plan pill says Enter runs it on this Mac
+    /// instead of sending it to the agent. A status, not a control: deleting
+    /// the `!` is how the person leaves it.
+    pub fn shell(mut self, shell: bool) -> Self {
+        self.shell = shell;
         self
     }
 
@@ -1077,6 +1088,13 @@ impl RenderOnce for Composer {
                 .accessibility_label("Plan mode on, turn off")
                 .on_click(emit(ComposerIntent::ExitPlan))
         });
+        let shell_chip = self.shell.then(|| {
+            style(chip((id.clone(), "shell"), SharedString::from("Shell")))
+                .active(true)
+                .leading(icon(IconName::Terminal).size(px(CHIP_GLYPH)))
+                .role(gpui::Role::Status)
+                .accessibility_label("Shell command: runs on this Mac")
+        });
         let meter = self.context.map(|context| {
             let handler = self.on_intent.clone();
             let mut meter = context_meter((id.clone(), "context"), context).on_compact(move |w, cx| {
@@ -1141,7 +1159,7 @@ impl RenderOnce for Composer {
             } else {
                 right = right.child(mode_chip);
             }
-            left = left.children(plan_chip);
+            left = left.children(shell_chip).children(plan_chip);
             right = right.children(meter.map(|m| div().relative().flex_none().child(m)));
             let controls = h_flex().w_full().mt(px(CONTROLS_TOP)).px(px(CONTROLS_PAD_X)).child(left).child(div().flex_1()).child(right);
             return v_flex().w_full().child(field).child(controls).into_any_element();
@@ -1155,7 +1173,7 @@ impl RenderOnce for Composer {
             (false, false) => bar.child(provider_chip).child(model_chip).child(mode_chip),
             (false, true) => bar.child(model_chip).child(mode_chip),
         };
-        bar = bar.children(effort_chip).children(plan_chip);
+        bar = bar.children(effort_chip).children(shell_chip).children(plan_chip);
         if let Some(meter) = meter {
             bar = bar.child(div().ml(px(CONTEXT_MARGIN)).relative().flex_none().child(meter));
         }

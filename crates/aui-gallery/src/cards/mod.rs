@@ -15,6 +15,7 @@ pub mod code_diff;
 pub mod colour;
 pub mod command_palette;
 pub mod composer;
+pub mod composer_shell;
 pub mod dialog;
 pub mod diff_review;
 pub mod files_docs;
