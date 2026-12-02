@@ -44,8 +44,8 @@ pub enum State {
     ShutDown,
 }
 
-/// The profile root CEF was configured with (R4: a space's own sign-ins live
-/// in a folder under it, as Chromium requires).
+/// The profile root CEF was configured with. A profile with its own sign-ins
+/// is a folder directly in it, as Chromium requires.
 pub(crate) fn cache_root() -> Option<PathBuf> {
     CONFIG.with(|slot| slot.borrow().as_ref().map(|config| config.cache_dir.clone()))
 }
@@ -210,27 +210,33 @@ pub(crate) fn kick_pump() {
     unsafe { aui_cef_pump_schedule(0) };
 }
 
-/// Removes Chromium's own session-restore data from the profile before CEF
+/// Removes Chromium's own session-restore data from every profile before CEF
 /// starts. The host restores its tabs itself; Chromium's copy is never wanted.
 /// Found live (2026-10-06): an unclean exit leaves `exit_type: Crashed`, and
 /// at the next launch Chrome-style CEF reopened every saved page from
 /// `Default/Sessions` as its OWN standalone browser windows (one visible
 /// "about:blank" window with a toolbar, the rest hidden) outside the host.
+/// A profile is `Default` or a folder in the root with a `Preferences` file.
 /// Returns the paths it removed.
 pub fn discard_chromium_session(cache_dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let profile = cache_dir.join("Default");
+    let mut profiles = vec![cache_dir.join("Default")];
+    if let Ok(entries) = std::fs::read_dir(cache_dir) {
+        profiles.extend(entries.flatten().map(|e| e.path()).filter(|p| !p.ends_with("Default") && p.join("Preferences").is_file()));
+    }
     let mut removed = Vec::new();
-    for name in ["Sessions", "Current Session", "Current Tabs", "Last Session", "Last Tabs"] {
-        let path = profile.join(name);
-        let gone = if path.is_dir() {
-            std::fs::remove_dir_all(&path).is_ok()
-        } else if path.exists() {
-            std::fs::remove_file(&path).is_ok()
-        } else {
-            false
-        };
-        if gone {
-            removed.push(path);
+    for profile in profiles {
+        for name in ["Sessions", "Current Session", "Current Tabs", "Last Session", "Last Tabs"] {
+            let path = profile.join(name);
+            let gone = if path.is_dir() {
+                std::fs::remove_dir_all(&path).is_ok()
+            } else if path.exists() {
+                std::fs::remove_file(&path).is_ok()
+            } else {
+                false
+            };
+            if gone {
+                removed.push(path);
+            }
         }
     }
     removed
@@ -318,6 +324,7 @@ pub fn shutdown(budget: Duration) {
         do_message_loop_work();
         std::thread::sleep(Duration::from_millis(10));
     }
+    crate::backend::release_profiles();
     unsafe { aui_cef_pump_stop() };
     cef::shutdown();
     STATE.set(State::ShutDown);
@@ -364,6 +371,16 @@ mod session_tests {
         assert!(!profile.join("Current Session").exists());
         assert!(profile.join("Preferences").exists(), "settings are kept");
         assert!(profile.join("Local Storage").exists(), "site data is kept");
+        // A profile with its own sign-ins restores nothing either; a folder
+        // that is no profile is left alone.
+        let own = root.join("Space-work");
+        std::fs::create_dir_all(own.join("Sessions")).unwrap();
+        std::fs::write(own.join("Preferences"), b"{}").unwrap();
+        std::fs::write(own.join("Cookies"), b"x").unwrap();
+        std::fs::create_dir_all(root.join("Safe Browsing/Sessions")).unwrap();
+        discard_chromium_session(&root);
+        assert!(!own.join("Sessions").exists(), "nor does a second profile's");
+        assert!(own.join("Cookies").exists() && root.join("Safe Browsing/Sessions").exists());
         assert!(discard_chromium_session(&root).is_empty(), "a second run finds nothing");
         let _ = std::fs::remove_dir_all(&root);
     }

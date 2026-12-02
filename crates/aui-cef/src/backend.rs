@@ -1505,32 +1505,122 @@ fn cef_navigation_allowed(url: &str) -> bool {
     navigation_allowed(url) || url.starts_with("chrome://") || url.starts_with("devtools://") || url.starts_with(PDF_VIEWER)
 }
 
+/// Whether `name` can be a profile's folder: one plain folder name, directly
+/// under the profile root. Chromium opens a profile on disk only there ("Cannot
+/// create profile at path" otherwise, and a throwaway in-memory one that loses
+/// every sign-in at quit), and a name with a path in it could leave the root.
+pub fn profile_name_ok(name: &str) -> bool {
+    !name.is_empty() && !name.starts_with('.') && name != "Default" && !name.contains(['/', '\\'])
+}
+
+/// One own-sign-ins profile: its context, and the pages waiting for it.
+/// Chromium opens a profile on disk asynchronously, and a page made before
+/// that is refused.
+#[derive(Default)]
+struct ProfileSlot {
+    context: Option<RequestContext>,
+    ready: bool,
+    waiting: Vec<Box<dyn FnOnce(RequestContext)>>,
+}
+
 thread_local! {
     /// One request context per own-sign-ins profile folder, made once (CEF's
     /// UI thread is the host's main thread).
-    static SPACE_CONTEXTS: RefCell<std::collections::HashMap<String, RequestContext>> = RefCell::new(std::collections::HashMap::new());
+    static PROFILES: RefCell<std::collections::HashMap<String, ProfileSlot>> = RefCell::new(std::collections::HashMap::new());
 }
 
-/// The request context for the profile folder `name` under the profile
-/// root, made on first use. `None` (the shared profile) when CEF has no
-/// configured root or the folder name could escape it.
-fn space_context(name: &str) -> Option<RequestContext> {
-    if name.is_empty() || name.contains("..") || name.starts_with('/') {
-        return None;
+wrap_request_context_handler! {
+    struct AuiProfileHandler {
+        name: String,
     }
-    if let Some(found) = SPACE_CONTEXTS.with(|map| map.borrow().get(name).cloned()) {
-        return Some(found);
+
+    impl RequestContextHandler {
+        fn on_request_context_initialized(&self, _context: Option<&mut RequestContext>) {
+            let name = self.name.clone();
+            PROFILES.with(|map| {
+                if let Some(slot) = map.borrow_mut().get_mut(&name) {
+                    slot.ready = true;
+                }
+            });
+            // Never inside CEF's callback (nor inside the create below, when
+            // the profile was loaded already and this fires at once).
+            on_cef_ui(move || run_waiting(&name));
+        }
     }
-    let path = crate::runtime::cache_root()?.join(name);
+}
+
+/// Opens the pages that waited for the profile `name`, once it is ready.
+fn run_waiting(name: &str) {
+    let due = PROFILES.with(|map| {
+        let mut map = map.borrow_mut();
+        let slot = map.get_mut(name).filter(|slot| slot.ready)?;
+        Some((slot.context.clone()?, std::mem::take(&mut slot.waiting)))
+    });
+    if let Some((context, waiting)) = due {
+        for open in waiting {
+            open(context.clone());
+        }
+    }
+}
+
+/// Runs `then` with the request context of the profile folder `name`, made on
+/// first use, once Chromium has the profile open. Never the shared profile in
+/// its place: a page asked for in its own sign-ins opens there or not at all.
+fn with_profile(name: &str, then: impl FnOnce(RequestContext) + 'static) {
+    let Some(root) = crate::runtime::cache_root().filter(|_| profile_name_ok(name)) else {
+        eprintln!("aui-cef: no profile folder {name:?}; the page stays closed");
+        return;
+    };
+    let made = PROFILES.with(|map| {
+        let mut map = map.borrow_mut();
+        let made = map.contains_key(name);
+        map.entry(name.to_owned()).or_default().waiting.push(Box::new(then));
+        made
+    });
+    if made {
+        run_waiting(name);
+        return;
+    }
+    let path = root.join(name);
     let _ = std::fs::create_dir_all(&path);
     let settings = RequestContextSettings {
         cache_path: CefString::from(path.to_string_lossy().as_ref()),
         persist_session_cookies: 1,
         ..Default::default()
     };
-    let context = request_context_create_context(Some(&settings), None)?;
-    SPACE_CONTEXTS.with(|map| map.borrow_mut().insert(name.to_owned(), context.clone()));
-    Some(context)
+    let mut handler = AuiProfileHandler::new(name.to_owned());
+    let context = request_context_create_context(Some(&settings), Some(&mut handler));
+    if context.is_none() {
+        eprintln!("aui-cef: could not open the profile {name}; its pages stay closed");
+        PROFILES.with(|map| map.borrow_mut().remove(name));
+        return;
+    }
+    PROFILES.with(|map| {
+        if let Some(slot) = map.borrow_mut().get_mut(name) {
+            slot.context = context;
+        }
+    });
+    run_waiting(name);
+}
+
+/// Forgets the profile `name`: its cookies, cache and open connections go now,
+/// and this run never uses its context again. Close its pages first, and give the next page another
+/// folder; the host removes this one.
+pub fn forget_profile(name: &str) {
+    let Some(context) = PROFILES.with(|map| map.borrow_mut().remove(name)).and_then(|slot| slot.context) else { return };
+    context.clear_http_auth_credentials(None);
+    context.clear_http_cache(None);
+    context.close_all_connections(None);
+    if let Some(cookies) = context.cookie_manager(None) {
+        cookies.delete_cookies(None, None, None);
+        cookies.flush_store(None);
+    }
+}
+
+/// Lets go of every profile's context, before CEF shuts down.
+pub(crate) fn release_profiles() {
+    let slots = PROFILES.with(|map| std::mem::take(&mut *map.borrow_mut()));
+    drop(slots);
 }
 
 /// R4: the host's veto over sub-resource loads (ad and tracker blocking).
@@ -2470,10 +2560,11 @@ impl CefBackend {
         Self::new_at_in(parent, url, origin, size, rgba, None)
     }
 
-    /// [`Self::new_at`] in its own sign-ins (R4 Spaces): `profile` names a
-    /// folder under the profile root (`Spaces/work`) that keeps this page's
-    /// cookies, storage and cache apart from every other context. `None` is
-    /// the shared profile. Pages it opens (popups) inherit it.
+    /// [`Self::new_at`] in its own sign-ins: `profile` names a folder directly
+    /// under the profile root ([`profile_name_ok`]) that keeps this page's
+    /// cookies, storage and cache apart from every other context, across runs.
+    /// `None` is the shared profile. Pages it opens (popups) inherit it. A
+    /// profile that cannot open leaves the page closed, never in the shared one.
     pub fn new_at_in<W: HasWindowHandle>(
         parent: &W,
         url: &str,
@@ -2503,7 +2594,7 @@ impl CefBackend {
         // expects Views windows to be created from its own message loop, and
         // the caller is usually inside a gpui update.
         let pending = page.clone();
-        on_cef_ui(move || {
+        let open = move |mut context: Option<RequestContext>| {
             // Dropped before its window existed: nothing to create.
             let closed = locked(&pending).closed;
             if closed {
@@ -2517,7 +2608,6 @@ impl CefBackend {
             let mut client = AuiClient::new(pending.clone());
             // The page's own delegate: owner and id both itself/empty.
             let mut view_delegate = AuiViewDelegate::new(pending.clone(), pending.clone(), None);
-            let mut context = profile.as_deref().and_then(space_context);
             let Some(browser_view) = browser_view_create(
                 Some(&mut client),
                 Some(&CefString::from("about:blank")),
@@ -2533,6 +2623,10 @@ impl CefBackend {
             if window_create_top_level(Some(&mut window_delegate)).is_none() {
                 eprintln!("aui-cef: window_create_top_level failed");
             }
+        };
+        on_cef_ui(move || match profile {
+            Some(name) => with_profile(&name, move |context| open(Some(context))),
+            None => open(None),
         });
         Ok(Self { page })
     }
@@ -3154,6 +3248,16 @@ mod tests {
         let s = locked(&page);
         assert!(s.ready);
         assert!(s.pending_url.is_none(), "taken for loading");
+    }
+
+    #[test]
+    fn a_profile_is_one_folder_directly_under_the_root() {
+        for good in ["Space-work", "Agents-1"] {
+            assert!(profile_name_ok(good), "{good}");
+        }
+        for bad in ["", "Default", "Spaces/work", "../Default", "..", ".hidden", "/tmp/x", "a\\b"] {
+            assert!(!profile_name_ok(bad), "{bad}");
+        }
     }
 
     #[test]
