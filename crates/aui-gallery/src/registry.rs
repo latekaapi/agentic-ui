@@ -811,16 +811,6 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::d7_line_quote::build,
     },
     Entry {
-        id: "workbench/files-docs",
-        group: "Workbench",
-        title: "File tree and document panes",
-        subtitle: "Worktree-aware file explorer with git badges; assistant document pane chrome for docx, xlsx, pdf and markdown with chat-created artifacts",
-        width: 980.0,
-        height: 600.0,
-        theme: CardTheme::Both,
-        build: crate::cards::files_docs::build,
-    },
-    Entry {
         id: "workbench/md-comment",
         group: "Workbench",
         title: "Comment on a rendered file",
@@ -829,6 +819,16 @@ pub static ENTRIES: &[Entry] = &[
         height: 840.0,
         theme: CardTheme::Both,
         build: crate::cards::d7_line_quote::build_md_comment,
+    },
+    Entry {
+        id: "workbench/files-docs",
+        group: "Workbench",
+        title: "File tree and document panes",
+        subtitle: "Worktree-aware file explorer with git badges; assistant document pane chrome for docx, xlsx, pdf and markdown with chat-created artifacts",
+        width: 980.0,
+        height: 600.0,
+        theme: CardTheme::Both,
+        build: crate::cards::files_docs::build,
     },
     Entry {
         id: "transcript/citations",
