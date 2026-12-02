@@ -2,7 +2,8 @@
 //! context compacted, permission mode changed, handed off. One centred
 //! caption line in muted between two 7 % rules, 10 above and below, gap 10;
 //! a 12 px glyph; a hand-off leads with both provider marks (14) and an
-//! arrow. Links are underlined in the foreground.
+//! arrow. Links are underlined in the foreground and never cut: a line too
+//! wide for the column shortens its emphasised words.
 
 use aui_icons::{icon, provider_mark, IconName, Provider};
 use aui_tokens::TextRole;
@@ -89,7 +90,7 @@ impl RenderOnce for MarkerRow {
         let rule = || div().flex_1().min_w(px(16.0)).h(px(1.0)).bg(p.line);
         let mut row = h_flex().id(self.id.clone()).w_full().my(px(MARGIN_Y)).items_center().gap(px(GAP)).ui(TextRole::Caption).text_color(p.fg_muted).whitespace_nowrap().child(rule());
         if let Some((name, color)) = self.glyph {
-            row = row.child(icon(name).size(px(GLYPH)).color(color.unwrap_or(p.fg_muted)));
+            row = row.child(div().flex_none().child(icon(name).size(px(GLYPH)).color(color.unwrap_or(p.fg_muted))));
         }
         if let Some(hand) = self.hand_off {
             row = row.child(
@@ -103,17 +104,23 @@ impl RenderOnce for MarkerRow {
             );
         }
         // Runs sit side by side; emphasis and links carry their own colour.
-        let mut text = h_flex().flex_none().gap(px(scale::SP_1)).text_color(p.fg_muted);
+        // What gives way in a narrow column is the emphasis (a session's
+        // title, a turn's words), or the line itself when it has none.
+        let emphasis = self.runs.iter().any(|run| matches!(run, Run::Strong(_)));
+        let mut text = h_flex().min_w_0().gap(px(scale::SP_1)).text_color(p.fg_muted);
         for (i, run) in self.runs.into_iter().enumerate() {
             text = match run {
-                Run::Text(t) => text.child(div().whitespace_nowrap().child(t)),
-                Run::Strong(t) => text.child(div().whitespace_nowrap().semibold().text_color(p.ink).child(t)),
+                Run::Text(t) if emphasis => text.child(div().flex_none().whitespace_nowrap().child(t)),
+                Run::Text(t) => text.child(div().min_w_0().truncate().child(t)),
+                Run::Strong(t) => text.child(div().min_w_0().truncate().semibold().text_color(p.ink).child(t)),
                 Run::Link(t, on_click) => {
                     let id: ElementId = (self.id.clone(), SharedString::from(format!("link-{i}"))).into();
                     crate::data::record_ax_label(&t);
                     text.child(
                         div()
                             .id(id)
+                            .debug_selector(|| "marker-link".to_owned())
+                            .flex_none()
                             .whitespace_nowrap()
                             .underline()
                             .cursor_pointer()
@@ -127,5 +134,39 @@ impl RenderOnce for MarkerRow {
             };
         }
         row.child(text).child(rule())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{size, Context, TestAppContext};
+
+    struct Host(String);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w_full().child(marker_row("m").glyph(IconName::Git, None).text("Branched from ").strong(self.0.clone()).link("Open the source session", |_, _, _| {}))
+        }
+    }
+
+    /// docs/90 10.8 (F-156): a long title gives way to the link, which
+    /// stands whole inside the column.
+    #[gpui::test]
+    fn a_long_title_never_cuts_the_link(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let width = px(480.0);
+        let (host, cx) = cx.add_window_view(|_, _| Host("Tally".into()));
+        cx.simulate_resize(size(width, px(200.0)));
+        cx.run_until_parked();
+        let short = cx.debug_bounds("marker-link").expect("the link is drawn");
+        host.update(cx, |host, cx| {
+            host.0 = "A session title that is far too long for any column ".repeat(4);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let long = cx.debug_bounds("marker-link").expect("the link is drawn");
+        assert_eq!(long.size.width, short.size.width, "the link keeps its width");
+        assert!(long.right() <= width - px(16.0), "inside the column, with its rule: {long:?}");
     }
 }
