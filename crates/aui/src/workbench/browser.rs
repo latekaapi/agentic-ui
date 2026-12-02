@@ -623,7 +623,9 @@ pub enum AnnotatorAction {
     Clear,
     /// Send the batch to the agent.
     Send,
-    /// Select the annotation at this position in the list.
+    /// Select the annotation at this position in the list. The Page's
+    /// notes tray sends it from a row click: the page scrolls to the pin
+    /// and its note opens on the element's measured box (docs/90 8.6).
     Select(usize),
 }
 

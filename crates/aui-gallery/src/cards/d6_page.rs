@@ -145,7 +145,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
 /// them, wide and narrow.
 pub fn build_offers(_window: &mut Window, cx: &mut App) -> AnyElement {
     let url = "http://localhost:3000/pricing";
-    let extras = aui::workbench::PageNavExtras { send_page: true, keep_tab: true };
+    let extras = aui::workbench::PageNavExtras { send_page: true, keep_tab: true, ..Default::default() };
     let nav = |id: &str, w: f32, cx: &App| {
         aui::workbench::page_nav_row_with(
             SharedString::from(id.to_string()),
@@ -164,5 +164,35 @@ pub fn build_offers(_window: &mut Window, cx: &mut App) -> AnyElement {
         .gap(px(16.0))
         .child(div().w(px(W)).child(nav("page-offers-wide", W, cx)))
         .child(div().w(px(280.0)).child(nav("page-offers-narrow", 280.0, cx)))
+        .into_any_element()
+}
+
+/// `workbench/page-nav-compact` (docs/90 8.6): at 380 — a ~480 pane less
+/// its controls — Annotate, Screenshot, Send and Keep stand behind the
+/// row's `⋯`, and the page menu it opens leads with them.
+pub fn build_compact(_window: &mut Window, cx: &mut App) -> AnyElement {
+    let url = "http://localhost:3000/pricing";
+    let extras = aui::workbench::PageNavExtras { send_page: true, keep_tab: true, page_menu: true };
+    let row = aui::workbench::page_nav_row_with(
+        "page-compact",
+        page_address("page-compact-addr", url, cx).into_any_element(),
+        true,
+        false,
+        false,
+        380.0,
+        None,
+        extras,
+        |_, _, _| {},
+        cx,
+    );
+    let rows = [RecentRow::new(url, "Pricing — Acme", true), RecentRow::new("http://localhost:3000/login", "Sign in — Acme", false)];
+    let tools = aui::workbench::PageMenuTools { annotating: true, extras, open_in_browse: false, on_action: std::rc::Rc::new(|_, _, _| {}) };
+    let menu = aui::workbench::page_menu("page-compact-menu", Some(tools), &rows, 380.0 - aui::workbench::page_address_left(380.0) + 6.0, std::rc::Rc::new(|_, _, _| {}), std::rc::Rc::new(|_, _, _| {}), std::rc::Rc::new(|_, _| {})).at_rest();
+    div()
+        .relative()
+        .w(px(380.0))
+        .h(px(340.0))
+        .child(row)
+        .child(div().absolute().left(px(aui::workbench::page_address_left(380.0))).top(px(aui::workbench::RECENT_MENU_TOP)).child(menu))
         .into_any_element()
 }
