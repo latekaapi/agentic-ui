@@ -164,7 +164,10 @@ impl RenderOnce for TerminalTabs {
             .read(cx)
             .clone();
         let target = {
-            let g = geometry.borrow();
+            let mut g = geometry.borrow_mut();
+            // A closed tab's bounds go with it: the last one's kept the
+            // indicator standing on an empty strip.
+            g.tabs.truncate(self.tabs.len());
             match (g.strip, g.tabs.get(active).copied().flatten()) {
                 (Some(strip), Some(tab)) => Some((
                     tab.origin.x - strip.origin.x + px(INDICATOR_INSET - STRIP_PAD),
@@ -186,6 +189,7 @@ impl RenderOnce for TerminalTabs {
                         .h(px(INDICATOR_H))
                         .rounded_t(px(INDICATOR_H))
                         .bg(p.ink)
+                        .debug_selector(|| "terminal-tab-indicator".into())
                         .into_any_element(),
                 )
             }
@@ -545,5 +549,30 @@ mod tests {
             terminal_tabs("tabs", vec![TermTab::new("a", "zsh")], 5).into_any_element()
         });
         assert_eq!(frames, 0, "a strip with an out-of-range active kept requesting frames");
+    }
+
+    /// F-186: closing the last tab takes the indicator with it.
+    #[gpui::test]
+    fn an_emptied_strip_has_no_indicator(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+        let open = Rc::new(std::cell::Cell::new(true));
+        let shown = open.clone();
+        let build = move |_: &mut Window, _: &mut gpui::App| {
+            let tabs = if shown.get() { vec![TermTab::new("a", "zsh")] } else { Vec::new() };
+            terminal_tabs("tabs", tabs, 0).into_any_element()
+        };
+        let (host, cx) = cx.add_window_view(|_, _| IdleHost { build: Rc::new(build) });
+        let settle = |cx: &mut gpui::VisualTestContext| {
+            for _ in 0..3 {
+                host.update(cx, |_, cx| cx.notify());
+                cx.run_until_parked();
+                cx.update(|window, app| window.simulate_next_frame(app));
+            }
+        };
+        settle(cx);
+        assert!(cx.debug_bounds("terminal-tab-indicator").is_some(), "one tab is underlined");
+        open.set(false);
+        settle(cx);
+        assert!(cx.debug_bounds("terminal-tab-indicator").is_none(), "an empty strip is not");
     }
 }

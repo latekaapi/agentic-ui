@@ -188,6 +188,16 @@ pub enum SidebarRow {
         /// Session index in the group's own vec.
         session: usize,
     },
+    /// A row nested under its lead (a worker, a branch), right after the
+    /// lead's own row: `child` indexes the lead's `children`.
+    Child {
+        /// Group or bucket index in the source grouping.
+        group: usize,
+        /// The lead's index in the group's own vec.
+        session: usize,
+        /// Index in the lead's children.
+        child: usize,
+    },
     /// A project's "Show N more" / "Show less" row; `group` indexes the
     /// project groups.
     Fold {
@@ -206,6 +216,9 @@ pub enum SidebarRow {
 /// of the buckets, exactly like the non-virtualised view; a session the
 /// caller held back behind a fold is not in the model and has no row.
 pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
+    fn nest(rows: &mut Vec<SidebarRow>, group: usize, session: usize, lead: &SessionSummary) {
+        rows.extend((0..lead.children.len()).map(|child| SidebarRow::Child { group, session, child }));
+    }
     let mut rows = Vec::new();
     if caption {
         rows.push(SidebarRow::Caption);
@@ -227,6 +240,7 @@ pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
                 if group.open {
                     for s in 0..group.sessions.len() {
                         rows.push(SidebarRow::Session { scope: SessionScope::Project, group: g, session: s });
+                        nest(&mut rows, g, s, &group.sessions[s]);
                     }
                     if group.fold.map(|(hidden, _)| hidden > 0).unwrap_or(false) {
                         rows.push(SidebarRow::Fold { group: g });
@@ -254,6 +268,7 @@ pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
                 rows.push(SidebarRow::PinnedHeader);
                 for (g, s) in pinned {
                     rows.push(SidebarRow::Session { scope: SessionScope::Pinned, group: g, session: s });
+                    nest(&mut rows, g, s, &groups[g].sessions[s]);
                 }
             }
             for (dated_ix, g) in dated.iter().enumerate() {
@@ -265,6 +280,7 @@ pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
                             group: *g,
                             session: s,
                         });
+                        nest(&mut rows, *g, s, session);
                     }
                 }
             }
@@ -284,16 +300,28 @@ fn session_summary<'a>(grouping: &'a Grouping, scope: &SessionScope, group: usiz
     }
 }
 
+/// The session a row stands for, a nested one included; `None` for a head,
+/// a header and a fold.
+pub fn row_session<'a>(row: &SidebarRow, grouping: &'a Grouping) -> Option<&'a SessionSummary> {
+    let at = |group: usize, session: usize| match grouping {
+        Grouping::Status(groups) => groups.get(group)?.sessions.get(session),
+        Grouping::Project(groups) => groups.get(group)?.sessions.get(session),
+        Grouping::Date(groups) => groups.get(group)?.sessions.get(session),
+    };
+    match row {
+        SidebarRow::Session { group, session, .. } => at(*group, *session),
+        SidebarRow::Child { group, session, child } => at(*group, *session)?.children.get(*child),
+        _ => None,
+    }
+}
+
 /// The flattened index of `session_id`, or `None` when the session has no
 /// row: an unknown id, or a session the caller held back behind a fold
 /// (expand the fold and re-flatten first). Compare against
 /// `state.item_count()` before revealing: the caller must have `reset` the
 /// state to the flattened length already.
 pub fn row_index_for_session(rows: &[SidebarRow], grouping: &Grouping, session_id: &SharedString) -> Option<usize> {
-    rows.iter().position(|row| match row {
-        SidebarRow::Session { scope, group, session } => session_summary(grouping, scope, *group, *session).id == *session_id,
-        _ => false,
-    })
+    rows.iter().position(|row| row_session(row, grouping).is_some_and(|session| session.id == *session_id))
 }
 
 /// Steer the list so row `ix` is visible, moving the least distance that
@@ -640,6 +668,8 @@ fn render_flat_row(
                 cx,
             )
         }
+        // This view's session row draws its own children under it.
+        SidebarRow::Child { .. } => gpui::div().into_any_element(),
         SidebarRow::Fold { group } => {
             let project = match grouping {
                 Grouping::Project(groups) => &groups[*group],
@@ -732,6 +762,19 @@ mod tests {
             StatusGroup::new("running", "Running", "2", vec![session("b"), session("c")]).closed(),
             StatusGroup::new("done", "Done", "0", Vec::new()),
         ])
+    }
+
+    /// F-185: a worker or a branch is a row of its own, right under its
+    /// lead, found by its id like any other.
+    #[test]
+    fn a_leads_children_are_rows_under_it() {
+        let mut lead = session("lead");
+        lead.children = vec![session("w-1"), session("w-2")];
+        let grouping = Grouping::Project(vec![ProjectGroup::new("p", "p", "2").open(vec![lead, session("other")])]);
+        let rows = flatten_sidebar(&grouping, false);
+        let ids: Vec<Option<String>> = rows.iter().map(|row| row_session(row, &grouping).map(|s| s.id.to_string())).collect();
+        assert_eq!(ids, [None, Some("lead".into()), Some("w-1".into()), Some("w-2".into()), Some("other".into())]);
+        assert_eq!(row_index_for_session(&rows, &grouping, &"w-2".into()), Some(3));
     }
 
     /// Headers survive in order and a closed group contributes only its
