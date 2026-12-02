@@ -19,12 +19,14 @@ pub fn build_page(_window: &mut Window, _cx: &mut App) -> AnyElement {
                 plan: Some("Max".into()),
                 windows: vec![UsageWindow::new("5-hour", 0.42, "2h 10m"), UsageWindow::new("Weekly", 0.18, "4d 11h")],
                 as_of: Some("2m ago".into()),
+                note: None,
             },
             UsageLimits {
                 provider: Provider::Codex,
                 plan: Some("Pro".into()),
                 windows: vec![UsageWindow::new("5-hour", 0.86, "34m"), UsageWindow::new("Weekly", 0.51, "2d 6h")],
                 as_of: Some("1m ago".into()),
+                note: None,
             },
             // Two providers: the row the owner saw with a gap (harness
             // docs/87 18.11); the cards share it equally.
@@ -40,4 +42,36 @@ pub fn build_page(_window: &mut Window, _cx: &mut App) -> AnyElement {
         total: "7.8M tokens, 383 turns, $0.31 billed in the last 30 days".into(),
     };
     usage_page("usage-page", model).into_any_element()
+}
+
+/// `usage/page-no-reading` (harness docs/90 9.5): every connected provider
+/// has a card — one with no reading says why — and a subscription's cost
+/// reads as an estimate at API prices, never as billed.
+pub fn build_page_no_reading(_window: &mut Window, _cx: &mut App) -> AnyElement {
+    let model = UsagePageModel {
+        limits: vec![
+            UsageLimits {
+                provider: Provider::Claude,
+                plan: Some("Max".into()),
+                windows: vec![UsageWindow::new("5-hour", 0.58, "1h 40m"), UsageWindow::new("Weekly", 0.23, "5d 2h")],
+                as_of: Some("2m ago".into()),
+                note: None,
+            },
+            UsageLimits {
+                provider: Provider::Codex,
+                plan: Some("Pro Lite".into()),
+                windows: vec![],
+                as_of: None,
+                note: Some("No limits reading yet: they arrive with the next turn".into()),
+            },
+        ],
+        range: 1,
+        split: 1,
+        lines: vec![
+            line("claude-opus-5", "8.1M tokens \u{b7} 64% cached \u{b7} 28 turns", "\u{2248} $5.55 at API prices"),
+            line("Muse default", "1.2M tokens \u{b7} 30% cached \u{b7} 10 turns", "included"),
+        ],
+        total: "9.3M tokens, 38 turns, \u{2248} $5.55 at API prices in the last 30 days".into(),
+    };
+    usage_page("usage-page-no-reading", model).into_any_element()
 }

@@ -27,6 +27,9 @@ pub struct UsageLimits {
     pub windows: Vec<UsageWindow>,
     /// When the numbers were read (`2m ago`; the card says "as of").
     pub as_of: Option<SharedString>,
+    /// Why there are no windows, when there are none (harness docs/90
+    /// 9.5): the card says it in place of "Not reported yet".
+    pub note: Option<SharedString>,
 }
 
 /// One row of the ledger table.
@@ -116,6 +119,9 @@ impl RenderOnce for UsagePage {
             }
             if let Some(as_of) = &l.as_of {
                 card = card.as_of(as_of.clone());
+            }
+            if let Some(note) = &l.note {
+                card = card.note(note.clone());
             }
             // Equal columns, one row for the usual three providers.
             cards = cards.child(div().flex_1().min_w(px(0.0)).child(card));
