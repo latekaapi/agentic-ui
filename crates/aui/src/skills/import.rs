@@ -65,6 +65,9 @@ pub struct ImportRow {
     pub weight: u32,
     /// Whether the candidate is picked for import.
     pub checked: bool,
+    /// The skill's own first lines, one per line, drawn under the
+    /// description ([`ImportRow::excerpt`]).
+    pub excerpt: SharedString,
 }
 
 impl ImportRow {
@@ -85,7 +88,16 @@ impl ImportRow {
             tokens: tokens.into(),
             weight,
             checked: true,
+            excerpt: SharedString::default(),
         }
+    }
+
+    /// The first lines of what the skill says, drawn as written under the
+    /// description: what the person reads before they pick it. Each line is
+    /// cut at the row's edge; empty draws nothing.
+    pub fn excerpt(mut self, lines: impl Into<SharedString>) -> Self {
+        self.excerpt = lines.into();
+        self
     }
 
     /// Unchecks the row (installed rows stay unchecked).
@@ -324,7 +336,24 @@ impl RenderOnce for ImportPreview {
                                 .ui(TextRole::Body)
                                 .text_color(p.fg_muted)
                                 .child(row_model.description.clone()),
-                        ),
+                        )
+                        .when(!row_model.excerpt.is_empty(), |col| {
+                            let lines = row_model.excerpt.lines().map(|line| {
+                                div().flex_none().w_full().truncate().child(SharedString::from(line.to_owned()))
+                            });
+                            col.child(
+                                v_flex()
+                                    .flex_none()
+                                    .w_full()
+                                    .mt(px(scale::SP_2))
+                                    .pl(px(scale::SP_3))
+                                    .border_l_1()
+                                    .border_color(p.line)
+                                    .ui(TextRole::Caption)
+                                    .text_color(p.fg_muted)
+                                    .children(lines),
+                            )
+                        }),
                 );
             if let Some(chip_label) = row_model.status.chip_label() {
                 let variant =

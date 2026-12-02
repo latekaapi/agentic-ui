@@ -362,7 +362,10 @@ pub fn build_import_link(_window: &mut Window, _cx: &mut App) -> AnyElement {
         .primary_label("Add 7 skills")
         .at_rest();
     for (name, description, status, tokens, weight) in rows {
-        let row = ImportRow::new(name, name, description, status, tokens, weight);
+        let mut row = ImportRow::new(name, name, description, status, tokens, weight);
+        if name == rows[0].0 {
+            row = row.excerpt("# How to use this\nRead every commit since the last tag, then group the changes by what a person would notice and write one line each.\nNever mention internal refactors.");
+        }
         preview = preview.row(if status == ImportStatus::Installed { row.unchecked() } else { row });
     }
     div().relative().size_full().child(preview).into_any_element()
