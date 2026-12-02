@@ -461,6 +461,12 @@ pub fn line_height(state: &LineState, compact: bool, inner: f32, window: &Window
     match state {
         LineState::Approval(data) => approval_height(data, compact, cx),
         LineState::Ask { site_actions, .. } => ask_height(!site_actions.is_empty(), cx),
+        LineState::NeedsYou { text, note } if compact => {
+            let words = needs_you_words(text);
+            let text = answer_lines(&words, inner - NEEDS_YOU_FACE_W, window, cx).min(NEEDS_YOU_LINES) as f32 * ANSWER_LH;
+            let note = if note.is_some() { SMALL_LH } else { 0.0 };
+            ROW_PAD_X * 2.0 + text + note + ROW_GAP + button + 2.0
+        }
         LineState::Answer { answer: None, .. } => ANSWER_BUSY_H + 1.0 + LINE_H,
         LineState::Answer { answer: Some(answer), source, .. } => {
             let text = ROW_PAD_X + answer_lines(answer, inner, window, cx) as f32 * ANSWER_LH;
@@ -470,6 +476,16 @@ pub fn line_height(state: &LineState, compact: bool, inner: f32, window: &Window
         }
         _ => LINE_H,
     }
+}
+
+/// The most lines a narrow hand-over gives to what it asks.
+const NEEDS_YOU_LINES: usize = 3;
+/// The face and its gap, beside the hand-over's words.
+const NEEDS_YOU_FACE_W: f32 = 32.0;
+
+/// What a hand-over says.
+fn needs_you_words(text: &str) -> String {
+    format!("Needs you · {text}")
 }
 
 impl AgentLine {
@@ -553,9 +569,35 @@ impl RenderOnce for AgentLine {
             LineState::NeedsYou { text, note } => {
                 let stop = button((id.clone(), "stop"), "Stop").on_click(click(handler.clone(), LineIntent::Stop));
                 let done = button((id.clone(), "done"), "Done").primary().on_click(click(handler.clone(), LineIntent::Done));
+                if self.compact {
+                    // Narrow, the words get the width and the buttons a row of
+                    // their own: what to do, and whose sign-in it is, is the
+                    // whole point of the line.
+                    let words = v_flex()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .child(div().ui(TextRole::Body).line_height(px(ANSWER_LH)).line_clamp(NEEDS_YOU_LINES).child(needs_you_words(text)))
+                        .children(note.clone().map(|note| div().h(px(SMALL_LH)).truncate().ui(TextRole::Caption).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(note)));
+                    return v_flex()
+                        .id(id.clone())
+                        .w_full()
+                        .min_w(px(0.0))
+                        .max_w(px(LINE_MAX_W))
+                        .p(px(ROW_PAD_X))
+                        .gap(px(ROW_GAP))
+                        .rounded(px(scale::R_XL))
+                        .bg(p.overlay)
+                        .text_color(p.ink)
+                        .border_1()
+                        .border_color(p.line_strong)
+                        .shadow(p.floating_shadow())
+                        .child(h_flex().w_full().items_start().child(div().flex_none().w(px(NEEDS_YOU_FACE_W)).child(task_face(TaskFace::NeedsYou))).child(words))
+                        .child(h_flex().w_full().gap(px(ROW_GAP)).child(div().flex_1()).child(stop).child(done).child(expand_button(&id, handler)))
+                        .into_any_element();
+                }
                 let label = v_flex()
                     .min_w(px(0.0))
-                    .child(div().truncate().child(format!("Needs you · {text}")))
+                    .child(div().truncate().child(needs_you_words(text)))
                     .children(note.clone().map(|note| div().truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(note)));
                 work_row(&id, TaskFace::NeedsYou, label, vec![stop.into_any_element(), done.into_any_element()], handler, &p)
                     .into_any_element()
