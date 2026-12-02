@@ -1303,6 +1303,10 @@ pub struct UsageCard {
     plan: Option<SharedString>,
     windows: Vec<UsageWindow>,
     as_of: Option<SharedString>,
+    /// Why no window is known, in place of "Not reported yet" (harness
+    /// docs/90 9.5: a connected provider with no reading still has its
+    /// card, saying why).
+    note: Option<SharedString>,
     /// Take the width it is given instead of the popover's (`fill`).
     fill: bool,
 }
@@ -1313,7 +1317,7 @@ pub fn usage_card(
     provider: Provider,
     windows: Vec<UsageWindow>,
 ) -> UsageCard {
-    UsageCard { id: id.into(), provider, plan: None, windows, as_of: None, fill: false }
+    UsageCard { id: id.into(), provider, plan: None, windows, as_of: None, note: None, fill: false }
 }
 
 impl UsageCard {
@@ -1326,6 +1330,13 @@ impl UsageCard {
     /// The footnote (`"as of 2m ago"`): when the numbers were read.
     pub fn as_of(mut self, as_of: impl Into<SharedString>) -> Self {
         self.as_of = Some(as_of.into());
+        self
+    }
+
+    /// Why there is no reading, drawn in place of "Not reported yet" when
+    /// the card has no window.
+    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
+        self.note = Some(note.into());
         self
     }
 
@@ -1373,11 +1384,12 @@ impl RenderOnce for UsageCard {
             .child(head);
 
         if self.windows.is_empty() {
+            let empty = self.note.unwrap_or_else(|| SharedString::from("Not reported yet"));
             card = card.child(
                 div()
                     .role_size(TextRole::Micro)
                     .text_color(p.fg_muted)
-                    .child("Not reported yet"),
+                    .child(empty),
             );
         }
         for window in &self.windows {

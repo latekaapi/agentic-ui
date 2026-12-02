@@ -985,6 +985,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::usage::build_page,
     },
     Entry {
+        id: "usage/page-no-reading",
+        group: "Usage",
+        title: "Usage page: no reading, an estimate",
+        subtitle: "Every connected provider has a limits card, one saying why it has no reading; a subscription's cost reads \u{2248} at API prices, never billed (harness docs/90 9.5)",
+        width: 1000.0,
+        height: 820.0,
+        theme: CardTheme::Both,
+        build: crate::cards::usage::build_page_no_reading,
+    },
+    Entry {
         id: "goals/pill",
         group: "Goals",
         title: "Goal pill",
