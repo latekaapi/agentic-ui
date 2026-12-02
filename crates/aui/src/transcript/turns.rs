@@ -544,7 +544,28 @@ pub fn quote_code(a: &Attachment) -> Option<&str> {
 /// quoted from a file or a diff: the meta after its first newline (see
 /// [`quote_code`]). `None` for a quote from the transcript.
 pub fn quote_location(a: &Attachment) -> Option<&str> {
-    a.meta.as_deref()?.split_once('\n').map(|(_, at)| at).filter(|at| !at.is_empty())
+    let meta = a.meta.as_deref()?;
+    let meta = meta.split_once(NOTE_MARK).map_or(meta, |(head, _)| head);
+    meta.split_once('\n').map(|(_, at)| at).filter(|at| !at.is_empty())
+}
+
+/// What separates a quote's meta from the person's comment on it: the
+/// record separator, which no path or language carries.
+const NOTE_MARK: char = '\u{1e}';
+
+/// The person's comment on a quote (harness docs/90 10.1: a comment on a
+/// rendered file is a quote with a note), from [`quote_meta_with_note`].
+pub fn quote_note(a: &Attachment) -> Option<&str> {
+    a.meta.as_deref()?.split_once(NOTE_MARK).map(|(_, note)| note).filter(|note| !note.trim().is_empty())
+}
+
+/// [`quote_meta`] carrying the person's `note` on the quote.
+pub fn quote_meta_with_note(lang: &str, location: Option<&str>, note: Option<&str>) -> String {
+    let meta = quote_meta(lang, location);
+    match note.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(note) => format!("{meta}{NOTE_MARK}{note}"),
+        None => meta,
+    }
 }
 
 /// The meta [`quote_code`] and [`quote_location`] read: `lang` (`""` when
@@ -575,7 +596,8 @@ pub fn quote_source_line(code: Option<&str>, location: Option<&str>) -> String {
 /// 4 lines, "from the reply above · rust" — "from src/a.rs:12–18 · rust"
 /// for lines quoted from a file or a diff (`location`, docs/82 7.1). A
 /// click scrolls to the source.
-fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, location: Option<&str>, source: Option<String>, on_quote: Option<QuoteHandler>) -> impl IntoElement {
+#[allow(clippy::too_many_arguments)]
+fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, location: Option<&str>, note: Option<&str>, source: Option<String>, on_quote: Option<QuoteHandler>) -> impl IntoElement {
     // Between FG and muted: the `code-ink` token (docs/43 §0).
     let code_ink = p.code_ink;
     let text = match code {
@@ -598,7 +620,9 @@ fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, loca
                 .pl(px(QUOTE_PAD_L))
                 .child(text.child(words.to_owned())),
         )
-        .child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).font_family(scale::FONT_UI).role_size(TextRole::Caption).line_height(px(16.0)).text_color(p.ink_4).child(source_line));
+        .child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).font_family(scale::FONT_UI).role_size(TextRole::Caption).line_height(px(16.0)).text_color(p.ink_4).child(source_line))
+        // A comment on the quote: the person's note, in their ink.
+        .when_some(note, |block, note| block.child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).ui(TextRole::Body).text_color(p.ink).child(note.to_owned())));
     if let (Some(source), Some(on_quote)) = (source, on_quote) {
         let words = words.to_owned();
         crate::data::record_ax_label("Show the quoted reply");
@@ -747,8 +771,9 @@ impl RenderOnce for UserTurn {
             .ui(TextRole::Read)
             .text_color(p.ink);
         for (index, quote) in quotes {
-            bubble = bubble.child(quote_block(&p, (id.clone(), SharedString::from(format!("quote-{index}"))).into(), &quote.name, quote_code(quote), quote_location(quote), quote.quote_of.clone(), self.on_quote.clone()));
+            bubble = bubble.child(quote_block(&p, (id.clone(), SharedString::from(format!("quote-{index}"))).into(), &quote.name, quote_code(quote), quote_location(quote), quote_note(quote), quote.quote_of.clone(), self.on_quote.clone()));
         }
+        let annotated = self.annotations.is_some();
         if let Some(batch) = &self.annotations {
             // An annotation batch is wide: the bubble takes the column.
             bubble = bubble.w_full().child(annotation_body(&p, &id, batch, 600.0));
@@ -777,7 +802,6 @@ impl RenderOnce for UserTurn {
                     body = body.on_code_action(move |action, window, cx| on_code(action, window, cx));
                 }
                 body = body.selection(self.selection.as_ref());
-        let annotated = self.annotations.is_some();
                 if let Some(on_change) = self.on_selection_change.clone() {
                     body = body.on_selection_change(move |next, window, cx| on_change(next, window, cx));
                 }
@@ -789,6 +813,7 @@ impl RenderOnce for UserTurn {
                 let lh = f32::from(TextRole::Read.line_height());
                 div()
                     .w_full()
+                    .when(annotated, |d| d.mt(px(ANNOTATION_WORDS_GAP)).debug_selector(|| "user-annotation-words".into()))
                     .when(clamped, |d| d.max_h(px(lh * USER_CLAMP_LINES as f32)).overflow_hidden())
                     .child(body)
             });
@@ -813,7 +838,6 @@ impl RenderOnce for UserTurn {
                                 cx.notify();
                             })
                         })
-                    .when(annotated, |d| d.mt(px(ANNOTATION_WORDS_GAP)).debug_selector(|| "user-annotation-words".into()))
                         // The icon set has no up chevron: "Show less" is words alone.
                         .when(!open, |row| row.child(icon(IconName::ChevronDown).size(px(CLAMP_GLYPH))))
                         .child(label),

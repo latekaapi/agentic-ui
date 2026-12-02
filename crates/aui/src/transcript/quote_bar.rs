@@ -8,6 +8,8 @@
 //! when that would sit within 38 px of the sheet's top. Lines selected in the
 //! pane's diff or file preview (docs/82 7.1) get the same bar through
 //! [`crate::workbench::line_quote_bar`], which places it by the same rule.
+//! Words selected in a rendered file (harness docs/90 10.1) get
+//! [`selection_bar`]: the same bar with a second control, **Comment**.
 
 use aui_icons::{icon, IconName};
 use aui_tokens::TextRole;
@@ -40,6 +42,20 @@ pub fn quote_bar_top(first_top: f32, last_bottom: f32) -> f32 {
 /// The bar; `None` when it has fully left. `present` drives the 80 / 60 ms
 /// fade.
 pub fn quote_bar(id: impl Into<ElementId>, present: bool, on_quote: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) -> Option<gpui::AnyElement> {
+    selection_bar(id, present, on_quote, None::<fn(&ClickEvent, &mut Window, &mut App)>, window, cx)
+}
+
+/// [`quote_bar`] with a second control, **Comment** (the message-plus
+/// glyph, "Comment on selection"), when `on_comment` is given (harness
+/// docs/90 10.1: a selection in a rendered file takes a note).
+pub fn selection_bar(
+    id: impl Into<ElementId>,
+    present: bool,
+    on_quote: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_comment: Option<impl Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<gpui::AnyElement> {
     let id: ElementId = id.into();
     let sample = presence((id.clone(), "presence"), present, EnterExit::POPUP, window, cx);
     let style = PresenceStyle::fade(sample);
@@ -47,42 +63,45 @@ pub fn quote_bar(id: impl Into<ElementId>, present: bool, on_quote: impl Fn(&Cli
         return None;
     }
     let p = cx.aui().colors;
-    Some(
+    let control = |key: &'static str, glyph: IconName, label: &'static str, aria: &'static str| {
+        crate::data::record_ax_label(aria);
         h_flex()
-            .id(id.clone())
-            .role(gpui::Role::Toolbar)
-            .aria_label("Selection")
-            .opacity(style.opacity)
-            .h(px(QUOTE_BAR_H))
-            .p(px(3.0))
-            .rounded(px(8.0))
-            .bg(p.overlay)
-            .border_1()
-            .border_color(p.line_strong)
-            .shadow(p.floating_shadow())
-            .occlude()
-            .child(
-                h_flex()
-                    .id((id, "quote"))
-                    .role(gpui::Role::Button)
-                    .aria_label("Quote the selection in the composer")
-                    .cursor_pointer()
-                    .h(px(26.0))
-                    .pl(px(8.0))
-                    .pr(px(10.0))
-                    .gap(px(6.0))
-                    .items_center()
-                    .rounded(px(6.0))
-                    .font_family(scale::FONT_UI)
-                    .role_size(TextRole::Body)
-                    .text_color(p.fg)
-                    .paint_states(StatePaint::new(), &p)
-                    .child(icon(IconName::Quote).size(px(14.0)).color(p.fg_muted))
-                    .child("Quote")
-                    .on_click(on_quote),
-            )
-            .into_any_element(),
-    )
+            .id((id.clone(), key))
+            .role(gpui::Role::Button)
+            .aria_label(aria)
+            .cursor_pointer()
+            .h(px(26.0))
+            .pl(px(8.0))
+            .pr(px(10.0))
+            .gap(px(6.0))
+            .items_center()
+            .rounded(px(6.0))
+            .font_family(scale::FONT_UI)
+            .role_size(TextRole::Body)
+            .text_color(p.fg)
+            .paint_states(StatePaint::new(), &p)
+            .child(icon(glyph).size(px(14.0)).color(p.fg_muted))
+            .child(label)
+    };
+    let mut bar = h_flex()
+        .id(id.clone())
+        .role(gpui::Role::Toolbar)
+        .aria_label("Selection")
+        .opacity(style.opacity)
+        .h(px(QUOTE_BAR_H))
+        .p(px(3.0))
+        .gap(px(2.0))
+        .rounded(px(8.0))
+        .bg(p.overlay)
+        .border_1()
+        .border_color(p.line_strong)
+        .shadow(p.floating_shadow())
+        .occlude()
+        .child(control("quote", IconName::Quote, "Quote", "Quote the selection in the composer").on_click(on_quote));
+    if let Some(on_comment) = on_comment {
+        bar = bar.child(control("comment", IconName::MessagePlus, "Comment", "Comment on selection").on_click(on_comment));
+    }
+    Some(bar.into_any_element())
 }
 
 #[cfg(test)]

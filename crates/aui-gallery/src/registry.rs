@@ -811,6 +811,16 @@ pub static ENTRIES: &[Entry] = &[
         build: crate::cards::files_docs::build,
     },
     Entry {
+        id: "workbench/md-comment",
+        group: "Workbench",
+        title: "Comment on a rendered file",
+        subtitle: "Words selected in the rendered Markdown preview: Quote and Comment, the note popover, the comment chip in the composer, the sent bubble with the note (docs/90 10.1)",
+        width: 680.0,
+        height: 840.0,
+        theme: CardTheme::Both,
+        build: crate::cards::d7_line_quote::build_md_comment,
+    },
+    Entry {
         id: "transcript/citations",
         group: "Transcript",
         title: "Sources and citations",
