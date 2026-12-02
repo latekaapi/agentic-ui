@@ -222,8 +222,24 @@ pub fn approval_body_kinds() -> Vec<Block> {
         ApprovalState::Pending,
         None,
     );
-    if let Block::Approval { body_kind, .. } = &mut file_write {
+    if let Block::Approval { body_kind, changes, .. } = &mut file_write {
         *body_kind = ApprovalBodyKind::FileWrite;
+        let line = |kind, text: &str| crate::DiffLine { kind, old_no: None, new_no: None, text: text.into() };
+        *changes = vec![crate::Diff {
+            path: "src/checkout.ts".into(),
+            hunks: vec![crate::Hunk {
+                header: String::new(),
+                lines: vec![
+                    line(crate::DiffKind::Context, "export function total(cart: Cart) {"),
+                    line(crate::DiffKind::Del, "  return cart.items.reduce((sum, item) => sum + item.price, 0);"),
+                    line(crate::DiffKind::Add, "  const sum = cart.items.reduce((sum, item) => sum + item.price * item.count, 0);"),
+                    line(crate::DiffKind::Add, "  return sum + shipping(cart);"),
+                    line(crate::DiffKind::Context, "}"),
+                ],
+            }],
+            added: 2,
+            removed: 1,
+        }];
     }
     let mut other = Block::approval(
         "ap-kind-other",

@@ -36,13 +36,14 @@ const NOTE_MEASURE: f32 = 640.0;
 
 /// Turns one sample [`Block::Approval`] into a card.
 fn card(id: &'static str, block: &Block) -> ApprovalCard {
-    let Block::Approval { tool, command, reason, cwd, state, rule, body_kind, .. } = block else {
+    let Block::Approval { tool, command, reason, cwd, state, rule, body_kind, changes, .. } = block else {
         unreachable!("sample::approvals yields approval blocks only")
     };
     let mut el = approval_card(id, tool.clone(), command.clone(), state.clone())
         .body_kind(*body_kind)
         .reason(reason.clone())
         .cwd(cwd.clone())
+        .changes(changes.clone())
         .at_rest();
     if let Some(rule) = rule {
         el = el.rule(rule.clone());

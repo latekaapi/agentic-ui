@@ -546,7 +546,7 @@ pub static ENTRIES: &[Entry] = &[
         title: "Approval card",
         subtitle: "Permission request: pending, approving, approved, denied, remembered; keyboard Y / A / N; server-minted choices, staged subjects, feedback, badges, policy and judge resolutions",
         width: 760.0,
-        height: 1780.0,
+        height: 2040.0,
         theme: CardTheme::Dark,
         build: crate::cards::approval::build,
     },
