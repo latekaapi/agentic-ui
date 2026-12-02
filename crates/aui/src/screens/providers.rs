@@ -64,6 +64,12 @@ const DOT: f32 = 6.0;
 const DOT_GAP: f32 = 6.0;
 /// The checking spinner.
 const SPIN: f32 = 12.0;
+/// Under a row: the sign-in code's place, the code and its buttons.
+const CODE_GAP: f32 = 8.0;
+/// The gap between a row (or card top) and the code under it.
+const CODE_MT: f32 = 12.0;
+/// Between a row's name and its version.
+const VERSION_GAP: f32 = 8.0;
 /// Buttons in a cluster.
 const BUTTON_GAP: f32 = 8.0;
 /// The default picker: 24 tall, radius 6, a 16 px mark.
@@ -476,7 +482,65 @@ fn assist_line(
 
 // ------------------------------------------------------------ connect screen
 
-/// One row of the connect screen: mark, name, status line, one action.
+/// A one-time sign-in code and where it is typed: drawn large under the
+/// provider's own row (or card), the way [`login`](super::login)'s device
+/// state draws it. "Copy code" and "Open in browser" report
+/// [`COPY_CODE_KEY`] and [`OPEN_PAGE_KEY`] as assist keys.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceCode {
+    /// The page the code is typed into, as shown (no scheme).
+    pub place: SharedString,
+    /// The code.
+    pub code: SharedString,
+}
+
+/// The assist key a [`DeviceCode`]'s "Copy code" reports.
+pub const COPY_CODE_KEY: &str = "copy-code";
+/// The assist key a [`DeviceCode`]'s "Open in browser" reports.
+pub const OPEN_PAGE_KEY: &str = "open-page";
+
+/// The code block: where to type it, the code (big, mono, centred), and its
+/// two buttons.
+fn device_code_block(id: &ElementId, provider_name: &str, device: &DeviceCode, p: &Palette, on_link: Option<LinkFn>) -> AnyElement {
+    let press = |key: &'static str| {
+        on_link.clone().map(|f| Rc::new(move |w: &mut Window, cx: &mut App| f(key.into(), w, cx)) as ClickFn)
+    };
+    let act = |key: &'static str, label: &'static str, style: ActionStyle| {
+        action_button(
+            (id.clone(), SharedString::from(format!("device-{key}"))),
+            provider_name,
+            // The def only words and styles the button: the press reports
+            // `key`, never an action.
+            &ProviderActionDef::new(ProviderAction::SignIn, label, style),
+            p,
+            press(key),
+        )
+    };
+    v_flex()
+        .w_full()
+        .items_center()
+        .gap(px(CODE_GAP))
+        .child(
+            div()
+                .w_full()
+                .text_center()
+                .role_size(TextRole::Caption)
+                .line_height(px(CAPTION_LH))
+                .text_color(p.fg_muted)
+                .child(SharedString::from(format!("Enter this code at {}", device.place))),
+        )
+        .child(super::login::code_line(p, device.code.clone()))
+        .child(
+            h_flex()
+                .gap(px(BUTTON_GAP))
+                .child(act(COPY_CODE_KEY, "Copy code", ActionStyle::Secondary))
+                .child(act(OPEN_PAGE_KEY, "Open in browser", ActionStyle::Primary)),
+        )
+        .into_any_element()
+}
+
+/// One row of the connect screen: mark, name, version, status line, one
+/// action, and the sign-in code while one is waiting.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConnectRowData {
     /// Stable identity, reported by the intent callback.
@@ -492,6 +556,11 @@ pub struct ConnectRowData {
     /// action the row shows `✓ Connected`. Separate from the tone, because
     /// an API-key login is Connected with a warning dot.
     pub connected: bool,
+    /// The installed CLI's version, muted after the name; `None` when none
+    /// is known.
+    pub version: Option<SharedString>,
+    /// The sign-in code this provider waits on, under its row.
+    pub device: Option<DeviceCode>,
 }
 
 /// The footer's "New sessions start in ⌄" picker: the Connected providers
@@ -814,8 +883,9 @@ fn provider_id(provider: Provider) -> &'static str {
     }
 }
 
-/// One connect row: mark, name over status line, the one action (or
-/// `✓ Connected`). Rows after the first carry a hairline above.
+/// One connect row: mark, name and version over the status line, the one
+/// action (or `✓ Connected`), and the sign-in code under them while one is
+/// waiting. Rows after the first carry a hairline above.
 fn connect_row(
     id: &ElementId,
     row: &ConnectRowData,
@@ -827,9 +897,32 @@ fn connect_row(
     let text = v_flex()
         .flex_1()
         .min_w(px(0.0))
-        .child(div().text_role(TextRole::Body).text_color(p.ink).child(name.clone()))
+        .child(
+            h_flex()
+                .w_full()
+                .min_w(px(0.0))
+                .items_baseline()
+                .gap(px(VERSION_GAP))
+                .child(div().flex_none().text_role(TextRole::Body).text_color(p.ink).child(name.clone()))
+                .children(row.version.clone().map(|version| {
+                    div()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .role_size(TextRole::Caption)
+                        .line_height(px(CAPTION_LH))
+                        .text_color(p.fg_muted)
+                        .child(version)
+                })),
+        )
         .child(status_line((id.clone(), SharedString::from(format!("{}-status", row.id))).into(), &row.status, p));
 
+    let device = row.device.as_ref().map(|device| {
+        let on_link = on_intent.clone().map(|handler| {
+            Rc::new(move |key: SharedString, w: &mut Window, cx: &mut App| handler(ConnectIntent::Assist(key), w, cx)) as LinkFn
+        });
+        let block_id: ElementId = (id.clone(), SharedString::from(format!("{}-code", row.id))).into();
+        div().w_full().mt(px(CODE_MT)).child(device_code_block(&block_id, &name, device, p, on_link))
+    });
     let action: Option<AnyElement> = match &row.action {
         Some(def) => {
             let handler = on_intent.map(|handler| {
@@ -845,15 +938,20 @@ fn connect_row(
         None => None,
     };
 
-    let mut el = h_flex()
+    let mut el = v_flex()
         .id((id.clone(), row.id.clone()))
         .w_full()
-        .items_center()
-        .gap(px(ROW_GAP))
         .py(px(crate::data::SETTINGS_ROW_PAD_Y))
-        .child(provider_mark(row.provider).size(px(MARK)))
-        .child(text)
-        .children(action);
+        .child(
+            h_flex()
+                .w_full()
+                .items_center()
+                .gap(px(ROW_GAP))
+                .child(provider_mark(row.provider).size(px(MARK)))
+                .child(text)
+                .children(action),
+        )
+        .children(device);
     if rule {
         el = el.border_t_1().border_color(p.line);
     }
@@ -913,6 +1011,8 @@ pub struct ProviderCardData {
     pub actions: Vec<ProviderActionDef>,
     /// A muted line under the top row (Codex's "Browser didn't open?").
     pub assist: Vec<AssistRun>,
+    /// The sign-in code this provider waits on, under the top row.
+    pub device: Option<DeviceCode>,
     /// The Details disclosure; `None` draws none.
     pub details: Option<CardDetails>,
 }
@@ -920,7 +1020,7 @@ pub struct ProviderCardData {
 impl ProviderCardData {
     /// A card with no actions and no Details.
     pub fn new(id: impl Into<SharedString>, provider: Provider, status: StatusLine) -> Self {
-        ProviderCardData { id: id.into(), provider, status, actions: Vec::new(), assist: Vec::new(), details: None }
+        ProviderCardData { id: id.into(), provider, status, actions: Vec::new(), assist: Vec::new(), device: None, details: None }
     }
 
     /// The top row's buttons.
@@ -932,6 +1032,13 @@ impl ProviderCardData {
     /// The muted line under the top row.
     pub fn assist(mut self, runs: Vec<AssistRun>) -> Self {
         self.assist = runs;
+        self
+    }
+
+    /// The sign-in code under the top row (Copy code and Open in browser
+    /// report through [`ProviderCard::on_assist`]).
+    pub fn device(mut self, device: Option<DeviceCode>) -> Self {
+        self.device = device;
         self
     }
 
@@ -1024,6 +1131,15 @@ impl RenderOnce for ProviderCard {
                     .pb(px(12.0))
                     .mt(px(-4.0))
                     .child(assist_line(&self.id, &data.assist, &p, self.on_assist.clone())),
+            );
+        }
+
+        if let Some(device) = &data.device {
+            card = card.child(
+                div()
+                    .px(px(CARD_PAD))
+                    .pb(px(CARD_PAD))
+                    .child(device_code_block(&self.id, &name, device, &p, self.on_assist.clone())),
             );
         }
 
@@ -1449,7 +1565,7 @@ mod tests {
 
     fn row(provider: Provider, status: StatusLine, action: Option<ProviderActionDef>) -> ConnectRowData {
         let connected = status.tone == StatusTone::Ok;
-        ConnectRowData { id: provider_id(provider).into(), provider, status, action, connected }
+        ConnectRowData { id: provider_id(provider).into(), provider, status, action, connected, version: None, device: None }
     }
 
     #[test]

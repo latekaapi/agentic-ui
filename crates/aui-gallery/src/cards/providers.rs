@@ -10,7 +10,7 @@
 use aui_tokens::TextRole;
 use aui::screens::{
     connect_providers, login, provider_card, setup_sheet, sheet_scrim, signed_out_banner,
-    usage_card, AssistRun, CardDetails, ConnectRowData, DefaultPicker, DetailRow, LoginState,
+    usage_card, AssistRun, CardDetails, ConnectRowData, DefaultPicker, DetailRow, DeviceCode, LoginState,
     ProviderActionDef, ProviderCardData, SetupStatus, StatusLine, UsageWindow,
 };
 use aui::transcript::assistant_turn;
@@ -44,11 +44,21 @@ fn frame(content: impl IntoElement, h: f32) -> AnyElement {
 
 fn row(id: &'static str, provider: Provider, status: StatusLine, action: Option<ProviderActionDef>) -> ConnectRowData {
     let connected = status.tone == aui::screens::StatusTone::Ok;
-    ConnectRowData { id: id.into(), provider, status, action, connected }
+    ConnectRowData { id: id.into(), provider, status, action, connected, version: None, device: None }
+}
+
+/// `row` with the CLI's version beside its name.
+fn versioned(row: ConnectRowData, version: &'static str) -> ConnectRowData {
+    ConnectRowData { version: Some(version.into()), ..row }
 }
 
 fn claude_connected() -> ConnectRowData {
-    row("claude", Provider::Claude, StatusLine::ok("ada@example.com · Max"), None)
+    versioned(row("claude", Provider::Claude, StatusLine::ok("ada@example.com · Max"), None), "2.1.276")
+}
+
+/// The sample device code, on a row and on a card.
+fn device_code() -> DeviceCode {
+    DeviceCode { place: "auth.openai.com/codex/device".into(), code: "K7QX-9P2M".into() }
 }
 
 fn get_muse() -> ConnectRowData {
@@ -144,16 +154,19 @@ pub fn build_connect(_window: &mut Window, _cx: &mut App) -> AnyElement {
     );
     let codex_code = connect(
         "g-connect-codex-code",
-        vec![claude_connected(), row("codex", Provider::Codex, StatusLine::busy("Finish signing in with your browser…"), Some(ProviderActionDef::cancel())), get_muse()],
-        picker(Provider::Claude, vec![Provider::Claude]),
         vec![
-            AssistRun::Text("Enter".into()),
-            AssistRun::Code("K7QX-9P2M".into()),
-            AssistRun::Text("at auth.openai.com/codex/device ·".into()),
-            AssistRun::Link("copy-code".into(), "Copy code".into()),
-            AssistRun::Text("·".into()),
-            AssistRun::Link("open-page".into(), "Open page".into()),
+            claude_connected(),
+            ConnectRowData {
+                device: Some(device_code()),
+                ..versioned(
+                    row("codex", Provider::Codex, StatusLine::busy("Waiting for the code in your browser…"), Some(ProviderActionDef::cancel())),
+                    "0.172.0",
+                )
+            },
+            get_muse(),
         ],
+        picker(Provider::Claude, vec![Provider::Claude]),
+        vec![],
     );
     let menu_open = connect(
         "g-connect-menu",
@@ -328,6 +341,13 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
             AssistRun::Link("use-code".into(), "Use a code instead".into()),
         ],
     );
+    let codex_code = {
+        let data = ProviderCardData::new("codex-code", Provider::Codex, StatusLine::busy("Waiting for the code in your browser…"))
+            .actions(vec![ProviderActionDef::recheck_text(), ProviderActionDef::cancel()])
+            .device(Some(device_code()))
+            .details(CardDetails { open: false, ..Default::default() });
+        provider_card("g-card-codex-code", &data).on_intent(|_, _, _| {}).on_assist(|_, _, _| {})
+    };
     let banner = div()
         .w(px(FRAME_W))
         .py(px(16.0))
@@ -345,6 +365,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(band("Too old — Update opens the setup sheet", page(old.into_any_element())))
         .child(band("Not installed (Muse) — Get Muse ↗", page(missing.into_any_element())))
         .child(band("Codex signing in (Settings)", page(codex_wait.into_any_element())))
+        .child(band("Codex signing in with a code (Settings)", page(codex_code.into_any_element())))
         .child(band("Signed out mid-session (every provider)", banner))
         .into_any_element()
 }
