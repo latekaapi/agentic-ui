@@ -119,6 +119,9 @@ struct Shared {
     events: Vec<WebEvent>,
     elements: HashMap<usize, ElementInfo>,
     eval_results: Vec<(u64, Result<String, String>)>,
+    /// Calls made before Chromium opened the page's DevTools channel, oldest
+    /// first: they are sent as soon as it answers ([`flush_waiting`]).
+    waiting_calls: std::collections::VecDeque<(String, Value, Pending)>,
     /// Answers to [`PageAutomation::call`], waiting to be taken.
     automation_answers: Vec<(u64, Result<String, String>)>,
     /// Whether DevTools events are kept for an agent.
@@ -403,6 +406,40 @@ fn send(page: &Page, method: &str, params: Value, purpose: Pending) -> Option<i3
         return None;
     }
     Some(id)
+}
+
+/// Sends a host's call, or keeps it until the page can take it. A page is
+/// handed to its host before Chromium has made its browser, so an agent's
+/// first call on a new page came back "the page is not ready" (seen live
+/// 2026-12-03).
+fn send_or_wait(page: &Page, method: &str, params: Value, purpose: Pending) {
+    locked(page).waiting_calls.push_back((method.to_owned(), params, purpose));
+    flush_waiting(page);
+}
+
+/// Sends every kept call the page can take now, in order; a page that closed
+/// first answers them all.
+fn flush_waiting(page: &Page) {
+    loop {
+        let (closed, next) = {
+            let mut s = locked(page);
+            (s.closed, s.waiting_calls.pop_front())
+        };
+        let Some((method, params, purpose)) = next else { return };
+        if closed {
+            let answer = Err(String::from("the page was closed"));
+            match purpose {
+                Pending::Eval(request) => locked(page).eval_results.push((request, answer)),
+                Pending::Automation(request) => locked(page).automation_answers.push((request, answer)),
+                Pending::Screenshot { .. } | Pending::Setup { .. } => {}
+            }
+            continue;
+        }
+        if send(page, &method, params.clone(), purpose).is_none() {
+            locked(page).waiting_calls.push_front((method, params, purpose));
+            return;
+        }
+    }
 }
 
 /// The page scripts: wry's `window.ipc` over the CDP binding, the
@@ -2689,17 +2726,17 @@ impl Drop for CefBackend {
 
 impl PageAutomation for CefBackend {
     fn call(&mut self, request_id: u64, method: &str, params_json: &str) {
-        let answer = match serde_json::from_str::<Value>(params_json) {
-            Err(error) => Err(format!("{method}: the params are not JSON: {error}")),
-            Ok(params) => match send(&self.page, method, params, Pending::Automation(request_id)) {
-                Some(_) => return,
-                None => Err(String::from("the page is not ready")),
-            },
-        };
-        locked(&self.page).automation_answers.push((request_id, answer));
+        match serde_json::from_str::<Value>(params_json) {
+            Err(error) => {
+                let answer = Err(format!("{method}: the params are not JSON: {error}"));
+                locked(&self.page).automation_answers.push((request_id, answer));
+            }
+            Ok(params) => send_or_wait(&self.page, method, params, Pending::Automation(request_id)),
+        }
     }
 
     fn take_answers(&mut self) -> Vec<(u64, Result<String, String>)> {
+        flush_waiting(&self.page);
         std::mem::take(&mut locked(&self.page).automation_answers)
     }
 
@@ -2757,12 +2794,11 @@ impl WebBackend for CefBackend {
     fn eval_with_result(&mut self, request_id: u64, js: &str) {
         let expression = format!("(async () => {{\n{js}\n}})()");
         let params = json!({ "expression": expression, "awaitPromise": true, "returnByValue": true, "userGesture": true });
-        if send(&self.page, "Runtime.evaluate", params, Pending::Eval(request_id)).is_none() {
-            locked(&self.page).eval_results.push((request_id, Err(String::from("the page is not ready"))));
-        }
+        send_or_wait(&self.page, "Runtime.evaluate", params, Pending::Eval(request_id));
     }
 
     fn take_eval_results(&mut self) -> Vec<(u64, Result<String, String>)> {
+        flush_waiting(&self.page);
         std::mem::take(&mut locked(&self.page).eval_results)
     }
 
@@ -3267,6 +3303,23 @@ mod tests {
         let s = locked(&page);
         assert!(s.ready);
         assert!(s.pending_url.is_none(), "taken for loading");
+    }
+
+    /// A call on a page Chromium has not opened yet waits for it; a page that
+    /// closes first answers it.
+    #[test]
+    fn calls_wait_for_the_page_and_a_closed_page_answers_them() {
+        let page: Page = Arc::new(Mutex::new(Shared::default()));
+        send_or_wait(&page, "Page.enable", json!({}), Pending::Automation(1));
+        send_or_wait(&page, "Runtime.evaluate", json!({}), Pending::Eval(2));
+        assert_eq!(locked(&page).waiting_calls.len(), 2);
+        assert!(locked(&page).automation_answers.is_empty(), "no refusal while it opens");
+        locked(&page).closed = true;
+        flush_waiting(&page);
+        let s = locked(&page);
+        assert!(s.waiting_calls.is_empty());
+        assert!(s.automation_answers[0].1.is_err());
+        assert!(s.eval_results[0].1.is_err());
     }
 
     #[test]
