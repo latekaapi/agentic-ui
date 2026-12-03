@@ -358,8 +358,10 @@ impl RenderOnce for ToolCard {
                 (false, Some(0)) => right = right.child("exit 0"),
                 (false, Some(code)) => right = right.child(div().text_color(p.danger).child(format!("exit {code}"))),
             },
+            // A read that failed read no lines: its body is the reason.
+            ToolBody::Read { .. } if self.status == ToolStatus::Error => {}
             ToolBody::Read { lines, .. } => {
-                right = right.child(format!("{lines} lines"));
+                right = right.child(if *lines == 1 { "1 line".to_owned() } else { format!("{lines} lines") });
                 show_duration = false;
             }
             ToolBody::Edit { diff } => {
@@ -370,7 +372,7 @@ impl RenderOnce for ToolCard {
                     right = chips(right, format!("+{}", diff.added), format!("−{}", diff.removed));
                 }
             }
-            ToolBody::Search { hits } => right = right.child(format!("{} hits", hits.len())),
+            ToolBody::Search { hits } => right = right.child(if hits.len() == 1 { "1 hit".to_owned() } else { format!("{} hits", hits.len()) }),
             ToolBody::Browser { action, .. } => right = right.child(action.clone()),
             ToolBody::Web { .. } | ToolBody::SubAgent { .. } | ToolBody::Mcp { .. } | ToolBody::None => {}
         }
