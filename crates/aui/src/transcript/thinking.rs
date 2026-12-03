@@ -25,6 +25,9 @@ const TRACE_INDENT: f32 = 32.0;
 const TRACE_INDENT_RIGHT: f32 = 12.0;
 const VP_PAD_BOTTOM: f32 = 8.0;
 const TRACE_LH: f32 = 1.55;
+/// A trace this short shows whole: the capped viewport would stand mostly
+/// empty above it, and its fade would dim the only words there are.
+const SHORT_TRACE: usize = 240;
 /// `.th .vp::before{height:34px}` — the fade at the top of the capped viewport.
 const FADE_H: f32 = 34.0;
 /// `.th .vp p{margin:0 0 6px}`.
@@ -42,7 +45,8 @@ pub struct ThinkingBlock {
     on_toggle: Option<ClickHandler>,
 }
 
-/// A block over the trace `text`, with `elapsed` as shown (`14 s`).
+/// A block over the trace `text`, with `elapsed` as shown (`14 s`); an empty
+/// one shows no time.
 pub fn thinking_block(id: impl Into<ElementId>, text: impl Into<SharedString>, elapsed: impl Into<SharedString>, state: ThinkingState) -> ThinkingBlock {
     ThinkingBlock { id: id.into(), text: text.into(), elapsed: elapsed.into(), summary: None, state, expanded: false, on_toggle: None }
 }
@@ -83,7 +87,8 @@ impl RenderOnce for ThinkingBlock {
                 .part(div().flex_none().child(shimmer_text((id.clone(), "label"), "Thinking", cx).duration(SHIMMER)))
                 .part(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(self.elapsed.clone()));
         } else {
-            row = row.part(div().flex_none().child(format!("Thought for {}", self.elapsed)));
+            let label = if self.elapsed.is_empty() { SharedString::from("Thought") } else { format!("Thought for {}", self.elapsed).into() };
+            row = row.part(div().flex_none().child(label));
             if let Some(summary) = &self.summary {
                 row = row.part(div().min_w(px(0.0)).truncate().child(format!("· {summary}")));
             }
@@ -96,7 +101,7 @@ impl RenderOnce for ThinkingBlock {
             paragraphs = paragraphs.child(div().w_full().when(i + 1 < count, |d| d.mb(px(PARAGRAPH_GAP))).child(para.trim().to_string()));
         }
         let mut viewport = div().relative().w_full().pl(px(TRACE_INDENT)).pr(px(TRACE_INDENT_RIGHT)).pt(px(2.0)).pb(px(VP_PAD_BOTTOM));
-        if thinking {
+        if thinking && self.text.len() > SHORT_TRACE {
             // Capped while it streams, content bottom-aligned so new text
             // pushes up, with a 34 px fade to the transcript's ground over
             // the top edge.
