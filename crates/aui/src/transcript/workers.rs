@@ -242,6 +242,17 @@ pub struct CriterionLine {
     pub by: SharedString,
 }
 
+impl CriterionLine {
+    /// `by the reviewer`; with nothing that proved it, why not, as it is
+    /// (`no check ran`).
+    fn proof_words(&self) -> SharedString {
+        match self.state {
+            CriterionState::NotProven => self.by.clone(),
+            _ => format!("by {}", self.by).into(),
+        }
+    }
+}
+
 /// One task's part of the summary.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CriteriaTask {
@@ -296,7 +307,7 @@ impl RenderOnce for CriteriaCard {
                         .child(dot(line.state.color(&p)))
                         .child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
                         .child(div().flex_none().role_in(TextRole::Caption, cx).text_color(line.state.color(&p)).child(line.state.word()))
-                        .child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(format!("by {}", line.by))),
+                        .child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(line.proof_words())),
                 );
             }
             body = body.child(block);
