@@ -1189,6 +1189,7 @@ impl WebviewState {
                 WebEvent::Security(security) => self.security = security,
                 WebEvent::Audible(audible) => self.audible = audible,
                 WebEvent::Crashed(reason) => self.crashed = Some(SharedString::from(reason)),
+                WebEvent::DocumentStarted => self.load_failed = None,
                 WebEvent::LoadFailed { url, reason } => self.load_failed = Some((url.into(), reason.into())),
                 WebEvent::Find(found) => {
                     // Late results from a stopped session never repopulate
@@ -3683,6 +3684,13 @@ mod tests {
         }
         tick(&state, cx);
         assert!(state.update(cx, |s, _| s.load_failed().is_some()), "the failure stays up");
+        // The server came up and an agent opened the same address again
+        // (live 2026-12-03): the page is there, so the card goes.
+        events.borrow_mut().push(WebEvent::DocumentStarted);
+        tick(&state, cx);
+        assert!(state.update(cx, |s, _| s.load_failed().is_none()), "a document that loaded ends it");
+        events.borrow_mut().push(WebEvent::LoadFailed { url: "http://localhost:9/".into(), reason: "net::ERR_UNSAFE_PORT".into() });
+        tick(&state, cx);
         state.update(cx, |s, _| s.navigate("https://example.com/"));
         assert!(state.update(cx, |s, _| s.load_failed().is_none()), "a new navigation clears it");
     }

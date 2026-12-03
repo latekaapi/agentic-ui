@@ -547,6 +547,7 @@ dependencies = [
  "aui-tokens",
  "gpui-kit",
  "gpui-pre",
+ "image",
  "pulldown-cmark",
 ]
 
@@ -3791,6 +3792,7 @@ dependencies = [
  "qoi",
  "ravif",
  "rayon",
+ "rgb",
  "tiff",
  "zune-core 0.5.3",
  "zune-jpeg 0.5.15",

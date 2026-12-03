@@ -130,10 +130,15 @@ pub enum WebEvent {
     /// Cleared by the next successful navigation. [`WebBackend::reload`]
     /// recovers the page.
     Crashed(String),
+    /// A document that did load has started in the main frame. The engine's
+    /// own error page never sends it, so it ends a failure even when the
+    /// same address answers on a second try.
+    DocumentStarted,
     /// The main frame's load failed (no answer, refused, unknown host): the
     /// address and the engine's reason (`net::ERR_CONNECTION_REFUSED`). A
     /// host draws its own error page over the engine's (D6, docs/43 §2.7).
-    /// Cleared by the next load start.
+    /// Cleared by [`WebEvent::DocumentStarted`], or by a navigation the host
+    /// asks for.
     LoadFailed {
         /// The address that failed.
         url: String,

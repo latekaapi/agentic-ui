@@ -1316,6 +1316,20 @@ wrap_load_handler! {
             s.events.push(WebEvent::Loading(is_loading == 1));
         }
 
+        // CEF calls this for a document that committed without an error: its
+        // own error page goes through `on_load_error` alone.
+        fn on_load_start(
+            &self,
+            browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            _transition_type: TransitionType,
+        ) {
+            if foreign(&self.shared, browser.as_deref()) || !frame.map(|f| f.is_main() == 1).unwrap_or(true) {
+                return;
+            }
+            locked(&self.shared).events.push(WebEvent::DocumentStarted);
+        }
+
         fn on_load_error(
             &self,
             browser: Option<&mut Browser>,
