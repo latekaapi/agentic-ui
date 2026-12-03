@@ -216,6 +216,32 @@ fn prompt_lines(code: &str) -> String {
     code.lines().filter_map(|line| line.strip_prefix("$ ")).collect::<Vec<_>>().join("\n")
 }
 
+/// Whether a fence's tag says its text is no code: it is never coloured.
+fn is_plain_text(language: Option<&str>) -> bool {
+    language.is_some_and(|tag| matches!(tag.trim().to_ascii_lowercase().as_str(), "text" | "txt" | "plain" | "plaintext" | "prompt"))
+}
+
+/// Whether a block holds sentences, such as a prompt to paste elsewhere: it
+/// wraps, with no line numbers and no colour. Its tag says text, or nothing,
+/// a line reads as a sentence, and no line is laid out by hand (a tree, a
+/// table, a diagram), which wrapping would break.
+fn reads_as_words(language: Option<&str>, code: &str) -> bool {
+    let untagged = language.is_none_or(|tag| tag.trim().is_empty());
+    if !untagged && !is_plain_text(language) {
+        return false;
+    }
+    let laid_out = |line: &str| line.contains("  ") || line.contains(['\t', '|']) || line.chars().any(|c| ('\u{2500}'..='\u{259f}').contains(&c));
+    let sentence = |line: &str| {
+        let total = line.chars().count();
+        let words = line.chars().filter(|c| c.is_alphabetic() || *c == ' ').count();
+        line.split_whitespace().count() >= WORDS_IN_A_SENTENCE && words * 5 >= total * 4
+    };
+    !code.lines().any(laid_out) && code.lines().any(sentence)
+}
+
+/// Words a line needs before [`reads_as_words`] takes it for a sentence.
+const WORDS_IN_A_SENTENCE: usize = 10;
+
 impl CodeBlock {
     /// The language label after the filename.
     pub fn language(mut self, language: impl Into<SharedString>) -> Self {
@@ -460,8 +486,9 @@ fn code_line_row(
     p: &Palette,
     select: Option<&LineSelect>,
     highlighted: bool,
+    words: bool,
 ) -> impl IntoElement {
-    let runs = syntax_runs_in(line, language, p, scale::FONT_MONO);
+    let runs = if words || is_plain_text(language) { Vec::new() } else { syntax_runs_in(line, language, p, scale::FONT_MONO) };
     let text = if line.is_empty() { " ".to_string() } else { line.to_string() };
     let runs = if line.is_empty() { Vec::new() } else { runs };
     let line_body: gpui::AnyElement = match select {
@@ -521,7 +548,7 @@ fn code_line_row(
         .items_start()
         .role(gpui::Role::ListItem)
         .aria_label(format!("line {line_no}"))
-        .child(div().flex_none().w(px(GUTTER_W)).text_color(p.term_dim).child(line_no.to_string()))
+        .when(!words, |row| row.child(div().flex_none().w(px(GUTTER_W)).text_color(p.term_dim).child(line_no.to_string())))
         .child(line_body);
     if highlighted {
         row = row.bg(p.accent_soft);
@@ -650,7 +677,7 @@ fn virtual_code_body(
                 // 10k-line file records a bounded set.
                 record_ax_label(&format!("line {line_no}"));
                 let line_id: ElementId = indexed_child(&row_id, "sel-", i);
-                code_line_row(line_id, line_no, &lines[i], starts[i], language.as_deref(), &p, select.as_ref(), highlighted)
+                code_line_row(line_id, line_no, &lines[i], starts[i], language.as_deref(), &p, select.as_ref(), highlighted, false)
             })
             .collect::<Vec<_>>()
     })
@@ -691,7 +718,10 @@ impl RenderOnce for CodeBlock {
         // body, no rule between them — the file glyph, `code <lang>` (or the
         // file name) in `t-micro` muted — and one copy button at the right
         // that shows only while the block is hovered.
+        // A transcript's fence only: a file view keeps its name and lines.
+        let words = self.fold_long && reads_as_words(self.language.as_deref(), &self.code);
         let label: SharedString = match &self.language {
+            _ if words || (self.fold_long && is_plain_text(self.language.as_deref())) => "text".into(),
             Some(language) if !language.is_empty() => format!("{} {}", self.path, language).into(),
             _ => self.path.clone(),
         };
@@ -754,7 +784,7 @@ impl RenderOnce for CodeBlock {
                 cx,
             )
         } else {
-            let mut body = v_flex().w_full().py(px(CODE_PAD_Y)).px(px(CODE_PAD_X)).mono(TextRole::Caption).line_height(relative(CODE_LH)).text_color(p.ink).whitespace_nowrap();
+            let mut body = v_flex().w_full().py(px(CODE_PAD_Y)).px(px(CODE_PAD_X)).mono(TextRole::Caption).line_height(relative(CODE_LH)).text_color(p.ink).when(!words, |body| body.whitespace_nowrap());
             let mut base = 0usize;
             let shown = if folds { CODE_FOLD_AT } else { total };
             for (i, line) in self.code.lines().take(shown).enumerate() {
@@ -772,6 +802,7 @@ impl RenderOnce for CodeBlock {
                     &p,
                     select.as_ref(),
                     highlighted,
+                    words,
                 ));
             }
             body.into_any_element()
@@ -1035,10 +1066,21 @@ impl RenderOnce for DiffBlock {
 mod tests {
     use super::{
         code_block, code_scroll_retries_exhausted, code_scroll_target, highlight_contains, line_cache_key,
-        line_row_index, runnable_command, scroll_request_pending, virtual_row_count, CODE_SCROLL_ATTEMPTS,
+        is_plain_text, line_row_index, reads_as_words, runnable_command, scroll_request_pending, virtual_row_count, CODE_SCROLL_ATTEMPTS,
         CODE_VIRTUALIZE_AT,
     };
     use gpui::prelude::*;
+
+    #[test]
+    fn a_prompt_to_paste_wraps_and_a_diagram_does_not() {
+        let prompt = "Continue work in /Users/x/tally. Use pnpm exclusively and never npm.\n\nKeep any fixes focused and preserve compatibility with existing local storage data.";
+        assert!(reads_as_words(Some("text"), prompt) && reads_as_words(None, prompt));
+        assert!(!reads_as_words(Some("rust"), prompt), "a code tag is taken at its word");
+        assert!(!reads_as_words(Some("text"), "src\n├── main.ts with the whole app and everything that it draws in one file\n└── style.css"));
+        assert!(!reads_as_words(None, "name      what it is for in this project and who it belongs to\ntally     the app"));
+        assert!(!reads_as_words(None, "let x = parse(&input)?; let y = x.iter().map(|v| v + 1).collect::<Vec<_>>();"));
+        assert!(is_plain_text(Some("txt")) && !is_plain_text(Some("toml")) && !is_plain_text(None));
+    }
 
     #[test]
     fn shell_languages_run_whole_and_unchanged() {
