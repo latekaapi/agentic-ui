@@ -1088,7 +1088,7 @@ pub fn parse_markdown_document(source: &str) -> Vec<Block> {
     if let Some(pretty) = aui_protocol::json::pretty_json_document(source) {
         return vec![Block::CodeBlock { lang: Some("json".into()), text: pretty }];
     }
-    let events: Vec<Event> = Parser::new_ext(source, parser_options())
+    let events: Vec<Event> = Parser::new_ext(&source[front_matter_end(source)..], parser_options())
         .map(|event| match event {
             Event::SoftBreak => Event::Text(" ".into()),
             other => other,
@@ -1096,6 +1096,27 @@ pub fn parse_markdown_document(source: &str) -> Vec<Block> {
         .collect();
     let mut pos = 0;
     blocks_until(&events, &mut pos, None, 0)
+}
+
+/// Where a document's text starts: past a YAML front matter block at its very
+/// top (a note's or a skill's fields, which CommonMark reads as a rule and a
+/// heading), else 0.
+fn front_matter_end(source: &str) -> usize {
+    let mut lines = source.split_inclusive('\n');
+    let Some(first) = lines.next().filter(|line| line.trim_end() == "---") else { return 0 };
+    let mut at = first.len();
+    let mut fields = false;
+    for line in lines {
+        at += line.len();
+        let text = line.trim_end();
+        match text {
+            "---" | "..." => return if fields { at } else { 0 },
+            _ if text.is_empty() || text.starts_with([' ', '\t', '#', '-']) => {}
+            _ if text.split_once(':').is_some_and(|(key, _)| !key.contains(char::is_whitespace)) => fields = true,
+            _ => return 0,
+        }
+    }
+    0
 }
 
 /// Parses `source` into blocks for a message known to be `settled` (complete).
@@ -2649,8 +2670,10 @@ fn document_block_sources(source: &str) -> Vec<BlockSource> {
         }
         range.start..end
     };
-    let (events, ranges): (Vec<Event>, Vec<Range<usize>>) = Parser::new_ext(source, parser_options())
+    let body = front_matter_end(source);
+    let (events, ranges): (Vec<Event>, Vec<Range<usize>>) = Parser::new_ext(&source[body..], parser_options())
         .into_offset_iter()
+        .map(|(event, range)| (event, range.start + body..range.end + body))
         .map(|(event, range)| match event {
             Event::SoftBreak => (Event::Text(" ".into()), range),
             other => (other, range),
@@ -2970,6 +2993,19 @@ mod tests {
             panic!("expected a paragraph")
         };
         assert!(spans.contains(&Span::CodeLink { code: "crates/aui/src/lib.rs:12".into(), target: LinkTarget::Path("crates/aui/src/lib.rs:12".into()) }));
+    }
+
+    /// Harness docs/90 F-278: a note's fields at the top of the file are not
+    /// its text, and the lines after them keep their numbers.
+    #[test]
+    fn a_documents_front_matter_is_not_drawn() {
+        let note = "---\nname: plan\nmetadata:\n  type: project\n---\n\n# Plan\n\nText.\n";
+        assert!(matches!(&parse_markdown_document(note)[..], [Block::Heading { level: 1, .. }, Block::Paragraph(_)]));
+        let sources = document_block_sources(note);
+        assert_eq!(&note[sources[0].range.clone()], "# Plan");
+        assert_eq!(front_matter_end("---\nOne: a sentence\nand another line\n---\n"), 0, "prose between rules stays");
+        assert_eq!(front_matter_end("---\n\n---\n"), 0);
+        assert_eq!(front_matter_end("---\nname: never closed\n"), 0);
     }
 
     #[test]
