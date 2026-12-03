@@ -944,6 +944,12 @@ impl WebviewState {
         resized
     }
 
+    /// The page area's size where the host last laid it out, in logical
+    /// pixels; zero before the first layout.
+    pub fn page_size(&self) -> Size<Pixels> {
+        self.page_size
+    }
+
     /// The shown page's certificate, asked of the engine now (see
     /// [`WebBackend::certificate`](crate::backend::WebBackend::certificate)).
     pub fn certificate(&self) -> Option<crate::backend::CertificateInfo> {
