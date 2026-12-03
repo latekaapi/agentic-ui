@@ -1190,7 +1190,15 @@ impl WebviewState {
                 WebEvent::Audible(audible) => self.audible = audible,
                 WebEvent::Crashed(reason) => self.crashed = Some(SharedString::from(reason)),
                 WebEvent::DocumentStarted => self.load_failed = None,
-                WebEvent::LoadFailed { url, reason } => self.load_failed = Some((url.into(), reason.into())),
+                WebEvent::LoadFailed { url, reason } => {
+                    // The engine announces no address for a load that fails:
+                    // a page opened on one (a relaunch, its dev server gone)
+                    // would keep reading blank.
+                    if !self.editing && !url.is_empty() {
+                        self.url = SharedString::from(url.clone());
+                    }
+                    self.load_failed = Some((url.into(), reason.into()));
+                }
                 WebEvent::Find(found) => {
                     // Late results from a stopped session never repopulate
                     // the strip; the next `find` call re-opens it.
@@ -3693,6 +3701,19 @@ mod tests {
         tick(&state, cx);
         state.update(cx, |s, _| s.navigate("https://example.com/"));
         assert!(state.update(cx, |s, _| s.load_failed().is_none()), "a new navigation clears it");
+    }
+
+    /// Live 2026-12-03: a session's page whose server had gone came back
+    /// from a relaunch reading "about:blank", so its host showed no page at
+    /// all instead of the failure.
+    #[gpui::test]
+    fn a_page_that_opens_on_a_failed_load_reads_the_address_that_failed(cx: &mut TestAppContext) {
+        let (state, _, _, events) = native_state(cx);
+        events.borrow_mut().push(WebEvent::Url("about:blank".into()));
+        events.borrow_mut().push(WebEvent::LoadFailed { url: "http://localhost:9/".into(), reason: "net::ERR_CONNECTION_REFUSED".into() });
+        tick(&state, cx);
+        assert_eq!(state.update(cx, |s, _| s.url().to_string()), "http://localhost:9/");
+        assert!(state.update(cx, |s, _| s.load_failed().is_some()));
     }
 
     /// D6 recent pages: newest first, each address once with its last
