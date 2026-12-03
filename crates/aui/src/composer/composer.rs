@@ -1171,7 +1171,9 @@ impl RenderOnce for Composer {
             // session is in (the grounding chip on the assistant screens, the
             // Plan pill); right — `Provider · Model`, effort, mode, the ring.
             let mut left = h_flex().flex_none().items_center().gap(px(RAISED_GAP));
-            let mut right = h_flex().flex_none().items_center().gap(px(RAISED_GAP));
+            // A narrow column (a worker beside its lead) takes a second row:
+            // the mode ran off the window's edge.
+            let mut right = h_flex().flex_initial().min_w(px(0.0)).flex_wrap().justify_end().items_center().gap(px(RAISED_GAP));
             let dot = || div().flex_none().text_role(TextRole::Caption).text_color(p.ink_4).child("·");
             if let Some((folder, worktree)) = new_row {
                 left = left.child(folder).children(worktree);
