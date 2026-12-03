@@ -88,8 +88,15 @@ const CELL_PAD_X: f32 = 14.0;
 /// Table cell vertical padding.
 const CELL_PAD_Y: f32 = 10.0;
 /// Narrowest a table column gets before the table's own horizontal scroll
-/// takes over instead of squeezing the text further.
+/// takes over instead of squeezing the text further. A column whose longest
+/// cell is shorter still is only as wide as that cell.
 const TABLE_MIN_COL: f32 = 96.0;
+/// What a column asks for at most: past it a cell wraps, so one long column
+/// never starves the others.
+const TABLE_MAX_COL: f32 = 420.0;
+/// A character's share of the text size, on the wide side: a short cell
+/// must fit its column without wrapping.
+const TABLE_CHAR_W: f32 = 0.62;
 /// Image placeholder geometry: 16 px glyph in a bordered tile.
 const IMAGE_GLYPH: f32 = 16.0;
 /// Link underline thickness.
@@ -1593,7 +1600,24 @@ fn list_item_marked(
         .into_any_element()
 }
 
-/// Renders one table cell with its column alignment.
+/// The width each column asks for: its longest cell's, padding included, at
+/// most [`TABLE_MAX_COL`]. Every column was as wide as every other, so a row
+/// number took as much as the sentence beside it (seen live 2026-12-03).
+fn column_widths(header: &[Vec<Span>], rows: &[Vec<Vec<Span>>], size: f32) -> Vec<f32> {
+    let mut widths = vec![0.0_f32; header.len()];
+    for row in std::iter::once(header).chain(rows.iter().map(Vec::as_slice)) {
+        for (width, cell) in widths.iter_mut().zip(row) {
+            let chars: usize = cell.iter().map(|span| span_text(span).chars().count()).sum();
+            *width = width.max((chars as f32 * size * TABLE_CHAR_W + 2.0 * CELL_PAD_X).min(TABLE_MAX_COL));
+        }
+    }
+    widths
+}
+
+/// Renders one table cell with its column alignment, in a column that asks
+/// for `width`: left-over room is shared out by what each column asks for,
+/// and so is a shortage.
+#[allow(clippy::too_many_arguments)]
 fn table_cell(
     spans: &[Span],
     align: TableAlign,
@@ -1602,6 +1626,7 @@ fn table_cell(
     id: ElementId,
     key: SelectionKey,
     sel: &SelCtx,
+    width: f32,
 ) -> gpui::AnyElement {
     // Headers are uniformly semibold: map plain text onto the bold run
     // rather than threading a weight flag through the run builder.
@@ -1620,8 +1645,10 @@ fn table_cell(
         spans
     };
     let mut cell = div()
-        .flex_1()
-        .min_w(px(TABLE_MIN_COL))
+        .flex_basis(px(width))
+        .flex_grow(width)
+        .flex_shrink(1.0)
+        .min_w(px(width.min(TABLE_MIN_COL)))
         .px(px(CELL_PAD_X))
         .py(px(CELL_PAD_Y))
         .child(inline_element(id, key, spans, style, sel));
@@ -1867,6 +1894,8 @@ fn render_block(
             rows,
             align,
         } => {
+            let widths = column_widths(header, rows, f32::from(style.role.size()));
+            let width_of = |n: usize| widths.get(n).copied().unwrap_or(TABLE_MIN_COL);
             let mut grid = v_flex().w_full();
             let mut head = h_flex().w_full().bg(crate::util::raised_lit(palette, palette.surface_2));
             for (n, cell) in header.iter().enumerate() {
@@ -1878,6 +1907,7 @@ fn render_block(
                     block_cell_id(id, index, None, n),
                     SelectionKey::table_cell(&sel.prefix, index, None, n),
                     sel,
+                    width_of(n),
                 ));
             }
             grid = grid.child(
@@ -1898,6 +1928,7 @@ fn render_block(
                         block_cell_id(id, index, Some(r), n),
                         SelectionKey::table_cell(&sel.prefix, index, Some(r), n),
                         sel,
+                        width_of(n),
                     ));
                 }
                 if r > 0 {
@@ -1950,13 +1981,38 @@ pub fn resolve_image(url: &str, root: Option<&str>) -> Option<gpui::ImageSource>
     if url.starts_with("http://") || url.starts_with("https://") {
         return Some(gpui::ImageSource::from(SharedString::from(url.to_owned())));
     }
-    let path = std::path::Path::new(url);
-    let full = if path.is_absolute() {
-        path.to_path_buf()
-    } else {
-        std::path::Path::new(root?).join(path)
-    };
-    full.is_file().then(|| gpui::ImageSource::from(full))
+    let local = url.strip_prefix("file://").unwrap_or(url);
+    // As written first, then with `%20` and the like read: a name with a
+    // space has to be written that way in a Markdown link.
+    [local.to_owned(), percent_decoded(local)]
+        .into_iter()
+        .filter_map(|name| {
+            let path = std::path::Path::new(&name);
+            if path.is_absolute() { Some(path.to_path_buf()) } else { root.map(|root| std::path::Path::new(root).join(path)) }
+        })
+        .find(|full| full.is_file())
+        .map(gpui::ImageSource::from)
+}
+
+/// `text` with its `%XX` read; one that does not parse stays as written.
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut ix = 0;
+    while ix < bytes.len() {
+        let hex = (bytes[ix] == b'%').then(|| text.get(ix + 1..ix + 3)).flatten().and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match hex {
+            Some(byte) => {
+                out.push(byte);
+                ix += 3;
+            }
+            None => {
+                out.push(bytes[ix]);
+                ix += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
 }
 
 /// The image block (docs/41 §2.3): a Raised block, radius 8, the picture
@@ -2209,17 +2265,15 @@ impl Markdown {
 /// styling. Keep the arms in sync with `span_runs` — a string added there
 /// must read here, or copies silently drop it.
 fn spans_text(spans: &[Span]) -> String {
-    spans
-        .iter()
-        .map(|span| match span {
-            Span::Text(s)
-            | Span::Code(s)
-            | Span::Bold(s)
-            | Span::Italic(s)
-            | Span::Strikethrough(s) => s.as_str(),
-            Span::Link { label, .. } | Span::CodeLink { code: label, .. } => label.as_str(),
-        })
-        .collect()
+    spans.iter().map(span_text).collect()
+}
+
+/// One span's drawn text.
+fn span_text(span: &Span) -> &str {
+    match span {
+        Span::Text(s) | Span::Code(s) | Span::Bold(s) | Span::Italic(s) | Span::Strikethrough(s) => s.as_str(),
+        Span::Link { label, .. } | Span::CodeLink { code: label, .. } => label.as_str(),
+    }
 }
 
 /// Copies the selected text out of `source` without building a view: the
@@ -2818,6 +2872,15 @@ mod tests {
         };
         assert_eq!(*level, 2);
         assert_eq!(spans, &vec![Span::Text("Section".into())]);
+    }
+
+    #[test]
+    fn a_column_asks_for_its_longest_cell() {
+        let blocks = parse_markdown("| Row | What is wrong |\n|--:|---|\n| 44 | Phone 98765 has only five digits. Confirm the full number with the dealer before the next order. |\n");
+        let Block::Table { header, rows, .. } = &blocks[0] else { panic!("a table") };
+        let widths = column_widths(header, rows, 15.0);
+        assert!(widths[0] < TABLE_MIN_COL, "a row number keeps to itself: {widths:?}");
+        assert_eq!(widths[1], TABLE_MAX_COL);
     }
 
     #[test]

@@ -482,8 +482,21 @@ impl RenderOnce for CodeView {
 /// the transcript's renderer at the answer's scale (body 16 / 26, h1 24 / 32,
 /// h2 20 / 28 with 28 above and 10 below, code blocks Raised), inline code on
 /// the 9 % overlay, padded 16 / 20 / 24 on the sheet. Not the white page.
-pub fn markdown_view(id: impl Into<ElementId>, source: impl Into<SharedString>, cx: &App) -> gpui::Div {
-    markdown_view_with(id, source, None, None, cx)
+///
+/// `host` says what the document's own pictures and links lead to.
+pub fn markdown_view(id: impl Into<ElementId>, source: impl Into<SharedString>, host: DocumentHost, cx: &App) -> gpui::Div {
+    markdown_view_with(id, source, None, None, host, cx)
+}
+
+/// Where a rendered document's links and pictures lead. The default has
+/// neither: a link does nothing, and a relative picture says it is missing.
+#[derive(Clone, Default)]
+pub struct DocumentHost {
+    /// The folder the document is in, which its relative pictures are
+    /// beside.
+    pub image_root: Option<SharedString>,
+    /// Opens a link the person clicks.
+    pub on_link: Option<crate::transcript::LinkHandler>,
 }
 
 /// [`markdown_view`] that selects (harness docs/90 10.1, F-039): a drag,
@@ -498,9 +511,10 @@ pub fn selectable_markdown_view(
     source: impl Into<SharedString>,
     selection: Option<&crate::transcript::MessageSelection>,
     on_span: impl Fn(crate::transcript::SpanEvent, &mut gpui::Window, &mut App) + 'static,
+    host: DocumentHost,
     cx: &App,
 ) -> gpui::Div {
-    markdown_view_with(id, source, selection, Some(std::rc::Rc::new(on_span)), cx)
+    markdown_view_with(id, source, selection, Some(std::rc::Rc::new(on_span)), host, cx)
 }
 
 fn markdown_view_with(
@@ -508,6 +522,7 @@ fn markdown_view_with(
     source: impl Into<SharedString>,
     selection: Option<&crate::transcript::MessageSelection>,
     on_span: Option<crate::transcript::SpanHandler>,
+    host: DocumentHost,
     cx: &App,
 ) -> gpui::Div {
     let p = cx.aui().colors;
@@ -519,7 +534,10 @@ fn markdown_view_with(
         role: TextRole::Read,
         paragraph_gap: 16.0,
     };
-    let mut md = crate::transcript::markdown(id, source, style).settled(true).commonmark_breaks(true);
+    let mut md = crate::transcript::markdown(id, source, style).settled(true).commonmark_breaks(true).image_root(host.image_root);
+    if let Some(on_link) = host.on_link {
+        md = md.on_link(move |target, window, cx| on_link(target, window, cx));
+    }
     if let Some(on_span) = on_span {
         md = md.span_selection(selection).on_span_event(move |event, window, cx| on_span(event, window, cx));
     }
@@ -643,9 +661,9 @@ mod tests {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
                 let got = self.got.clone();
                 let view = if self.selectable {
-                    super::super::selectable_markdown_view("md", SOURCE, None, move |event, _, _| got.borrow_mut().push(event), cx)
+                    super::super::selectable_markdown_view("md", SOURCE, None, move |event, _, _| got.borrow_mut().push(event), super::super::DocumentHost::default(), cx)
                 } else {
-                    super::super::markdown_view("md", SOURCE, cx)
+                    super::super::markdown_view("md", SOURCE, super::super::DocumentHost::default(), cx)
                 };
                 div().w(px(600.0)).child(view)
             }

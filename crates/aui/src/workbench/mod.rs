@@ -48,7 +48,7 @@ pub use changes::{
     DiffBody, DiffQuote, DiffSide, PrState, CHANGE_FOLDER_MIN_WIDTH,
 };
 pub use line_select::{clamp_lines, line_bar_top, line_quote_bar, line_range, line_selection_bar, press_range, selected_lines, LineSelectGeometry, LineSpan, SelectLinesHandler};
-pub use code_view::{code_skeleton, code_view, markdown_view, reveal_top_row, selectable_markdown_view, CodeView, REVEAL_LEAD_LINES};
+pub use code_view::{code_skeleton, code_view, markdown_view, reveal_top_row, selectable_markdown_view, CodeView, DocumentHost, REVEAL_LEAD_LINES};
 pub use output_view::{group_thousands, image_facts, image_missing, image_view, output_fetching, output_title, output_view, OutputView, OUTPUT_LINE_CAP};
 pub use page::{
     address_field_frame, address_frame, agent_pill, annotate_outline, annotate_pin, no_page_state, notes_panel, notes_panel_with, NotePick, page_address, page_error_state,
