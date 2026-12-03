@@ -99,9 +99,24 @@ impl Default for ManualClock {
     }
 }
 
-/// The duration label of a finished block: `6.2 s`, or `3.2 s · exit 1`.
+/// Whole seconds, then minutes, then hours: `12 s`, `4m 09s`, `1h 02m`.
+fn whole_elapsed(elapsed: Duration) -> String {
+    let secs = elapsed.as_secs();
+    match secs {
+        0..=59 => format!("{secs} s"),
+        60..=3599 => format!("{}m {:02}s", secs / 60, secs % 60),
+        _ => format!("{}h {:02}m", secs / 3600, secs % 3600 / 60),
+    }
+}
+
+/// The duration label of a finished block: `6.2 s`, or `3.2 s · exit 1`; a
+/// minute or more reads as the live block's does.
 pub fn finished_label(elapsed: Duration, exit: i32) -> String {
-    let secs = format!("{:.*} s", FINISHED_DECIMALS, elapsed.as_secs_f64());
+    let secs = if elapsed.as_secs() >= 60 {
+        whole_elapsed(elapsed)
+    } else {
+        format!("{:.*} s", FINISHED_DECIMALS, elapsed.as_secs_f64())
+    };
     if exit == 0 {
         secs
     } else {
@@ -109,9 +124,10 @@ pub fn finished_label(elapsed: Duration, exit: i32) -> String {
     }
 }
 
-/// The duration label of the live block: whole seconds, `12 s`.
+/// The duration label of the live block: `12 s`, and for a server left
+/// running `4m 09s`, then `1h 02m`.
 pub fn live_label(elapsed: Duration) -> String {
-    format!("{} s", elapsed.as_secs())
+    whole_elapsed(elapsed)
 }
 
 /// Where in a command's life cycle the stream currently is.
@@ -588,6 +604,15 @@ mod tests {
     fn parser() -> (BlockParser, ManualClock) {
         let clock = ManualClock::new(Instant::now());
         (BlockParser::with_clock(clock.clone()), clock)
+    }
+
+    /// A server left running for an hour read "3369 s".
+    #[test]
+    fn a_long_run_reads_in_minutes_and_hours() {
+        let label = |secs| live_label(Duration::from_secs(secs));
+        assert_eq!([label(12), label(59), label(249), label(3369), label(3720)], ["12 s", "59 s", "4m 09s", "56m 09s", "1h 02m"]);
+        assert_eq!(finished_label(Duration::from_millis(6200), 0), "6.2 s");
+        assert_eq!(finished_label(Duration::from_secs(134), 1), "2m 14s \u{b7} exit 1");
     }
 
     fn a() -> &'static [u8] {
