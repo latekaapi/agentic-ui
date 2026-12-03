@@ -1954,10 +1954,18 @@ impl RenderOnce for WebviewPane {
                                 // the webview follows the pane because the pane
                                 // measures itself every prepaint.
                                 if state.laid_out(bounds, clip) {
-                                    // The panel's preview tile is drawn from
-                                    // this box, so a resize — the first layout
-                                    // included — needs one more frame.
-                                    cx.notify();
+                                    // The nav row and the panel's preview
+                                    // tile are drawn from this box, so a
+                                    // resize — the first layout included —
+                                    // needs one more frame. Asked for once
+                                    // this one is drawn: gpui drops a redraw
+                                    // asked for while it draws, which left the
+                                    // row in its narrow form after the pane
+                                    // was maximised.
+                                    let state = cx.weak_entity();
+                                    window.on_next_frame(move |_, cx| {
+                                        let _ = state.update(cx, |_, cx| cx.notify());
+                                    });
                                 }
                             });
                         }
