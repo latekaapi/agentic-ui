@@ -2445,7 +2445,7 @@ impl gpui::RenderOnce for TerminalGrid {
             .child(lines)
             .child(cursor_el)
             .child(overlay)
-            .child(layout_probe(&self.session, advance, line_height));
+            .child(layout_probe(&self.session, &focus, advance, line_height));
         div()
             .id(grid_id)
             .relative()
@@ -2973,17 +2973,66 @@ fn grid_key(
         }
         return;
     }
-    let Some(input) = map_keystroke(key) else { return };
-    let modifiers = KeyModifiers {
-        shift: mods.shift,
-        alt: mods.alt,
-        ctrl: mods.control,
-        meta: mods.platform,
+    let sent = match grid_press(&event.keystroke) {
+        Press::Typed | Press::NotOurs => return,
+        Press::Characters(text) => text.into_bytes(),
+        Press::Key(input) => {
+            let modifiers = KeyModifiers { shift: mods.shift, alt: mods.alt, ctrl: mods.control, meta: false };
+            encode(&input, &modifiers, &session.read(cx).key_modes(), option_as_meta)
+        }
     };
-    session.update(cx, |session, _| {
-        let modes = session.key_modes();
-        session.write(&encode(&input, &modifiers, &modes, option_as_meta));
-    });
+    session.read(cx).write(&sent);
+    // Written here: the input handler below must not write it again, as it
+    // does for a held key.
+    cx.stop_propagation();
+}
+
+/// What one key press is to the terminal.
+#[derive(Debug, PartialEq)]
+enum Press {
+    /// Text. It arrives through the input handler ([`GridInput`]) as the
+    /// characters typed, not the key's name: a dead key, an input method and
+    /// text another app types are right only there.
+    Typed,
+    /// Characters that take the Option key on this keyboard ("#" on a
+    /// British one, "@" and "[" on a German one), never Meta.
+    Characters(String),
+    /// A key, or a letter held with Control or Option.
+    Key(crate::keys::KeyInput),
+    /// A Command chord the terminal has no use for.
+    NotOurs,
+}
+
+fn grid_press(keystroke: &gpui::Keystroke) -> Press {
+    use crate::keys::KeyInput;
+    let mods = &keystroke.modifiers;
+    let key = keystroke.key.as_str();
+    if mods.platform {
+        // What a Mac's text fields do, in the line editor's own keys: to the
+        // line's start, to its end, and delete back to its start.
+        let line = match key {
+            "left" => "\x01",
+            "right" => "\x05",
+            "backspace" => "\x15",
+            _ => return Press::NotOurs,
+        };
+        return if mods.control || mods.alt { Press::NotOurs } else { Press::Characters(line.to_owned()) };
+    }
+    let Some(input) = map_keystroke(key) else { return Press::NotOurs };
+    if !matches!(input, KeyInput::Text(_)) || mods.control {
+        return Press::Key(input);
+    }
+    if !mods.alt {
+        return Press::Typed;
+    }
+    // On an American keyboard Option makes no ASCII character, so Option with
+    // a letter is Meta, as the shell's word keys want.
+    match keystroke.key_char.as_deref() {
+        Some(typed) if typed != key && !typed.eq_ignore_ascii_case(key) && typed.len() == 1 && typed.bytes().all(|b| b.is_ascii_graphic()) => {
+            Press::Characters(typed.to_owned())
+        }
+        _ => Press::Key(input),
+    }
 }
 
 /// Maps a gpui key name onto the encoder. Single characters pass through as
@@ -3029,11 +3078,12 @@ fn map_keystroke(key: &str) -> Option<crate::keys::KeyInput> {
 /// and the poll timer picks that up.
 fn layout_probe(
     session: &gpui::Entity<TerminalSession>,
+    focus: &gpui::FocusHandle,
     advance: f32,
     line_height: f32,
 ) -> impl gpui::IntoElement {
     use gpui::prelude::*;
-    let session = session.clone();
+    let (session, input, focus) = (session.clone(), session.clone(), focus.clone());
     gpui::canvas(
         move |bounds: gpui::Bounds<gpui::Pixels>, _: &mut gpui::Window, cx: &mut gpui::App| {
             if advance <= 0.0 || line_height <= 0.0 {
@@ -3046,7 +3096,9 @@ fn layout_probe(
             let metrics = CellMetrics { advance, line_height };
             session.update(cx, |session, _| session.note_layout(bounds, metrics, cols, rows));
         },
-        |_, _: (), _, _| {},
+        move |bounds, _: (), window: &mut gpui::Window, cx: &mut gpui::App| {
+            window.handle_input(&focus, GridInput(gpui::ElementInputHandler::new(bounds, input)), cx);
+        },
     )
     .absolute()
     .size_full()
@@ -3056,14 +3108,86 @@ fn layout_probe(
 // IME: the session implements gpui's input handler contract.
 // ---------------------------------------------------------------------------
 //
-// TODO(L1): registering the handler with `window.handle_input` needs the
-// element's bounds, which only exist in a stateful element's paint phase —
-// `ElementInputHandler::new` takes them as an argument, and a stateless
-// `RenderOnce` render never has them. So the grid wires typed input through
-// `on_key_down` (above) while the session below already implements the full
-// `EntityInputHandler` contract, including marked text: a stateful host
-// element can register it, and the snapshot draws marked text at the cursor
-// either way.
+// The layout probe registers it for the focused grid, so typed text arrives
+// as text: what an input method composed, an accent after its dead key, and
+// characters another app typed. Keys still go through `on_key_down` (above).
+
+/// gpui's own handler for an entity, with a held key repeating as it does in
+/// every terminal instead of offering its accents.
+struct GridInput(gpui::ElementInputHandler<TerminalSession>);
+
+impl gpui::InputHandler for GridInput {
+    fn selected_text_range(&mut self, ignore_disabled: bool, window: &mut gpui::Window, cx: &mut gpui::App) -> Option<gpui::UTF16Selection> {
+        self.0.selected_text_range(ignore_disabled, window, cx)
+    }
+
+    fn marked_text_range(&mut self, window: &mut gpui::Window, cx: &mut gpui::App) -> Option<std::ops::Range<usize>> {
+        self.0.marked_text_range(window, cx)
+    }
+
+    fn text_for_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        adjusted: &mut Option<std::ops::Range<usize>>,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> Option<String> {
+        self.0.text_for_range(range, adjusted, window, cx)
+    }
+
+    fn replace_text_in_range(&mut self, range: Option<std::ops::Range<usize>>, text: &str, window: &mut gpui::Window, cx: &mut gpui::App) {
+        self.0.replace_text_in_range(range, text, window, cx);
+    }
+
+    fn replace_and_mark_text_in_range(
+        &mut self,
+        range: Option<std::ops::Range<usize>>,
+        text: &str,
+        selected: Option<std::ops::Range<usize>>,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) {
+        self.0.replace_and_mark_text_in_range(range, text, selected, window, cx);
+    }
+
+    fn unmark_text(&mut self, window: &mut gpui::Window, cx: &mut gpui::App) {
+        self.0.unmark_text(window, cx);
+    }
+
+    fn bounds_for_range(&mut self, range: std::ops::Range<usize>, window: &mut gpui::Window, cx: &mut gpui::App) -> Option<gpui::Bounds<gpui::Pixels>> {
+        self.0.bounds_for_range(range, window, cx)
+    }
+
+    fn character_index_for_point(&mut self, point: gpui::Point<gpui::Pixels>, window: &mut gpui::Window, cx: &mut gpui::App) -> Option<usize> {
+        self.0.character_index_for_point(point, window, cx)
+    }
+
+    fn prefers_ime_for_printable_keys(&mut self, _: &mut gpui::Window, _: &mut gpui::App) -> bool {
+        true
+    }
+
+    fn apple_press_and_hold_enabled(&mut self) -> bool {
+        false
+    }
+}
+
+impl TerminalSession {
+    /// Text typed into the grid, whatever was being composed replaced by it.
+    fn type_text(&self, text: &str) {
+        if self.marked.lock().unwrap().take().is_some() {
+            self.bump_snapshot();
+        }
+        if !text.is_empty() {
+            self.write(text.as_bytes());
+        }
+    }
+
+    /// Text being composed, drawn at the cursor; none ends the composing.
+    fn mark_text(&self, text: &str) {
+        *self.marked.lock().unwrap() = (!text.is_empty()).then(|| text.to_owned());
+        self.bump_snapshot();
+    }
+}
 
 impl gpui::EntityInputHandler for TerminalSession {
     fn text_for_range(
@@ -3083,7 +3207,9 @@ impl gpui::EntityInputHandler for TerminalSession {
         _window: &mut gpui::Window,
         _cx: &mut gpui::Context<Self>,
     ) -> Option<gpui::UTF16Selection> {
-        None
+        // An insertion point: an input method composes only where there is
+        // one. Where in the program's screen it stands is the program's.
+        Some(gpui::UTF16Selection { range: 0..0, reversed: false })
     }
 
     fn marked_text_range(
@@ -3091,14 +3217,14 @@ impl gpui::EntityInputHandler for TerminalSession {
         _window: &mut gpui::Window,
         _cx: &mut gpui::Context<Self>,
     ) -> Option<std::ops::Range<usize>> {
-        self.marked.lock().unwrap().as_ref().map(|text| 0..text.len())
+        self.marked.lock().unwrap().as_ref().map(|text| 0..text.encode_utf16().count())
     }
 
     fn unmark_text(&mut self, _window: &mut gpui::Window, _cx: &mut gpui::Context<Self>) {
         // Commit: the marked text goes to the program as typed text.
-        if let Some(text) = self.marked.lock().unwrap().take() {
-            self.bump_snapshot();
-            self.write(text.as_bytes());
+        let marked = self.marked.lock().unwrap().clone();
+        if let Some(text) = marked {
+            self.type_text(&text);
         }
     }
 
@@ -3109,7 +3235,7 @@ impl gpui::EntityInputHandler for TerminalSession {
         _window: &mut gpui::Window,
         _cx: &mut gpui::Context<Self>,
     ) {
-        self.write(text.as_bytes());
+        self.type_text(text);
     }
 
     fn replace_and_mark_text_in_range(
@@ -3118,20 +3244,27 @@ impl gpui::EntityInputHandler for TerminalSession {
         new_text: &str,
         _new_selected_range: Option<std::ops::Range<usize>>,
         _window: &mut gpui::Window,
-        _cx: &mut gpui::Context<Self>,
+        cx: &mut gpui::Context<Self>,
     ) {
-        *self.marked.lock().unwrap() = Some(new_text.to_string());
-        self.bump_snapshot();
+        self.mark_text(new_text);
+        cx.notify();
     }
 
     fn bounds_for_range(
         &mut self,
         _range_utf16: std::ops::Range<usize>,
-        _element_bounds: gpui::Bounds<gpui::Pixels>,
+        element_bounds: gpui::Bounds<gpui::Pixels>,
         _window: &mut gpui::Window,
         _cx: &mut gpui::Context<Self>,
     ) -> Option<gpui::Bounds<gpui::Pixels>> {
-        None
+        // The cursor's cell: where the input method's list opens.
+        let metrics = (*self.metrics.lock().unwrap())?;
+        let cursor = self.with_term(|t| t.grid().cursor.point);
+        let at = gpui::point(
+            element_bounds.origin.x + gpui::px(cursor.column.0 as f32 * metrics.advance),
+            element_bounds.origin.y + gpui::px(cursor.line.0.max(0) as f32 * metrics.line_height),
+        );
+        Some(gpui::Bounds::new(at, gpui::size(gpui::px(metrics.advance), gpui::px(metrics.line_height))))
     }
 
     fn character_index_for_point(
@@ -4894,6 +5027,62 @@ mod tests {
         // Above and below clamp to the edge rows.
         assert_eq!(at(100.0 + 3.0 * advance, 49.0), Some((3, 0)));
         assert_eq!(at(100.0 + 3.0 * advance, 500.0), Some((3, 4)));
+    }
+
+    fn press(key: &str, typed: Option<&str>, set: impl FnOnce(&mut gpui::Modifiers)) -> Press {
+        let mut keystroke = gpui::Keystroke { key: key.into(), key_char: typed.map(str::to_owned), ..Default::default() };
+        set(&mut keystroke.modifiers);
+        grid_press(&keystroke)
+    }
+
+    /// Text is the input handler's; a key, Control and Meta are the encoder's;
+    /// a character that takes Option on this keyboard is that character.
+    #[test]
+    fn a_press_is_text_a_key_or_a_character_option_makes() {
+        use crate::keys::{KeyInput, SpecialKey};
+        assert_eq!(press("a", Some("a"), |_| {}), Press::Typed);
+        assert_eq!(press("a", Some("A"), |m| m.shift = true), Press::Typed);
+        assert_eq!(press("space", Some(" "), |_| {}), Press::Typed);
+        assert_eq!(press("enter", Some("\n"), |_| {}), Press::Key(KeyInput::Key(SpecialKey::Enter)));
+        assert_eq!(press("c", None, |m| m.control = true), Press::Key(KeyInput::Text('c')));
+        // An American Option+B is the shell's word back; a British Option+3 is "#".
+        assert_eq!(press("b", Some("\u{222b}"), |m| m.alt = true), Press::Key(KeyInput::Text('b')));
+        assert_eq!(press("3", Some("#"), |m| m.alt = true), Press::Characters("#".into()));
+        assert_eq!(press("l", Some("@"), |m| m.alt = true), Press::Characters("@".into()));
+        // Command is never typed.
+        assert_eq!(press("k", Some("k"), |m| m.platform = true), Press::NotOurs);
+        assert_eq!(press("left", None, |m| m.platform = true), Press::Characters("\u{1}".into()));
+    }
+
+    /// An accent after its dead key, and an input method: what was composing
+    /// is replaced by what was chosen, and an empty one ends it.
+    #[test]
+    fn composed_text_is_written_once() {
+        struct Tap(Arc<Mutex<Vec<Vec<u8>>>>);
+        impl TerminalBackend for Tap {
+            fn spawn(&mut self, _shell: &str, _cwd: &Path) -> std::io::Result<()> {
+                Ok(())
+            }
+            fn write(&mut self, bytes: &[u8]) {
+                self.0.lock().unwrap().push(bytes.to_vec());
+            }
+            fn resize(&mut self, _cols: u16, _rows: u16) {}
+            fn poll(&mut self) -> Vec<TermEvent> {
+                Vec::new()
+            }
+        }
+        let writes = Arc::new(Mutex::new(Vec::new()));
+        let backend = Tap(writes.clone());
+        let session = TerminalSession::new(Box::new(backend), 20, 5);
+        session.mark_text("\u{b4}");
+        assert_eq!(session.marked_text().as_deref(), Some("\u{b4}"));
+        assert!(writes.lock().unwrap().is_empty(), "nothing is sent while it composes");
+        session.type_text("\u{e9}");
+        assert_eq!(session.marked_text(), None);
+        assert_eq!(writes.lock().unwrap().concat(), "\u{e9}".as_bytes());
+        session.mark_text("k");
+        session.mark_text("");
+        assert_eq!(session.marked_text(), None);
     }
 
     /// D15: the element takes its focus handle from the caller and holds it
