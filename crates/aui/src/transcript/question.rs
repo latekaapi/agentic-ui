@@ -270,13 +270,13 @@ impl QuestionCard {
     }
 }
 
-/// `12 s`, `2 m 05 s` — how the countdown pill spells what is left.
+/// `12 s`, `2m 05s` — how the countdown pill spells what is left.
 fn countdown_label(remaining_ms: u64) -> String {
     let seconds = remaining_ms / 1000;
     if seconds < 60 {
         format!("Auto-resolves in {seconds} s")
     } else {
-        format!("Auto-resolves in {} m {:02} s", seconds / 60, seconds % 60)
+        format!("Auto-resolves in {}", super::tool_card::past_a_minute(seconds))
     }
 }
 

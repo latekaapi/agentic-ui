@@ -54,7 +54,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         .gap(px(BLOCK_GAP))
         .child(activity_group("card33-live", live_steps(), "Running tests", "38 s", ActivityState::Working).open(current[0]).on_toggle(toggle(0)))
         .child(
-            activity_group("card33-done", done, "Ran 3 commands", "1 m 04 s", ActivityState::Done)
+            activity_group("card33-done", done, "Ran 3 commands", "1m 04s", ActivityState::Done)
                 .detail("· read 2 files · edited 1 file")
                 .open(current[1])
                 .on_toggle(toggle(1)),

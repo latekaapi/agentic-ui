@@ -60,7 +60,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .w_full()
         .child(
             div().mb(px(SUMMARY_GAP)).child(
-                summary_card("card38-summary", "Done · address validation tightened", "4 m 12 s · $0.31")
+                summary_card("card38-summary", "Done · address validation tightened", "4m 12s · $0.31")
                     .files(vec![
                         file("src/checkout/validators.ts", ChangeKind::Modified, 8, 3),
                         file("src/checkout/validators.test.ts", ChangeKind::Added, 41, 0),
