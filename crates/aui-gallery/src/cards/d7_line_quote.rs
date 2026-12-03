@@ -197,7 +197,7 @@ pub fn build_md_comment(window: &mut Window, cx: &mut App) -> AnyElement {
             s.held = s.session.apply(held, &event);
             cx.notify();
         })
-    }, cx);
+    }, Default::default(), cx);
     let bar = selection_bar("md-c-bar", held.is_some(), |_, _, _| {}, Some(|_: &ClickEvent, _: &mut Window, _: &mut App| {}), window, cx);
     let preview = div()
         .relative()

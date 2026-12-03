@@ -168,7 +168,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     );
     let md = screen(
         "Preview · Markdown",
-        div().id("d6-md-scroll").size_full().overflow_y_scroll().child(markdown_view("d6-md", MD, cx)),
+        div().id("d6-md-scroll").size_full().overflow_y_scroll().child(markdown_view("d6-md", MD, Default::default(), cx)),
         v_flex().child(tab_header("d6-md-row-tabs", "Files", Some("CLAUDE.md"), cx)).child(pushed_row("d6-md-row", "CLAUDE.md").action(pane_action("d6-md-ext", IconName::External, "Open in default app"))),
         cx,
     );
