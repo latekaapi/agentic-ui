@@ -916,6 +916,8 @@ impl RenderOnce for Composer {
         let plus_turn = spring_phase((id.clone(), "plus"), self.plus_open, SpringKind::Swap, window, cx);
         let plus = icon_button((id.clone(), "plus"), IconName::Plus)
             .accessibility_label("Attach or add")
+            // Its tooltip would sit on the open menu.
+            .menu_open(self.plus_open)
             .on_click(emit(ComposerIntent::TogglePlus));
         // The flat box's `＋` is a ghost icon button inside it, at the left.
         let plus = if raised { plus.ghost() } else { plus };
