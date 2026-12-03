@@ -404,11 +404,12 @@ pub struct AgentLine {
     input: Entity<TextareaState>,
     on_intent: Option<LineHandler>,
     compact: bool,
+    expandable: bool,
 }
 
 /// The `⌘J` line: one 48 px row (a card for `Ask` and `Approval`).
 pub fn agent_line(id: impl Into<ElementId>, state: &LineState, input: &Entity<TextareaState>) -> AgentLine {
-    AgentLine { id: id.into(), state: state.clone(), input: input.clone(), on_intent: None, compact: false }
+    AgentLine { id: id.into(), state: state.clone(), input: input.clone(), on_intent: None, compact: false, expandable: true }
 }
 
 /// The approval card's height for `data`, compact or not: a host opens its
@@ -496,6 +497,13 @@ impl AgentLine {
         self
     }
 
+    /// Whether the line grows into a card here. Without one it has no
+    /// "Expand": a session's own page has its chat beside it already.
+    pub fn expandable(mut self, expandable: bool) -> Self {
+        self.expandable = expandable;
+        self
+    }
+
     /// Intent handler; every [`LineIntent`] variant reports here.
     pub fn on_intent(mut self, f: impl Fn(LineIntent, &mut Window, &mut App) + 'static) -> Self {
         self.on_intent = Some(Rc::new(f));
@@ -543,6 +551,7 @@ impl RenderOnce for AgentLine {
         let p = cx.aui().colors;
         let id = self.id.clone();
         let handler = self.on_intent.clone();
+        let expand = self.expandable.then(|| expand_button(&id, handler.clone()).into_any_element());
         match &self.state {
             LineState::Ask { text, chips, site_actions } => {
                 ask_card(&id, text, chips, site_actions, &self.input, handler, cx).into_any_element()
@@ -552,7 +561,7 @@ impl RenderOnce for AgentLine {
                 let take_over = button((id.clone(), "take-over"), "Take over")
                     .when(!self.compact, |b| b.trailing(kbd("⌘.")))
                     .on_click(click(handler.clone(), LineIntent::TakeOver));
-                work_row(&id, *face, div().child(status.clone()), vec![take_over.into_any_element()], handler, &p)
+                work_row(&id, *face, div().child(status.clone()), vec![take_over.into_any_element()], expand, &p)
                     .into_any_element()
             }
             LineState::YouDrive => {
@@ -563,7 +572,7 @@ impl RenderOnce for AgentLine {
                     .gap(px(0.0))
                     .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child("You're driving"))
                     .child(div().ui(TextRole::Caption).text_color(p.fg_muted).child("The agent is waiting"));
-                work_row(&id, TaskFace::Paused, label, vec![hand_back.into_any_element()], handler, &p)
+                work_row(&id, TaskFace::Paused, label, vec![hand_back.into_any_element()], expand, &p)
                     .into_any_element()
             }
             LineState::NeedsYou { text, note } => {
@@ -592,14 +601,14 @@ impl RenderOnce for AgentLine {
                         .border_color(p.line_strong)
                         .shadow(p.floating_shadow())
                         .child(h_flex().w_full().items_start().child(div().flex_none().w(px(NEEDS_YOU_FACE_W)).child(task_face(TaskFace::NeedsYou))).child(words))
-                        .child(h_flex().w_full().gap(px(ROW_GAP)).child(div().flex_1()).child(stop).child(done).child(expand_button(&id, handler)))
+                        .child(h_flex().w_full().gap(px(ROW_GAP)).child(div().flex_1()).child(stop).child(done).children(expand))
                         .into_any_element();
                 }
                 let label = v_flex()
                     .min_w(px(0.0))
                     .child(div().truncate().child(needs_you_words(text)))
                     .children(note.clone().map(|note| div().truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(note)));
-                work_row(&id, TaskFace::NeedsYou, label, vec![stop.into_any_element(), done.into_any_element()], handler, &p)
+                work_row(&id, TaskFace::NeedsYou, label, vec![stop.into_any_element(), done.into_any_element()], expand, &p)
                     .into_any_element()
             }
             LineState::Approval(data) => approval_card(&id, data, self.compact, handler, window, cx).into_any_element(),
@@ -649,7 +658,7 @@ fn work_row(
     face: TaskFace,
     label: impl IntoElement,
     actions: Vec<gpui::AnyElement>,
-    handler: Option<LineHandler>,
+    expand: Option<gpui::AnyElement>,
     p: &aui_tokens::Palette,
 ) -> gpui::Stateful<gpui::Div> {
     h_flex()
@@ -670,7 +679,7 @@ fn work_row(
         .child(task_face(face))
         .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body).text_color(p.ink).child(label))
         .children(actions)
-        .child(expand_button(id, handler))
+        .children(expand)
 }
 
 /// The `Ask` card: the 48 px input row, then the chip row and the site
