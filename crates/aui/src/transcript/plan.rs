@@ -99,6 +99,16 @@ impl PlanCard {
     }
 }
 
+/// The tag in the card's header: the mode while a decision is open, then what
+/// was decided, since the buttons are gone by then.
+fn state_tag(state: PlanState) -> &'static str {
+    match state {
+        PlanState::Proposed | PlanState::Editing => "Plan mode",
+        PlanState::Accepted => "Accepted",
+        PlanState::Rejected => "Rejected",
+    }
+}
+
 impl RenderOnce for PlanCard {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
@@ -153,7 +163,7 @@ impl RenderOnce for PlanCard {
                     .py(px(HEAD_PAD_Y))
                     .px(px(HEAD_PAD_X))
                     .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body).semibold().text_color(p.ink).child("Proposed plan"))
-                    .child(div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.line).ui(TextRole::Caption).text_color(p.fg_muted).child("Plan mode")),
+                    .child(div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.line).ui(TextRole::Caption).text_color(p.fg_muted).child(state_tag(self.state))),
             )
             .child(list);
 
