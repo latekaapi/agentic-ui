@@ -525,6 +525,7 @@ impl RenderOnce for QuestionCard {
         let hint: SharedString = self.hint.clone().unwrap_or_else(|| match (under, over, min, max) {
             (true, _, Some(min), _) => SharedString::from(format!("Pick at least {min}")),
             (_, true, _, Some(max)) => SharedString::from(format!("Pick at most {max}")),
+            _ if self.options.is_empty() => SharedString::from(format!("⏎ {advance}")),
             _ if self.multi => SharedString::from(format!("↑↓ move · space pick · ⏎ {advance}")),
             _ => SharedString::from(format!("↑↓ move · ⏎ {advance}")),
         });
@@ -542,12 +543,16 @@ impl RenderOnce for QuestionCard {
         if let Some(on_skip) = self.on_skip {
             foot = foot.child(control((id.clone(), "skip"), "Skip", ControlKind::Text, &p).on_click(move |e, w, cx| on_skip(e, w, cx)));
         }
+        // Nothing to pick: the words are the answer, and the primary sends them.
+        let typed = self.options.is_empty().then(|| self.on_clarify.take()).flatten();
         if let Some(on_clarify) = self.on_clarify {
             foot = foot.child(control((id.clone(), "clarify"), "Explain instead", ControlKind::Secondary, &p).on_click(move |e, w, cx| on_clarify(e, w, cx)));
         }
         let mut confirm = control((id.clone(), "continue"), if last { "Continue" } else { "Next" }, ControlKind::Primary, &p);
         if under || over {
             confirm = confirm.opacity(0.4).cursor_default();
+        } else if let Some(on_clarify) = typed {
+            confirm = confirm.on_click(move |e, w, cx| on_clarify(e, w, cx));
         } else if let Some(on_answer) = self.on_answer {
             confirm = confirm.on_click(move |_, w, cx| on_answer(answer.clone(), w, cx));
         }

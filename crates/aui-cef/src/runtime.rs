@@ -318,18 +318,35 @@ pub fn warm_up_soon() {
     });
 }
 
-/// Closes every page, pumps until they are gone (at most `budget`), then shuts
-/// CEF down. Safe to call when CEF never started.
-pub fn shutdown(budget: Duration) {
+/// The longest [`shutdown`] waits for pages, however steadily they close.
+const CLOSE_CAP: Duration = Duration::from_secs(15);
+
+/// Closes every page, pumps until they are gone, then shuts CEF down. It gives
+/// up when no page has closed for `budget`, or after 15 s in all.
+///
+/// `false` when pages were still open then: shutting CEF down under a live
+/// page reads freed memory (129 pages, live, 3 Dec 2026), so it is left
+/// running and the host must end the process at once, with `_exit`, not by
+/// returning. `true` when CEF shut down, or never started.
+pub fn shutdown(budget: Duration) -> bool {
     if state() != State::Ready {
-        return;
+        return true;
     }
     let started = Instant::now();
     crate::backend::close_all();
-    let deadline = started + budget;
-    while crate::backend::open_count() > 0 && Instant::now() < deadline {
+    let (mut open, mut closed_at) = (crate::backend::open_count(), started);
+    while open > 0 && closed_at.elapsed() < budget && started.elapsed() < CLOSE_CAP {
         do_message_loop_work();
         std::thread::sleep(Duration::from_millis(10));
+        let left = crate::backend::open_count();
+        if left < open {
+            closed_at = Instant::now();
+        }
+        open = left;
+    }
+    if open > 0 {
+        eprintln!("aui-cef: {open} pages still open after {} ms; not shutting CEF down", started.elapsed().as_millis());
+        return false;
     }
     // Before the settle, so Chromium still runs while the profiles go.
     crate::backend::release_profiles();
@@ -344,6 +361,7 @@ pub fn shutdown(budget: Duration) {
     cef::shutdown();
     STATE.set(State::ShutDown);
     eprintln!("aui-cef: shut down in {} ms", started.elapsed().as_millis());
+    true
 }
 
 /// Entry point for the helper executable CEF launches for its renderer, GPU,
