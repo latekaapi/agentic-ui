@@ -590,6 +590,51 @@ fn flatten_until(events: &[Event], pos: &mut usize, end: &TagEnd) -> String {
     s
 }
 
+/// `[label](/a path/with spaces.ts)`, which CommonMark reads as plain text:
+/// the engine hands back its pieces, `[` at `at`. Agents write it whenever
+/// the folder has a space in its name (a Baaz worktree lives under
+/// "Application Support"), and a person read the whole address. The label,
+/// the path, the text after the `)` and the event after the link; `None`
+/// when it is anything but a rooted path on one line.
+fn spaced_path_link(events: &[Event], at: usize) -> Option<(String, String, String, usize)> {
+    let mut label = String::new();
+    let mut ix = at + 1;
+    let mut tail = loop {
+        match events.get(ix)? {
+            Event::Text(text) if text.starts_with(']') => break text[1..].to_string(),
+            Event::Text(text) | Event::Code(text) => label.push_str(text),
+            _ => return None,
+        }
+        ix += 1;
+    };
+    ix += 1;
+    let opens = |tail: &str| ["(/", "(~/", "(file:///"].iter().any(|start| tail.starts_with(start) || start.starts_with(tail));
+    loop {
+        if !opens(&tail) {
+            return None;
+        }
+        // The `)` that closes it: a path may hold a pair of its own.
+        let mut depth = 0usize;
+        for (i, c) in tail.char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 {
+                let dest = tail[1..i].trim();
+                let linked = !label.trim().is_empty() && dest.contains(' ');
+                return linked.then(|| (label, dest.to_string(), tail[i + 1..].to_string(), ix));
+            }
+        }
+        match events.get(ix)? {
+            Event::Text(text) => tail.push_str(text),
+            _ => return None,
+        }
+        ix += 1;
+    }
+}
+
 /// Collects inline fragments through the matching `end`, consuming it.
 /// `nested` counts enclosing block parsers so adversarial input flattens
 /// instead of recursing without bound.
@@ -644,6 +689,17 @@ fn inline_until(events: &[Event], pos: &mut usize, end: &TagEnd, nested: u8) -> 
                     alt: frag_text(&inner),
                     url: dest_url.to_string(),
                 });
+            }
+            Event::Text(text) if text.ends_with('[') && !text.ends_with("![") && nested <= MAX_NESTING => {
+                let Some((label, dest, rest, next)) = spaced_path_link(events, *pos) else {
+                    *pos += 1;
+                    out.extend(linkify_text(text));
+                    continue;
+                };
+                *pos = next;
+                out.extend(linkify_text(&text[..text.len() - 1]));
+                out.push(Frag::Span(Span::Link { label, target: LinkTarget::Path(dest) }));
+                out.extend(linkify_text(&rest));
             }
             Event::Text(text) => {
                 *pos += 1;
@@ -3018,6 +3074,26 @@ mod tests {
                 &LinkTarget::Path("crates/aui/src/lib.rs:12".into()),
             ]
         );
+    }
+
+    /// Live 2026-12-03: Muse's links to files in a worktree stood as raw
+    /// text, because the worktree's path has a space in it.
+    #[test]
+    fn a_link_to_a_path_with_spaces_is_a_link() {
+        let path = "/Users/me/Library/Application Support/baaz/worktrees/s-1/src/main.ts";
+        let link = |label: &str, dest: &str| Span::Link { label: label.into(), target: LinkTarget::Path(dest.into()) };
+        for label in ["src/main.ts", "`src/main.ts`"] {
+            let blocks = parse_markdown(&format!("- See [{label}]({path}:12): the new button."));
+            let Block::BulletList(items) = &blocks[0] else { panic!("{blocks:?}") };
+            assert!(items[0].spans.contains(&link("src/main.ts", &format!("{path}:12"))), "{:?}", items[0].spans);
+            assert_eq!(spans_text(&items[0].spans), "See src/main.ts: the new button.");
+        }
+        let blocks = parse_markdown("[a](/x y/(1) b.ts) and [b](/x y/c.ts)");
+        assert!(matches!(&blocks[0], Block::Paragraph(spans) if spans.contains(&link("a", "/x y/(1) b.ts")) && spans.contains(&link("b", "/x y/c.ts"))), "{blocks:?}");
+        for plain in ["an array [a](b c) call", "[x] (/a b/c.ts)", "[a](/a b", "a [list] of things"] {
+            let blocks = parse_markdown(plain);
+            assert!(matches!(&blocks[0], Block::Paragraph(spans) if spans_text(spans) == plain), "{blocks:?}");
+        }
     }
 
     #[test]
