@@ -41,6 +41,8 @@ use crate::shell::{resize_handle, RESIZE_HANDLE_W};
 /// 12 px type.
 const TAB_GAP: f32 = 7.0;
 const TAB_PAD: f32 = 12.0;
+/// The least a tab shrinks to: its mark, a few letters and its close.
+const TAB_MIN_W: f32 = 84.0;
 /// The strip frame matches the shell strip too: 6 px side padding, 2 px gaps
 /// and the 2 px ink indicator under the active tab, inset 8 px from the tab
 /// edges. (The shell strip's own numbers, kept in step with it.)
@@ -212,6 +214,7 @@ impl RenderOnce for TerminalTabs {
             .h(cx.aui().metrics.tab_strip)
             .flex_1()
             .min_w(px(0.0))
+            .overflow_hidden()
             .gap(px(STRIP_GAP))
             .px(px(STRIP_PAD))
             .on_prepaint({
@@ -224,15 +227,17 @@ impl RenderOnce for TerminalTabs {
             let active = index == self.active;
             // Hover lifts the tab's ink and shows its close: the one
             // model's ink refinement and a hover-group reveal.
-            // Tabs keep their natural width; a strip short of room clips at
-            // its edge, like the shell strip. The active tab takes the body
+            // Tabs keep their natural width while the strip has room; short
+            // of it their titles cut, so the new-tab button stays on the
+            // strip and off the hint beside it. The active tab takes the body
             // ground so it merges with the pane below; inactive tabs are
             // transparent.
             let mut el = h_flex()
                 .id(tab_id.clone())
                 .relative()
                 .h_full()
-                .flex_none()
+                .flex_shrink_1()
+                .min_w(px(TAB_MIN_W))
                 .gap(px(TAB_GAP))
                 .px(px(TAB_PAD))
                 .paint_states(StatePaint::new().tint(false).ink(if active { p.ink } else { p.fg_muted }, p.ink), &p)
@@ -254,7 +259,7 @@ impl RenderOnce for TerminalTabs {
             if let Some(provider) = tab.agent {
                 el = el.child(provider_mark(provider).size(px(TAB_MARK)));
             }
-            el = el.child(tab.title.clone());
+            el = el.child(div().min_w(px(0.0)).truncate().child(tab.title.clone()));
             if tab.busy {
                 el = el.child(div().flex_none().size(px(BUSY_DOT)).rounded_full().bg(p.ink));
             }
