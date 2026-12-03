@@ -1981,6 +1981,11 @@ pub fn resolve_image(url: &str, root: Option<&str>) -> Option<gpui::ImageSource>
     if url.starts_with("http://") || url.starts_with("https://") {
         return Some(gpui::ImageSource::from(SharedString::from(url.to_owned())));
     }
+    local_image(url, root).map(gpui::ImageSource::from)
+}
+
+/// The file an image's local `url` names, when it is there.
+fn local_image(url: &str, root: Option<&str>) -> Option<std::path::PathBuf> {
     let local = url.strip_prefix("file://").unwrap_or(url);
     // As written first, then with `%20` and the like read: a name with a
     // space has to be written that way in a Markdown link.
@@ -1991,7 +1996,6 @@ pub fn resolve_image(url: &str, root: Option<&str>) -> Option<gpui::ImageSource>
             if path.is_absolute() { Some(path.to_path_buf()) } else { root.map(|root| std::path::Path::new(root).join(path)) }
         })
         .find(|full| full.is_file())
-        .map(gpui::ImageSource::from)
 }
 
 /// `text` with its `%XX` read; one that does not parse stays as written.
@@ -2016,7 +2020,8 @@ fn percent_decoded(text: &str) -> String {
 }
 
 /// The image block (docs/41 §2.3): a Raised block, radius 8, the picture
-/// edge to edge (at most 480 tall, cover) with its caption inside in caption
+/// whole in its own shape (at most 480 tall, never larger than it is; one
+/// whose size is not known covers the width) with its caption inside in caption
 /// muted. A picture that cannot be loaded keeps the place: the file glyph,
 /// the alt text, the path in faint mono — never a broken image.
 fn image_block(id: ElementId, alt: &str, url: &str, root: Option<&str>, palette: &aui_tokens::Palette) -> gpui::AnyElement {
@@ -2045,13 +2050,18 @@ fn image_block(id: ElementId, alt: &str, url: &str, root: Option<&str>, palette:
         return missing();
     };
     let fallback = missing.clone();
-    let mut block = frame().id(id).child(
-        gpui::img(source)
-            .object_fit(gpui::ObjectFit::Cover)
-            .w_full()
-            .max_h(px(IMAGE_MAX_H))
-            .with_fallback(fallback),
-    );
+    let picture = gpui::img(source).with_fallback(fallback);
+    let size = local_image(url, root).and_then(|path| super::tool_card::picture_size(&path));
+    let mut block = frame().id(id).child(match size {
+        // The width it would have at its tallest, less where the column is
+        // narrower; its height follows, so nothing is cut off.
+        Some((w, h)) => {
+            let mut shape = div().w_full().max_w(px(w * (IMAGE_MAX_H / h).min(1.0)));
+            shape.style().aspect_ratio = Some(w / h);
+            shape.child(picture.size_full().object_fit(gpui::ObjectFit::Contain)).into_any_element()
+        }
+        None => picture.object_fit(gpui::ObjectFit::Cover).w_full().max_h(px(IMAGE_MAX_H)).into_any_element(),
+    });
     if !alt.is_empty() {
         block = block.child(
             div()
