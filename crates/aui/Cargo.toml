@@ -11,6 +11,8 @@ keywords = ["gpui", "ui", "components", "agent", "macos"]
 categories = ["gui"]
 
 [dependencies]
+# A kept picture's size, read before it is drawn (the browser card).
+image.workspace = true
 gpui.workspace = true
 gpui-kit.workspace = true
 aui-tokens.workspace = true
@@ -41,7 +43,6 @@ gpui = { workspace = true, features = ["test-support"] }
 gpui_platform = { workspace = true, features = ["test-support"] }
 aui-protocol.workspace = true
 # Only for the `minimal` example's `--screenshot`/`--screenshot-approval` flags.
-image.workspace = true
 # `benches/` (docs/51 P2 in the harness repo). No plots, no rayon.
 criterion = { version = "0.5.1", default-features = false }
 

@@ -61,11 +61,14 @@ const WEB_PAD_X: f32 = 12.0;
 const WEB_GAP: f32 = 6.0;
 const FAVICON: f32 = 14.0;
 const FAVICON_RADIUS: f32 = 3.0;
-/// The browser strip: 70 px, radius 6, margins 8 / 10; the 18 px click ring
-/// (2 px foreground, 1 px 40 % black outside); the action in a dark cap.
+/// The browser card: a kept picture whole, in its own shape, at most 220 px
+/// tall; without one a 70 px strip with the 18 px click ring (2 px
+/// foreground, 1 px 40 % black outside). Radius 6, margins 8 / 10; the
+/// action in a dark cap.
 const SHOT_MARGIN_Y: f32 = 8.0;
 const SHOT_MARGIN_X: f32 = 10.0;
 const SHOT_H: f32 = 70.0;
+const SHOT_MAX_H: f32 = 220.0;
 const SHOT_RADIUS: f32 = 6.0;
 const RING: f32 = 18.0;
 const RING_STROKE: f32 = 2.0;
@@ -617,6 +620,28 @@ fn web_body(p: &Palette, id: &ElementId, results: &[aui_protocol::WebResult], hi
 /// reduced motion holds it at: the ring fully expanded and nearly faded out.
 const RING_REST: f32 = 1.0;
 
+/// A picture file's size in pixels, read once: the card takes the picture's
+/// shape before the picture has loaded, so the transcript never jumps.
+fn shot_size(path: &std::path::Path) -> Option<(f32, f32)> {
+    static SIZES: std::sync::Mutex<std::collections::BTreeMap<std::path::PathBuf, (f32, f32)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let mut sizes = SIZES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(size) = sizes.get(path) {
+        return Some(*size);
+    }
+    let (w, h) = image::image_dimensions(path).ok().filter(|(w, h)| *w > 0 && *h > 0)?;
+    let size = (w as f32, h as f32);
+    sizes.insert(path.to_owned(), size);
+    Some(size)
+}
+
+/// How tall and wide a picture `size` is drawn: its own shape, never larger
+/// than it is, at most [`SHOT_MAX_H`] tall. The card's width clips the rest
+/// of a very wide one, which keeps its shape ([`browser_body`]).
+fn shot_box((w, h): (f32, f32)) -> (f32, f32) {
+    let scale = (SHOT_MAX_H / h).min(1.0);
+    (w * scale, h * scale)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: Option<&str>, live: bool, on_link: Option<LinkHandler>, window: &mut Window, cx: &mut App) -> impl IntoElement {
     // The ring pulses on the ease-out curve every 1.6 s — but only while the
@@ -635,6 +660,12 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
     // handler gets its path), like a web result's title does.
     let shot = screenshot.map(std::path::PathBuf::from).filter(|path| path.is_file());
     let mut tile = div().id((id.clone(), "shot")).relative();
+    let shown = shot.as_deref().and_then(shot_size).map(shot_box);
+    tile = match shown {
+        Some((w, h)) => tile.w(px(w)).max_w_full().h(px(h)),
+        None => tile.h(px(SHOT_H)),
+    };
+    let pictured = shot.is_some();
     if let (Some(path), Some(open)) = (shot.clone(), on_link) {
         let label = "Open the screenshot";
         record_ax_label(label);
@@ -643,21 +674,20 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
             open(path.to_string_lossy().into_owned(), w, cx)
         });
     }
-    div().w_full().child(
+    div().w_full().py(px(SHOT_MARGIN_Y)).px(px(SHOT_MARGIN_X)).child(
         tile
-            .my(px(SHOT_MARGIN_Y))
-            .mx(px(SHOT_MARGIN_X))
-            .h(px(SHOT_H))
             .rounded(px(SHOT_RADIUS))
             .overflow_hidden()
             .bg(p.surface_3)
-            // The page's picture when the call kept one, cropped to the
-            // strip from its top; the flat fill is the stand-in without one.
+            // The page's picture when the call kept one; the flat fill is the
+            // stand-in without one.
             .children(shot.map(|path| {
-                div().absolute().inset_0().child(gpui::img(path).object_fit(gpui::ObjectFit::Cover).size_full())
+                div().absolute().inset_0().child(gpui::img(path).object_fit(gpui::ObjectFit::Cover).rounded(px(SHOT_RADIUS)).size_full())
             }))
             .child(div().absolute().inset_0().rounded(px(SHOT_RADIUS)).border_1().border_color(p.line))
-            .child(
+            // The ring stands for a click on the stand-in. Over a real
+            // picture it pointed at nothing (seen live 2026-12-03).
+            .children((!pictured).then(|| {
                 div()
                     .absolute()
                     .left(relative(RING_X))
@@ -667,8 +697,8 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
                     .size(px(ring))
                     .rounded_full()
                     .border(px(RING_STROKE))
-                    .border_color(p.ink),
-            )
+                    .border_color(p.ink)
+            }))
             .children(caption.map(|caption| {
                 div()
                     .absolute()
