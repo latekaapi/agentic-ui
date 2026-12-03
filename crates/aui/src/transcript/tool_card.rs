@@ -620,17 +620,20 @@ fn web_body(p: &Palette, id: &ElementId, results: &[aui_protocol::WebResult], hi
 /// reduced motion holds it at: the ring fully expanded and nearly faded out.
 const RING_REST: f32 = 1.0;
 
-/// A picture file's size in pixels, read once: the card takes the picture's
-/// shape before the picture has loaded, so the transcript never jumps.
-fn shot_size(path: &std::path::Path) -> Option<(f32, f32)> {
-    static SIZES: std::sync::Mutex<std::collections::BTreeMap<std::path::PathBuf, (f32, f32)>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+/// A picture file's size in pixels, read once for as long as the file stays
+/// as it is: what draws it takes the picture's shape before the picture has
+/// loaded, so the text around it never jumps.
+pub(crate) fn picture_size(path: &std::path::Path) -> Option<(f32, f32)> {
+    type Sizes = std::collections::BTreeMap<std::path::PathBuf, (Option<std::time::SystemTime>, (f32, f32))>;
+    static SIZES: std::sync::Mutex<Sizes> = std::sync::Mutex::new(Sizes::new());
+    let written = std::fs::metadata(path).ok()?.modified().ok();
     let mut sizes = SIZES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(size) = sizes.get(path) {
+    if let Some((_, size)) = sizes.get(path).filter(|(at, _)| *at == written) {
         return Some(*size);
     }
     let (w, h) = image::image_dimensions(path).ok().filter(|(w, h)| *w > 0 && *h > 0)?;
     let size = (w as f32, h as f32);
-    sizes.insert(path.to_owned(), size);
+    sizes.insert(path.to_owned(), (written, size));
     Some(size)
 }
 
@@ -660,7 +663,7 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
     // handler gets its path), like a web result's title does.
     let shot = screenshot.map(std::path::PathBuf::from).filter(|path| path.is_file());
     let mut tile = div().id((id.clone(), "shot")).relative();
-    let shown = shot.as_deref().and_then(shot_size).map(shot_box);
+    let shown = shot.as_deref().and_then(picture_size).map(shot_box);
     tile = match shown {
         Some((w, h)) => tile.w(px(w)).max_w_full().h(px(h)),
         None => tile.h(px(SHOT_H)),
