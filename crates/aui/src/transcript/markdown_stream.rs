@@ -142,10 +142,13 @@ impl MarkdownStream {
     /// What to paint while the source is still growing: [`blocks`](Self::blocks),
     /// except that an emphasis opener the tail has not closed yet is held back
     /// (no words after it) or drawn closed (words after it), so a raw `**`
-    /// never shows at the stream tail. Once the closer arrives this is
+    /// never shows at the stream tail. A link whose address is still being
+    /// typed is drawn as the finished link. Once the closer arrives this is
     /// `blocks` again.
     pub fn live_blocks(&self) -> Vec<Block> {
-        match mend_tail(&self.source[self.tail_start..]) {
+        let tail = &self.source[self.tail_start..];
+        let linked = mend_link(tail);
+        match mend_tail(linked.as_deref().unwrap_or(tail)).or(linked) {
             Some(mended) => {
                 let mut out = self.settled.clone();
                 out.extend(parse_markdown(&mended));
@@ -332,6 +335,32 @@ fn open_emphasis(tail: &str) -> Vec<Opener> {
     openers
 }
 
+/// `tail` with a link whose address is still arriving made whole, pointing
+/// nowhere yet, or `None` when it does not end in one: `[the notes](/Users/me/…`
+/// showed as raw text and the line jumped when the `)` came (seen live
+/// 2026-12-03). An image still arriving is held back.
+fn mend_link(tail: &str) -> Option<String> {
+    let line = tail.rfind('\n').map_or(0, |at| at + 1);
+    let middle = line + tail[line..].rfind("](")?;
+    let address = &tail[middle + 2..];
+    let typing = match address.strip_prefix('<') {
+        Some(rest) => !rest.contains('>'),
+        None => !address.contains(char::is_whitespace) && address.matches('(').count() >= address.matches(')').count(),
+    };
+    // Code whose closing tick has not come yet is not a link either.
+    if !typing || tail[line..middle].matches('`').count() % 2 == 1 {
+        return None;
+    }
+    let mended = format!("{}](#)", &tail[..middle]);
+    // Only where the parser takes it: never inside code.
+    let (start, image) = Parser::new_ext(&mended, parser_options()).into_offset_iter().find_map(|(event, range)| match event {
+        Event::Start(Tag::Link { .. }) if range.end == mended.len() => Some((range.start, false)),
+        Event::Start(Tag::Image { .. }) if range.end == mended.len() => Some((range.start, true)),
+        _ => None,
+    })?;
+    Some(if image { mended[..start].to_owned() } else { mended })
+}
+
 /// `tail` with its unmatched emphasis made whole, or `None` when nothing is
 /// unmatched: markers typed at the very end with nothing after them yet are
 /// held back, and an opener with words after it is closed there, so the words
@@ -411,6 +440,21 @@ mod tests {
             at = next;
         }
         checked
+    }
+
+    /// A link reads as a link from the moment its address starts.
+    #[test]
+    fn a_half_typed_link_is_drawn_as_the_link() {
+        let live = |source: &str| MarkdownStream::from_source(source).live_blocks();
+        assert_eq!(live("- Done. [Example](/Users/me/No"), parse_markdown("- Done. [Example](#)"));
+        assert_eq!(live("See [a](x) and [b]("), parse_markdown("See [a](x) and [b](#)"));
+        assert_eq!(live("[b](<a path with"), parse_markdown("[b](#)"));
+        assert_eq!(live("See **[b](htt"), parse_markdown("See **[b](#)**"));
+        // Finished, in code, or not a link at all: as written.
+        for whole in ["See [a](x)", "See [a](x) now", "`f[0](x", "```\nf[0](x", "a](b"] {
+            assert_eq!(live(whole), parse_markdown(whole), "{whole}");
+        }
+        assert_eq!(live("Look: ![shot](img/a"), parse_markdown("Look: "));
     }
 
     const ANSWER: &str = "## Why the sidebar waited\n\n\
