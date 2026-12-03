@@ -599,9 +599,9 @@ impl QuestionOutcome {
     /// The lead-in the row shows before the chips.
     fn label(&self) -> SharedString {
         match self {
-            QuestionOutcome::Answered => "Answered".into(),
+            // Picked or written, it is the person's answer.
+            QuestionOutcome::Answered | QuestionOutcome::Clarified(_) => "Answered".into(),
             QuestionOutcome::Skipped => "You skipped the question".into(),
-            QuestionOutcome::Clarified(_) => "Clarified".into(),
             QuestionOutcome::TimedOut => "Timed out".into(),
             QuestionOutcome::Interrupted => "Not answered — stopped".into(),
         }
