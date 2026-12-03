@@ -59,7 +59,7 @@ pub fn build_leading(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .kind(DialogKind::Error)
                 .leading(mascot)
                 .body("The agent process exited before the turn finished. Your conversation is saved; restart to pick up where it left off.")
-                .detail("exit status 137 · after 4 m 12 s")
+                .detail("exit status 137 · after 4m 12s")
                 .secondary("Dismiss")
                 .primary("Restart")
                 .at_rest()

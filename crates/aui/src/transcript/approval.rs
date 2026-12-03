@@ -400,14 +400,6 @@ fn cancelled_verdict(reason: Option<&str>) -> String {
     }
 }
 
-fn duration_label(ms: u64) -> String {
-    if ms < 60_000 {
-        format!("{:.1} s", ms as f64 / 1000.0)
-    } else {
-        format!("{} m {:02} s", ms / 60_000, (ms % 60_000) / 1000)
-    }
-}
-
 impl RenderOnce for ApprovalCard {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
@@ -696,8 +688,8 @@ fn allowed_verdict(state: &ApprovalState) -> &'static str {
 /// how it exited (a tool or a file write has no exit code).
 fn allowed_tail(kind: ApprovalBodyKind, exit_code: i32, duration_ms: u64) -> String {
     match kind {
-        ApprovalBodyKind::Command => format!("· exit {exit_code} · {}", duration_label(duration_ms)),
-        ApprovalBodyKind::FileWrite | ApprovalBodyKind::Other => format!("· {}", duration_label(duration_ms)),
+        ApprovalBodyKind::Command => format!("· exit {exit_code} · {}", super::tool_card::format_duration(duration_ms)),
+        ApprovalBodyKind::FileWrite | ApprovalBodyKind::Other => format!("· {}", super::tool_card::format_duration(duration_ms)),
     }
 }
 

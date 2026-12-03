@@ -407,7 +407,7 @@ pub struct PrCheck {
     pub check: Check,
     /// Still running: a spinner instead of the ok glyph.
     pub running: bool,
-    /// What follows the name (`2 m 10 s`, `running`); empty for no detail.
+    /// What follows the name (`2m 10s`, `running`); empty for no detail.
     pub detail: SharedString,
 }
 
@@ -429,7 +429,7 @@ impl PrCheck {
         self
     }
 
-    /// `ci / unit · 2 m 10 s`.
+    /// `ci / unit · 2m 10s`.
     fn line(&self) -> SharedString {
         if self.detail.is_empty() {
             SharedString::from(self.check.label.clone())

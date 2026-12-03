@@ -229,17 +229,26 @@ impl ToolCard {
     }
 }
 
-/// `12.4 s`, `1 m 12 s`, `0.3 s`.
+/// `12.4 s`, `1m 12s`, `1h 02m`, `0.3 s`.
 ///
-/// Rounded to tenths *before* the branch: 59 999 ms reads `1 m 00 s`, not the
+/// Rounded to tenths *before* the branch: 59 999 ms reads `1m 00s`, not the
 /// `60.0 s` a raw comparison would print.
 pub fn format_duration(ms: u64) -> SharedString {
     let tenths = (ms + 50) / 100;
     if tenths >= 600 {
-        let s = tenths / 10;
-        format!("{} m {:02} s", s / 60, s % 60).into()
+        past_a_minute(tenths / 10).into()
     } else {
         format!("{}.{} s", tenths / 10, tenths % 10).into()
+    }
+}
+
+/// A minute or more, in whole seconds: `2m 14s`, then `1h 02m`. Every
+/// duration in the transcript spells it this way.
+pub(crate) fn past_a_minute(s: u64) -> String {
+    if s < 3600 {
+        format!("{}m {:02}s", s / 60, s % 60)
+    } else {
+        format!("{}h {:02}m", s / 3600, s % 3600 / 60)
     }
 }
 
@@ -852,11 +861,11 @@ mod tests {
     #[test]
     fn a_minute_and_over_prints_minutes_and_padded_seconds() {
         // Rounding decides the branch, so 59 999 ms is already a minute.
-        assert_eq!(format_duration(59_999), "1 m 00 s");
-        assert_eq!(format_duration(60_000), "1 m 00 s");
-        assert_eq!(format_duration(61_000), "1 m 01 s");
-        assert_eq!(format_duration(72_000), "1 m 12 s");
-        assert_eq!(format_duration(3_600_000), "60 m 00 s");
+        assert_eq!(format_duration(59_999), "1m 00s");
+        assert_eq!(format_duration(60_000), "1m 00s");
+        assert_eq!(format_duration(61_000), "1m 01s");
+        assert_eq!(format_duration(72_000), "1m 12s");
+        assert_eq!(format_duration(3_600_000), "1h 00m");
     }
 
     #[test]

@@ -64,7 +64,7 @@ pub struct SummaryCard {
 }
 
 /// A summary headed by `title` (`Done · address validation tightened`) with
-/// `meta` on the right (`4 m 12 s · $0.31`).
+/// `meta` on the right (`4m 12s · $0.31`).
 pub fn summary_card(id: impl Into<ElementId>, title: impl Into<SharedString>, meta: impl Into<SharedString>) -> SummaryCard {
     SummaryCard { id: id.into(), title: title.into(), meta: meta.into(), files: Vec::new(), checks: Vec::new(), on_action: None }
 }

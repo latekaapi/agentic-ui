@@ -43,13 +43,12 @@ pub fn turn_fold_summary(reads: u32, edits: u32, commands: u32) -> String {
 }
 
 /// Compact elapsed for the fold title: tenths under a minute (`12.4 s`),
-/// `2m 14s` past it. Rounds to tenths first, so 59 999 ms is already a
+/// `2m 14s` past it, `1h 02m` past an hour. Rounds to tenths first, so 59 999 ms is already a
 /// minute — the same rule as the tool card's duration.
 pub fn turn_fold_elapsed(ms: u64) -> String {
     let tenths = (ms + 50) / 100;
     if tenths >= 600 {
-        let s = tenths / 10;
-        format!("{}m {:02}s", s / 60, s % 60)
+        super::tool_card::past_a_minute(tenths / 10)
     } else if tenths >= 100 {
         // Past ten seconds a tenth is noise: whole seconds read calmer.
         format!("{} s", (ms + 500) / 1000)

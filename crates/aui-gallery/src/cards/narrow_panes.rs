@@ -91,7 +91,7 @@ pub fn build_git(_window: &mut Window, _cx: &mut App) -> AnyElement {
     ];
     let message = "Validate addresses per country and add CA/GB coverage";
     let description = vec![PrDescription::Text("Adds regression tests for US ZIP+4 and Canadian postal codes.".into())];
-    let checks = vec![pr_check("ci / unit", true).detail("2 m 10 s"), pr_check("lint", true)];
+    let checks = vec![pr_check("ci / unit", true).detail("2m 10s"), pr_check("lint", true)];
     // Each panel sits in a bounded box taller than its content, so the
     // capture proves the root fills the pane (panel ground, pinned
     // footers) instead of sizing to its content.

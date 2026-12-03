@@ -33,7 +33,7 @@ pub fn build(_window: &mut Window, _cx: &mut App) -> AnyElement {
         PrDescription::Text(".".into()),
     ];
     let checks = vec![
-        pr_check("ci / unit", true).detail("2 m 10 s"),
+        pr_check("ci / unit", true).detail("2m 10s"),
         pr_check("ci / e2e", true).running().detail("running"),
         pr_check("lint", true),
     ];
