@@ -211,7 +211,7 @@ pub fn build_setup(_window: &mut Window, cx: &mut App) -> AnyElement {
         "Install Claude Code",
         SetupStatus::Waiting("Waiting for the install to finish…".into()),
         "~ % curl -fsSL https://claude.ai/install.sh | bash",
-        "The command is typed, not run: read it, then press Enter. Baaz checks every few seconds and shows Connected here when Claude Code answers.",
+        "The command is typed, not run: read it, then press Return. Baaz checks every few seconds and shows Connected here when Claude Code answers.",
         cx,
     );
     let signin = sheet(
