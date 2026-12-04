@@ -356,22 +356,26 @@ const PAGE_GROUND: u32 = 0xFFFF_FFFF;
 /// Where a page stands in its host: origin and size, logical pixels.
 type HostRect = ((f32, f32), (f32, f32));
 
+/// Where a page no pane has laid out stands: far from any screen, so a window
+/// nobody sees never lies over the host's own.
+const NOWHERE: (f32, f32) = (-30_000.0, 0.0);
+
 thread_local! {
-    /// Where the last page with a pane of its own was put: what a page that is
+    /// The size of the last page with a pane of its own: what a page that is
     /// nowhere on screen is laid out at.
-    static LAST_RECT: std::cell::Cell<HostRect> = const { std::cell::Cell::new(((0.0, 0.0), (1024.0, 768.0))) };
+    static LAST_SIZE: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((1024.0, 768.0)) };
 }
 
 /// Where a page is laid out, and whether it shows. A page no pane has laid
 /// out has no size of its own; at one point square its document had no room
 /// and a picture of it was two pixels wide (an agent's second tab, seen live
-/// 2026-12-04). It stands hidden where the last page stood.
-fn placed_at(rect: HostRect, visible: bool, last: &std::cell::Cell<HostRect>) -> (HostRect, bool) {
+/// 2026-12-04). It stands hidden [`NOWHERE`], at the size of the last page.
+fn placed_at(rect: HostRect, visible: bool, last: &std::cell::Cell<(f32, f32)>) -> (HostRect, bool) {
     let (_, (w, h)) = rect;
     if w < 1.0 || h < 1.0 {
-        return (last.get(), false);
+        return ((NOWHERE, last.get()), false);
     }
-    last.set(rect);
+    last.set(rect.1);
     (rect, visible)
 }
 
@@ -381,7 +385,7 @@ fn place(page: &Page) {
         let s = locked(page);
         (s.parent_view.addr(), s.child_view, s.bounds, s.visible, s.corner_radius, s.holes.clone(), s.hover_zones.clone())
     };
-    let (((x, y), (w, h)), visible) = LAST_RECT.with(|last| placed_at(rect, visible, last));
+    let (((x, y), (w, h)), visible) = LAST_SIZE.with(|last| placed_at(rect, visible, last));
     // The hover zones in the page's own coordinates.
     let local_zones: Vec<f64> = zones.iter().flat_map(|[zx, zy, zw, zh]| [(zx - x) as f64, (zy - y) as f64, *zw as f64, *zh as f64]).collect();
     // The holes in the page's own coordinates.
@@ -3141,12 +3145,11 @@ mod tests {
 
     #[test]
     fn a_page_no_pane_laid_out_has_room_and_stays_hidden() {
-        let first = ((0.0, 0.0), (1024.0, 768.0));
         let pane = ((878.0, 90.0), (462.0, 800.0));
-        let last = std::cell::Cell::new(first);
-        assert_eq!(placed_at(((0.0, 0.0), (0.0, 0.0)), true, &last), (first, false));
+        let last = std::cell::Cell::new((1024.0, 768.0));
+        assert_eq!(placed_at(((0.0, 0.0), (0.0, 0.0)), true, &last), ((NOWHERE, (1024.0, 768.0)), false));
         assert_eq!(placed_at(pane, true, &last), (pane, true));
-        assert_eq!(placed_at(((0.0, 0.0), (0.0, 0.0)), true, &last), (pane, false));
+        assert_eq!(placed_at(((0.0, 0.0), (0.0, 0.0)), true, &last), ((NOWHERE, pane.1), false));
         assert_eq!(placed_at(pane, false, &last), (pane, false));
     }
 
