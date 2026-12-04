@@ -87,10 +87,14 @@ const QUOTE_INDENT: f32 = 14.0;
 const CELL_PAD_X: f32 = 14.0;
 /// Table cell vertical padding.
 const CELL_PAD_Y: f32 = 10.0;
-/// Narrowest a table column gets before the table's own horizontal scroll
-/// takes over instead of squeezing the text further. A column whose longest
-/// cell is shorter still is only as wide as that cell.
-const TABLE_MIN_COL: f32 = 96.0;
+/// Narrowest a table column of sentences gets before the table's own
+/// horizontal scroll takes over instead of squeezing the text further. A
+/// column whose longest cell is shorter still is only as wide as that cell,
+/// and none is narrower than its longest word ([`column_floors`]).
+const TABLE_MIN_COL: f32 = 140.0;
+/// The longest word a column makes room for: past it (an address, a hash) the
+/// word breaks.
+const TABLE_MAX_WORD: f32 = 240.0;
 /// What a column asks for at most: past it a cell wraps, so one long column
 /// never starves the others.
 const TABLE_MAX_COL: f32 = 420.0;
@@ -1670,9 +1674,33 @@ fn column_widths(header: &[Vec<Span>], rows: &[Vec<Vec<Span>>], size: f32) -> Ve
     widths
 }
 
+/// The width each column never goes under: its longest word's, so no word is
+/// cut in half, and [`TABLE_MIN_COL`] where a body cell has that much to say.
+/// Five columns in the side pane read "Cheape / st" and "unlimite / d" (seen
+/// live 2026-12-04).
+fn column_floors(header: &[Vec<Span>], rows: &[Vec<Vec<Span>>], size: f32) -> Vec<f32> {
+    let px_of = |chars: usize| chars as f32 * size * TABLE_CHAR_W + 2.0 * CELL_PAD_X;
+    let mut floors = vec![0.0_f32; header.len()];
+    for (r, row) in std::iter::once(header).chain(rows.iter().map(Vec::as_slice)).enumerate() {
+        for (floor, cell) in floors.iter_mut().zip(row) {
+            let (mut chars, mut word, mut longest) = (0usize, 0usize, 0usize);
+            for c in cell.iter().flat_map(|span| span_text(span).chars()) {
+                chars += 1;
+                word = if matches!(c, ' ' | '/' | '\n') { 0 } else { word + 1 };
+                longest = longest.max(word);
+            }
+            *floor = floor.max(px_of(longest).min(TABLE_MAX_WORD));
+            if r > 0 {
+                *floor = floor.max(px_of(chars).min(TABLE_MIN_COL));
+            }
+        }
+    }
+    floors
+}
+
 /// Renders one table cell with its column alignment, in a column that asks
-/// for `width`: left-over room is shared out by what each column asks for,
-/// and so is a shortage.
+/// for `width` and never goes under `floor`: left-over room is shared out by
+/// what each column asks for, and so is a shortage.
 #[allow(clippy::too_many_arguments)]
 fn table_cell(
     spans: &[Span],
@@ -1682,7 +1710,7 @@ fn table_cell(
     id: ElementId,
     key: SelectionKey,
     sel: &SelCtx,
-    width: f32,
+    (width, floor): (f32, f32),
 ) -> gpui::AnyElement {
     // Headers are uniformly semibold: map plain text onto the bold run
     // rather than threading a weight flag through the run builder.
@@ -1704,7 +1732,7 @@ fn table_cell(
         .flex_basis(px(width))
         .flex_grow(width)
         .flex_shrink(1.0)
-        .min_w(px(width.min(TABLE_MIN_COL)))
+        .min_w(px(floor))
         .px(px(CELL_PAD_X))
         .py(px(CELL_PAD_Y))
         .child(inline_element(id, key, spans, style, sel));
@@ -1951,8 +1979,11 @@ fn render_block(
             align,
         } => {
             let widths = column_widths(header, rows, f32::from(style.role.size()));
-            let width_of = |n: usize| widths.get(n).copied().unwrap_or(TABLE_MIN_COL);
-            let mut grid = v_flex().w_full();
+            let floors = column_floors(header, rows, f32::from(style.role.size()));
+            let width_of = |n: usize| (widths.get(n).copied().unwrap_or(TABLE_MIN_COL), floors.get(n).copied().unwrap_or(TABLE_MIN_COL));
+            // As wide as its columns need, so a row's ground and lines reach
+            // its end where the table scrolls.
+            let mut grid = v_flex().w_full().min_w(px(floors.iter().sum()));
             let mut head = h_flex().w_full().bg(crate::util::raised_lit(palette, palette.surface_2));
             for (n, cell) in header.iter().enumerate() {
                 head = head.child(table_cell(
@@ -2947,6 +2978,19 @@ mod tests {
         let widths = column_widths(header, rows, 15.0);
         assert!(widths[0] < TABLE_MIN_COL, "a row number keeps to itself: {widths:?}");
         assert_eq!(widths[1], TABLE_MAX_COL);
+    }
+
+    #[test]
+    fn a_column_is_never_narrower_than_its_longest_word() {
+        let blocks = parse_markdown("| Product | Cheapest paid plan | Adds |\n|---|---|---|\n| Todoist | Pro | 300 personal projects, **unlimited** reminders |\n| b | 0123456789012345678901234567890123456789 | c |\n");
+        let Block::Table { header, rows, .. } = &blocks[0] else { panic!("a table") };
+        let floors = column_floors(header, &rows[..1], 15.0);
+        assert!(floors[0] > 90.0 && floors[0] < TABLE_MIN_COL, "{floors:?}");
+        assert!(floors[1] > 100.0 && floors[1] < TABLE_MIN_COL, "its heading may wrap, not break: {floors:?}");
+        assert_eq!(floors[2], TABLE_MIN_COL);
+        assert_eq!(column_floors(header, rows, 15.0)[1], TABLE_MAX_WORD);
+        let widths = column_widths(header, rows, 15.0);
+        assert!(widths.iter().zip(column_floors(header, rows, 15.0)).all(|(width, floor)| *width >= floor));
     }
 
     #[test]
