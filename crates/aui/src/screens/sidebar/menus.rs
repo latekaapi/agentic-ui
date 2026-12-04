@@ -23,7 +23,7 @@ use gpui::{div, prelude::*, px, AnyElement, App, ElementId, IntoElement, Pixels,
 use gpui_kit::base::{h_flex, v_flex};
 
 use crate::interact::{dropdown, Dropdown, DropdownEntry, DropdownItem, DropdownSide, DropdownTrailing, Shape};
-use crate::nav::{project_mark, RowAction, SessionSummary};
+use crate::nav::{RowAction, SessionSummary};
 
 use super::{
     Account, AccountAction, AccountStatus, BrowseIntent, BrowseMenu, BrowseMenuTarget, BrowseModel, FolderAction, GroupKey,
@@ -400,7 +400,8 @@ pub fn session_menu_on(
     }
 }
 
-/// One provider's usage card: mark, name, plan, then a meter per line.
+/// One provider's usage card: mark, name, plan, then a meter per line that
+/// has a reading.
 fn provider_card(id: &ElementId, usage: &super::ProviderUsage, cx: &App) -> AnyElement {
     let p = cx.aui().colors;
     let metrics = cx.aui().metrics;
@@ -411,12 +412,15 @@ fn provider_card(id: &ElementId, usage: &super::ProviderUsage, cx: &App) -> AnyE
             .items_center()
             .gap(metrics.gap / 2.0)
             .w_full()
-            .child(project_mark(usage.initial.clone(), p.label(usage.tint)).size(metrics.icon - px(scale::SP_1)))
+            .child(aui_icons::provider_mark(usage.provider).size(metrics.icon - px(scale::SP_1)))
             .child(div().flex_none().text_role(TextRole::Body).text_color(p.fg).child(usage.name.clone()))
             .child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Micro, cx).text_color(p.fg_muted).child(usage.plan.clone())),
     );
     for (index, line) in usage.lines.iter().enumerate() {
-        let fraction = line.fraction.clamp(0.0, 1.0);
+        let Some(fraction) = line.fraction.map(|f| f.clamp(0.0, 1.0)) else {
+            card = card.child(h_flex().w_full().h(metrics.control_xs).items_center().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(div().flex_1().min_w(px(0.0)).truncate().child(line.label.clone())));
+            continue;
+        };
         let hot = fraction >= USAGE_WARN;
         let percent = format!("{}%", (fraction * 100.0).round() as u32);
         // Label left, `percent · resets` right; the label and the reset words
