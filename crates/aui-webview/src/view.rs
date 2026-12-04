@@ -1887,7 +1887,7 @@ impl RenderOnce for WebviewPane {
                 // contents that much less room: it narrows sooner, so the
                 // address keeps its width (owner 2026-11-27).
                 f32::from(view.page_size.width) - if self.trailing.is_some() { aui::workbench::PANE_CONTROLS_W } else { 0.0 },
-                view.loading.then_some(0.6),
+                (view.loading && view.load_failed.is_none()).then_some(0.6),
                 self.extras,
                 move |action, window, cx| {
                     use aui::workbench::PageNavAction as A;
