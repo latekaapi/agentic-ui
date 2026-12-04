@@ -134,3 +134,36 @@ fn dialog_leading_leads_the_body(cx: &mut TestAppContext) {
     assert_eq!(plain.origin.y, text.origin.y, "the leading element is in the body, not the header");
     assert!(plain.origin.x < text.origin.x, "without it the text starts at the body's edge");
 }
+
+/// A click beside an open dialog dismisses it and does nothing else: what is
+/// under the scrim never hears it.
+#[gpui::test]
+fn a_click_beside_a_dialog_does_not_reach_what_is_under_it(cx: &mut TestAppContext) {
+    cx.update(|cx| aui::init(ThemeKind::Light, cx));
+    struct Host {
+        under: Rc<Cell<usize>>,
+        dismissed: Rc<Cell<usize>>,
+    }
+    impl gpui::Render for Host {
+        fn render(&mut self, _window: &mut Window, _cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            let (under, pressed, dismissed) = (self.under.clone(), self.under.clone(), self.dismissed.clone());
+            div()
+                .size_full()
+                .child(
+                    div()
+                        .id("under")
+                        .size_full()
+                        .on_mouse_down(gpui::MouseButton::Left, move |_, _, _| pressed.set(pressed.get() + 1))
+                        .on_click(move |_, _, _| under.set(under.get() + 1)),
+                )
+                .child(dialog("ask", "Archive?").primary("Archive").at_rest().on_dismiss(move |_, _| dismissed.set(dismissed.get() + 1)))
+        }
+    }
+    let (under, dismissed) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let (u, d) = (under.clone(), dismissed.clone());
+    let (_view, vc) = cx.add_window_view(move |_, _| Host { under: u, dismissed: d });
+    vc.run_until_parked();
+    vc.simulate_click(gpui::point(px(6.0), px(6.0)), Default::default());
+    vc.run_until_parked();
+    assert_eq!((under.get(), dismissed.get()), (0, 1));
+}

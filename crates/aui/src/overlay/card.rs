@@ -123,8 +123,8 @@ pub fn modal_panel(width: f32, cx: &App) -> gpui::Div {
 }
 
 /// The scrim both modals sit on: [`super::scrim`] over the whole window,
-/// faded with the card, with the card centred on it. The card eats its own clicks (`occlude`), so only
-/// the scrim dismisses.
+/// faded with the card, with the card centred on it. The scrim keeps the pointer from what is under it, and
+/// the card eats its own clicks (both `occlude`), so a click outside the card dismisses and does nothing else.
 pub(crate) fn modal_scrim(
     id: ElementId,
     opacity: f32,
@@ -138,7 +138,8 @@ pub(crate) fn modal_scrim(
         .flex()
         .items_center()
         .justify_center()
-        .bg(black().opacity(aui_tokens::scale::SCRIM * opacity));
+        .bg(black().opacity(aui_tokens::scale::SCRIM * opacity))
+        .occlude();
     if let Some(handler) = on_dismiss {
         scrim = scrim.on_click(move |_, w, cx| handler(w, cx));
     }

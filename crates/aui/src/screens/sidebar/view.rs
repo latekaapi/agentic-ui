@@ -194,10 +194,6 @@ pub fn list_row_height(cx: &App) -> Pixels {
     cx.aui().metrics.control_lg
 }
 
-/// How far gpui-base's `Textarea` draws its text in from its own left edge
-/// (measured live; the inline rename field compensates for it).
-const TEXTAREA_TEXT_INSET: f32 = 10.0;
-
 /// A session row's height: one line, or `row_2` (52) with the summary line.
 fn session_row_height(two_lines: bool, cx: &App) -> Pixels {
     if two_lines {
@@ -788,11 +784,6 @@ impl Ctx {
         let label: SharedString = format!("Rename session {}", session.name).into();
         record_ax_label(&label);
         let body: AnyElement = match self.rename_input.as_ref() {
-            // gpui-base's textarea draws its text 10 px in from its own
-            // left edge (measured live 2026-10-11 with a marker on the
-            // container: container at the titles' axis, caret 10 px right
-            // of it); pull it back so the text sits on that axis.
-            Some(input @ RenameInput::Textarea(_)) => div().flex_1().min_w(px(0.0)).ml(-px(TEXTAREA_TEXT_INSET)).child(input.element()).into_any_element(),
             Some(input) => div().flex_1().min_w(px(0.0)).child(input.element()).into_any_element(),
             None => h_flex()
                 .flex_1()
