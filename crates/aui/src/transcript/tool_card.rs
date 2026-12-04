@@ -385,6 +385,7 @@ impl RenderOnce for ToolCard {
 
         let unfolded = self.unfolded;
         let body: Option<gpui::AnyElement> = match &self.body {
+            body if body_is_empty(body) => None,
             // A command that printed nothing has a header alone (F-198): an
             // empty Well read as something that failed to draw.
             ToolBody::Shell { output_lines, .. } if output_lines.is_empty() => None,
@@ -404,11 +405,43 @@ impl RenderOnce for ToolCard {
             ToolBody::SubAgent { turns } => Some(sub_agent_body(&p, &id, turns).into_any_element()),
             ToolBody::Mcp { params, result_json } => Some(mcp_body(&p, params, result_json, unfolded, emit.clone()).into_any_element()),
         };
-        if let Some(body) = body {
-            card = card.body(body);
-        }
+        // A card with nothing under its header has nothing to open: no
+        // chevron, no click.
+        let Some(body) = body else { return card };
         let toggle = emit(ToolCardIntent::Toggle);
-        card.on_toggle(move |e, w, cx| toggle(e, w, cx))
+        card.body(body).on_toggle(move |e, w, cx| toggle(e, w, cx))
+    }
+}
+
+/// Whether a body would draw as an empty strip under its header: a web
+/// search whose pages are not listed, a sub-agent that has said nothing yet,
+/// a search with no hits, a tool call handed and answered nothing.
+fn body_is_empty(body: &ToolBody) -> bool {
+    match body {
+        ToolBody::Web { results, hidden } => results.is_empty() && *hidden == 0,
+        ToolBody::Search { hits } => hits.is_empty(),
+        ToolBody::SubAgent { turns } => turns.iter().all(|turn| sub_agent_line(turn).1.is_empty()),
+        ToolBody::Mcp { params, result_json } => params.is_empty() && result_json.trim().is_empty(),
+        _ => false,
+    }
+}
+
+/// Who spoke in a sub-agent's turn, and their words.
+fn sub_agent_line(turn: &Turn) -> (String, String) {
+    match turn {
+        Turn::User { text, .. } => ("You".to_owned(), text.clone()),
+        Turn::Assistant { blocks, meta, .. } => {
+            let text = blocks
+                .iter()
+                .filter_map(|b| match b {
+                    Block::Text { text, .. } => Some(text.trim()),
+                    _ => None,
+                })
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            (if meta.model.is_empty() { "Agent".to_owned() } else { meta.model.clone() }, text)
+        }
     }
 }
 
@@ -737,22 +770,7 @@ fn sub_agent_body(p: &Palette, id: &ElementId, turns: &[Turn]) -> impl IntoEleme
     let mut body = v_flex().w_full().py(px(SUB_PAD_Y)).px(px(SUB_PAD_X)).gap(px(scale::SP_2)).ui(TextRole::Caption).text_color(p.ink);
     let style = ProseStyle { ink: p.ink, code_ink: p.ink, code_bg: p.surface_3, role: TextRole::Caption, paragraph_gap: scale::SP_2 };
     for (index, turn) in turns.iter().enumerate() {
-        let (who, text) = match turn {
-            Turn::User { text, .. } => ("You".to_owned(), text.clone()),
-            Turn::Assistant { blocks, meta, .. } => {
-                let text = blocks
-                    .iter()
-                    .filter_map(|b| match b {
-                        Block::Text { text, .. } => Some(text.trim()),
-                        _ => None,
-                    })
-                    .filter(|t| !t.is_empty())
-                    .collect::<Vec<_>>()
-                    .join("\n\n");
-                let who = if meta.model.is_empty() { "Agent".to_owned() } else { meta.model.clone() };
-                (who, text)
-            }
-        };
+        let (who, text) = sub_agent_line(turn);
         if text.is_empty() {
             continue;
         }
@@ -894,6 +912,20 @@ mod tests {
         assert_eq!(diff_stat_files_label(&DiffStat { added: 8, removed: 3, files: 0 }), None);
         assert_eq!(diff_stat_files_label(&DiffStat { added: 8, removed: 3, files: 1 }), None);
         assert_eq!(diff_stat_files_label(&DiffStat { added: 20, removed: 7, files: 4 }).as_deref(), Some("4 files"));
+    }
+
+    #[test]
+    fn a_body_with_nothing_in_it_is_not_drawn() {
+        for body in [
+            ToolBody::Web { results: Vec::new(), hidden: 0 },
+            ToolBody::Search { hits: Vec::new() },
+            ToolBody::SubAgent { turns: Vec::new() },
+            ToolBody::Mcp { params: Vec::new(), result_json: " ".into() },
+        ] {
+            assert!(super::body_is_empty(&body), "{body:?}");
+        }
+        assert!(!super::body_is_empty(&ToolBody::Web { results: Vec::new(), hidden: 3 }));
+        assert!(!super::body_is_empty(&ToolBody::Mcp { params: vec![("a".into(), "b".into())], result_json: String::new() }));
     }
 
     #[test]
