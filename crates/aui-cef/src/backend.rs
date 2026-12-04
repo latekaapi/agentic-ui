@@ -353,12 +353,31 @@ fn current_download_dir() -> PathBuf {
 /// The page's opaque ground (ARGB): white, as Chrome paints under a page.
 const PAGE_GROUND: u32 = 0xFFFF_FFFF;
 
+thread_local! {
+    /// The size the last shown page was given: what a page that is nowhere on
+    /// screen is laid out at.
+    static LAST_SIZE: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((1024.0, 768.0)) };
+}
+
+/// The size a page is laid out at, and whether it shows. A page no pane has
+/// laid out has no size of its own; at one point square its document had no
+/// room and a picture of it was two pixels wide (an agent's second tab, seen
+/// live 2026-12-04). It keeps the last shown page's size and stays hidden.
+fn placed_size(size: (f32, f32), visible: bool, last: &std::cell::Cell<(f32, f32)>) -> ((f32, f32), bool) {
+    if size.0 < 1.0 || size.1 < 1.0 {
+        return (last.get(), false);
+    }
+    last.set(size);
+    (size, visible)
+}
+
 /// Puts the page window over the host's rect, shown or hidden.
 fn place(page: &Page) {
-    let (parent, child, ((x, y), (w, h)), visible, radius, holes, zones) = {
+    let (parent, child, ((x, y), size), visible, radius, holes, zones) = {
         let s = locked(page);
         (s.parent_view.addr(), s.child_view, s.bounds, s.visible, s.corner_radius, s.holes.clone(), s.hover_zones.clone())
     };
+    let ((w, h), visible) = LAST_SIZE.with(|last| placed_size(size, visible, last));
     // The hover zones in the page's own coordinates.
     let local_zones: Vec<f64> = zones.iter().flat_map(|[zx, zy, zw, zh]| [(zx - x) as f64, (zy - y) as f64, *zw as f64, *zh as f64]).collect();
     // The holes in the page's own coordinates.
@@ -3115,6 +3134,15 @@ impl WebBackend for CefBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_no_pane_laid_out_has_room_and_stays_hidden() {
+        let last = std::cell::Cell::new((1024.0, 768.0));
+        assert_eq!(placed_size((0.0, 0.0), true, &last), ((1024.0, 768.0), false));
+        assert_eq!(placed_size((462.0, 800.0), true, &last), ((462.0, 800.0), true));
+        assert_eq!(placed_size((0.0, 0.0), true, &last), ((462.0, 800.0), false));
+        assert_eq!(placed_size((500.0, 700.0), false, &last), ((500.0, 700.0), false));
+    }
 
     /// The page zoom is the host's level times the CSS zoom laid over it,
     /// and setting a target lays exactly what reaches it.
