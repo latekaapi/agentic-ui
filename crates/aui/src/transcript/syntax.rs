@@ -235,10 +235,12 @@ mod ts {
         // the expensive part, and per line per frame it froze long files.
         // Keep one highlighter per grammar per thread, and remember each
         // line's classes (bounded) so a repaint costs a lookup.
+        /// Each `(grammar, line)`'s classes.
+        type Classes = std::collections::HashMap<(String, String), Vec<(Range<usize>, TokenKind)>>;
         thread_local! {
             static HIGHLIGHTERS: std::cell::RefCell<std::collections::HashMap<String, SyntaxHighlighter>> =
                 std::cell::RefCell::new(std::collections::HashMap::new());
-            static MEMO: std::cell::RefCell<std::collections::HashMap<(String, String), Vec<(Range<usize>, TokenKind)>>> =
+            static MEMO: std::cell::RefCell<Classes> =
                 std::cell::RefCell::new(std::collections::HashMap::new());
         }
         const MEMO_CAP: usize = 8192;
