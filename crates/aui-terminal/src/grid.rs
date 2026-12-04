@@ -39,7 +39,7 @@ use crate::marks::{
     assemble_blocks, Block, BlockAuthor, BlockStatus, Mark, MarkScanner, ScanSegment, TextCursor,
     block_status_token,
 };
-use crate::parser::{finished_label, live_label};
+use crate::parser::{finished_label, live_label, live_label_holds};
 
 /// Shell-command highlighting for the block chrome, kept in its own file
 /// but owned here: the overlay is the only consumer, so the module lives
@@ -332,6 +332,8 @@ pub struct TerminalSession {
     reader: Mutex<Option<JoinHandle<()>>>,
     /// The poll timer, while it runs.
     poll: Mutex<Option<gpui::Task<()>>>,
+    /// The running block's next label, while one is drawn.
+    label_tick: Mutex<Option<gpui::Task<()>>>,
     /// Guard so the timer starts once.
     polling: AtomicBool,
     /// Last measured size in character cells.
@@ -388,6 +390,7 @@ impl TerminalSession {
             shared,
             reader: Mutex::new(None),
             poll: Mutex::new(None),
+            label_tick: Mutex::new(None),
             polling: AtomicBool::new(false),
             cells: Mutex::new((cols, rows)),
             dragging: AtomicBool::new(false),
@@ -910,6 +913,34 @@ impl TerminalSession {
                 })
                 .collect()
         })
+    }
+
+    /// Redraw when a running block's drawn duration next changes: once a
+    /// second in its first minute, then once a minute. `chrome` is what this
+    /// frame draws, so a hidden terminal keeps no clock.
+    fn tick_labels(&self, chrome: &[BlockChrome], cx: &mut gpui::Context<Self>) {
+        let mut tick = self.label_tick.lock().unwrap();
+        if tick.is_some() || !chrome.iter().any(|c| c.running) {
+            return;
+        }
+        let now = std::time::Instant::now();
+        let holds = {
+            let blocks = self.mark_state.blocks.lock().unwrap();
+            chrome
+                .iter()
+                .filter(|c| c.running)
+                .filter_map(|c| blocks.get(c.index))
+                .map(|block| live_label_holds(now.saturating_duration_since(block.started)))
+                .min()
+        };
+        let Some(holds) = holds else { return };
+        *tick = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(holds).await;
+            let _ = this.update(cx, |this, cx| {
+                *this.label_tick.lock().unwrap() = None;
+                cx.notify();
+            });
+        }));
     }
 
     /// [`refresh_blocks`](Self::refresh_blocks) when the term lock is already
@@ -2401,6 +2432,7 @@ impl gpui::RenderOnce for TerminalGrid {
         let alt_screen = self.session.read(cx).alt_screen();
         let chromes =
             if alt_screen { Vec::new() } else { self.session.read(cx).overlay_chrome() };
+        self.session.update(cx, |session, cx| session.tick_labels(&chromes, cx));
         let mut overlay = div().absolute().inset_0();
         if !alt_screen {
             for chrome in &chromes {
