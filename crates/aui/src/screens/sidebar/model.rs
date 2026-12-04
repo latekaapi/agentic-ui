@@ -64,8 +64,9 @@ pub struct NavItem {
 pub struct UsageLine {
     /// "Weekly", "Session · 5h".
     pub label: SharedString,
-    /// Fraction used, `0.0..=1.0`; at or past 0.8 the line turns `warning`.
-    pub fraction: f32,
+    /// How much is used, 0 to 1. `None` is a line with no reading: its label
+    /// alone, with no percent and no meter.
+    pub fraction: Option<f32>,
     /// "resets in 2d 3h".
     pub resets: SharedString,
 }
@@ -77,10 +78,8 @@ pub struct ProviderUsage {
     pub name: SharedString,
     /// "Pro", "High Usage", "prolite".
     pub plan: SharedString,
-    /// The mark's initial.
-    pub initial: SharedString,
-    /// The mark's label colour index (see `Palette::label`).
-    pub tint: u8,
+    /// Whose mark it wears.
+    pub provider: aui_icons::Provider,
     /// The meters, top to bottom.
     pub lines: Vec<UsageLine>,
 }
@@ -863,26 +862,23 @@ pub fn sample_model() -> SidebarModel {
                 ProviderUsage {
                     name: "Muse".into(),
                     plan: "High Usage".into(),
-                    initial: "M".into(),
-                    tint: 6,
-                    lines: vec![UsageLine { label: "Weekly".into(), fraction: 0.01, resets: "resets in 47h 59m".into() }],
+                    provider: aui_icons::Provider::Muse,
+                    lines: vec![UsageLine { label: "Weekly".into(), fraction: Some(0.01), resets: "resets in 47h 59m".into() }],
                 },
                 ProviderUsage {
                     name: "Claude Code".into(),
                     plan: "Pro".into(),
-                    initial: "C".into(),
-                    tint: 2,
+                    provider: aui_icons::Provider::Claude,
                     lines: vec![
-                        UsageLine { label: "Session · 5h".into(), fraction: 0.42, resets: "resets in 40m".into() },
-                        UsageLine { label: "Weekly".into(), fraction: 0.83, resets: "resets in 2d 3h".into() },
+                        UsageLine { label: "Session · 5h".into(), fraction: Some(0.42), resets: "resets in 40m".into() },
+                        UsageLine { label: "Weekly".into(), fraction: Some(0.83), resets: "resets in 2d 3h".into() },
                     ],
                 },
                 ProviderUsage {
                     name: "Codex".into(),
                     plan: "prolite".into(),
-                    initial: "O".into(),
-                    tint: 4,
-                    lines: vec![UsageLine { label: "Weekly".into(), fraction: 0.19, resets: "resets in 6d 23h".into() }],
+                    provider: aui_icons::Provider::Codex,
+                    lines: vec![UsageLine { label: "Weekly".into(), fraction: Some(0.19), resets: "resets in 6d 23h".into() }],
                 },
             ],
         },
