@@ -22,7 +22,7 @@ use crate::transcript::ansi::{ansi_runs, ansi_spans};
 use crate::transcript::caps::{cap_expanded, cut_preview_line, one_line, Remainder};
 use crate::transcript::selectable::{intersect_range, line_span_event, selectable_text, SelectionKey, SpanEvent};
 use crate::transcript::quiet_row::{status_check, status_cross, STATUS_GLYPH};
-use crate::transcript::transcript_card;
+use crate::transcript::{markdown, transcript_card, ProseStyle};
 
 /// Output on the Well: padding 10 / 12, mono, line 20.
 const OUT_PAD_Y: f32 = 10.0;
@@ -401,7 +401,7 @@ impl RenderOnce for ToolCard {
                 let live = matches!(self.status, ToolStatus::Pending | ToolStatus::Running);
                 Some(browser_body(&p, &id, screenshot.as_deref(), caption.as_deref(), live, self.on_link.clone(), window, cx).into_any_element())
             }
-            ToolBody::SubAgent { turns } => Some(sub_agent_body(&p, turns).into_any_element()),
+            ToolBody::SubAgent { turns } => Some(sub_agent_body(&p, &id, turns).into_any_element()),
             ToolBody::Mcp { params, result_json } => Some(mcp_body(&p, params, result_json, unfolded, emit.clone()).into_any_element()),
         };
         if let Some(body) = body {
@@ -731,9 +731,12 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
 
 /// The sub-agent's own lines, two columns: who (64 px, muted) and what was
 /// said, in caption. Nothing nests: no bubbles, no inner cards.
-fn sub_agent_body(p: &Palette, turns: &[Turn]) -> impl IntoElement {
+/// What a sub-agent wrote, as it wrote it: its answer is markdown like any
+/// other, at the card's own size.
+fn sub_agent_body(p: &Palette, id: &ElementId, turns: &[Turn]) -> impl IntoElement {
     let mut body = v_flex().w_full().py(px(SUB_PAD_Y)).px(px(SUB_PAD_X)).gap(px(scale::SP_2)).ui(TextRole::Caption).text_color(p.ink);
-    for turn in turns {
+    let style = ProseStyle { ink: p.ink, code_ink: p.ink, code_bg: p.surface_3, role: TextRole::Caption, paragraph_gap: scale::SP_2 };
+    for (index, turn) in turns.iter().enumerate() {
         let (who, text) = match turn {
             Turn::User { text, .. } => ("You".to_owned(), text.clone()),
             Turn::Assistant { blocks, meta, .. } => {
@@ -745,7 +748,7 @@ fn sub_agent_body(p: &Palette, turns: &[Turn]) -> impl IntoElement {
                     })
                     .filter(|t| !t.is_empty())
                     .collect::<Vec<_>>()
-                    .join(" ");
+                    .join("\n\n");
                 let who = if meta.model.is_empty() { "Agent".to_owned() } else { meta.model.clone() };
                 (who, text)
             }
@@ -758,7 +761,7 @@ fn sub_agent_body(p: &Palette, turns: &[Turn]) -> impl IntoElement {
                 .w_full()
                 .items_start()
                 .child(div().flex_none().w(px(SUB_WHO_W)).truncate().text_color(p.fg_muted).child(who))
-                .child(div().flex_1().min_w(px(0.0)).child(text)),
+                .child(div().flex_1().min_w(px(0.0)).child(markdown(ElementId::from((id.clone(), format!("words-{index}"))), text, style))),
         );
     }
     body
