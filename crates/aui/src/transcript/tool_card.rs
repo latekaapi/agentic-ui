@@ -407,7 +407,7 @@ impl RenderOnce for ToolCard {
         };
         // A card with nothing under its header has nothing to open: no
         // chevron, no click.
-        let Some(body) = body else { return card };
+        let Some(body) = body else { return card.chevron(false).hover_tint(false) };
         let toggle = emit(ToolCardIntent::Toggle);
         card.body(body).on_toggle(move |e, w, cx| toggle(e, w, cx))
     }
