@@ -125,9 +125,19 @@ pub fn finished_label(elapsed: Duration, exit: i32) -> String {
 }
 
 /// The duration label of the live block: `12 s`, and for a server left
-/// running `4m 09s`, then `1h 02m`.
+/// running `4m`, then `1h 02m`: it moves once a minute, so it can stay true
+/// without drawing every second ([`live_label_holds`]).
 pub fn live_label(elapsed: Duration) -> String {
-    whole_elapsed(elapsed)
+    match elapsed.as_secs() {
+        secs @ 60..=3599 => format!("{}m", secs / 60),
+        _ => whole_elapsed(elapsed),
+    }
+}
+
+/// How long [`live_label`] reads as it does at `elapsed`.
+pub fn live_label_holds(elapsed: Duration) -> Duration {
+    let step = if elapsed.as_secs() < 60 { 1_000 } else { 60_000 };
+    Duration::from_millis(step - (elapsed.as_millis() as u64 % step))
 }
 
 /// Where in a command's life cycle the stream currently is.
@@ -610,9 +620,20 @@ mod tests {
     #[test]
     fn a_long_run_reads_in_minutes_and_hours() {
         let label = |secs| live_label(Duration::from_secs(secs));
-        assert_eq!([label(12), label(59), label(249), label(3369), label(3720)], ["12 s", "59 s", "4m 09s", "56m 09s", "1h 02m"]);
+        assert_eq!([label(12), label(59), label(249), label(3369), label(3720)], ["12 s", "59 s", "4m", "56m", "1h 02m"]);
         assert_eq!(finished_label(Duration::from_millis(6200), 0), "6.2 s");
         assert_eq!(finished_label(Duration::from_secs(134), 1), "2m 14s \u{b7} exit 1");
+    }
+
+    /// The clock draws again exactly when the words change.
+    #[test]
+    fn a_live_label_holds_until_its_words_change() {
+        for ms in [0, 400, 59_999, 60_000, 61_500, 3_599_000, 3_661_000] {
+            let at = Duration::from_millis(ms);
+            let next = at + live_label_holds(at);
+            assert_ne!(live_label(at), live_label(next), "{ms}");
+            assert_eq!(live_label(at), live_label(next - Duration::from_millis(1)), "{ms}");
+        }
     }
 
     fn a() -> &'static [u8] {
