@@ -362,7 +362,7 @@ impl RenderOnce for NeedsYouBanner {
             row = row.child(
                 control_with((id, "jump"), None, self.action.clone(), ControlKind::Text, &p)
                     .h(px(24.0))
-                    .child(icon(IconName::ChevronDown).size(px(11.0)).rotate(gpui::radians(std::f32::consts::PI)))
+                    .child(icon(IconName::ChevronDown).size(px(11.0)))
                     .on_click(move |e, window, cx| on_jump(e, window, cx)),
             );
         }

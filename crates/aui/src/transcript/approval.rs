@@ -702,7 +702,7 @@ impl ApprovalCard {
         let id = self.id.clone();
         let policy = matches!(self.resolved_by, Some(ResolvedBy::Policy | ResolvedBy::LlmJudge));
         let (glyph, verdict, tail): (AnyElement, SharedString, Option<String>) = match &self.state {
-            ApprovalState::Approving => (spinner((id.clone(), "spinner")).size(px(12.0)).fluid(cx).into_any_element(), "Approving…".into(), None),
+            ApprovalState::Approving => (spinner((id.clone(), "spinner")).size(px(12.0)).fluid(cx).into_any_element(), "Allowed, running…".into(), None),
             ApprovalState::AllowedOnce { exit_code, duration_ms } => (
                 status_check(p.success).into_any_element(),
                 if policy { resolution_title(self.resolved_by.unwrap_or(ResolvedBy::User), true).into() } else { allowed_verdict(&self.state).into() },

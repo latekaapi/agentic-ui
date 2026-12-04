@@ -86,7 +86,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(div().mb(px(STATUS_GAP)).child(status_row("card38-tests", "Running tests").lead(StatusLead::Braille).elapsed("38 s").note("1 queued message")))
         .child(
             div().mb(px(NEED_GAP)).child(
-                needs_you_banner("card38-need", "Claude is waiting for you.", "One approval and one question above.").at_rest().on_jump(|_, _, _| {}),
+                needs_you_banner("card38-need", "Claude is waiting for you.", "One approval and one question below.").at_rest().on_jump(|_, _, _| {}),
             ),
         )
         // The retry the provider scheduled: the same primitives as the working
