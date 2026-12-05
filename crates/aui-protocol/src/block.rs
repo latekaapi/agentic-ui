@@ -80,7 +80,7 @@ pub enum Block {
     },
     /// A permission request the person must resolve (card 35).
     Approval {
-        /// Stable id, echoed back in [`crate::Intent::Approve`].
+        /// Stable id echoed in the approval response.
         id: String,
         /// Tool name shown in the definition list, e.g. `"Bash"`.
         tool: String,
@@ -135,7 +135,7 @@ pub enum Block {
     },
     /// A structured question with options (card 36).
     Question {
-        /// Stable id, echoed back in [`crate::Intent::Answer`].
+        /// Stable id echoed in the answer.
         id: String,
         /// Short label rendered *above* the prompt (MSP
         /// `UserInputQuestion.header`, e.g. `"File"`).
