@@ -47,9 +47,9 @@ pub struct UsageLine {
 pub const USAGE_BLURB: &str = "Each provider's limits, and what your sessions spent, from Baaz's own record.";
 
 /// The ranges the table offers, in order.
-pub const USAGE_RANGES: [&str; 3] = ["7 days", "30 days", "90 days"];
+pub(crate) const USAGE_RANGES: [&str; 3] = ["7 days", "30 days", "90 days"];
 /// The splits the table offers, in order.
-pub const USAGE_SPLITS: [&str; 4] = ["Day", "Model", "Project", "Provider"];
+pub(crate) const USAGE_SPLITS: [&str; 4] = ["Day", "Model", "Project", "Provider"];
 
 /// What the page shows.
 #[derive(Clone, Debug, PartialEq)]

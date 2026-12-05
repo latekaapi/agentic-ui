@@ -29,11 +29,13 @@ const BAR_HEIGHT: f32 = 3.0;
 const BAR_GAP: f32 = scale::SP_3;
 
 /// Collapsed, the card shows a header plus this many preview lines.
-pub const GENERIC_PREVIEW_LINES: usize = 3;
+#[expect(dead_code)]
+pub(crate) const GENERIC_PREVIEW_LINES: usize = 3;
 /// Expanded, the body shows at most this many lines, then `N more lines`.
 /// Matches the Search and MCP body caps in `tool_card`, so no long result
 /// is ever taller than ~40 lines inline.
-pub const GENERIC_BODY_CAP: usize = 40;
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const GENERIC_BODY_CAP: usize = 40;
 
 /// What a generic item card asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,29 +87,33 @@ impl GenericItemCard {
 /// The collapsed preview: at most [`GENERIC_PREVIEW_LINES`] lines and 360
 /// characters in total, each long line cut at 160 characters with an
 /// ellipsis. Empty text previews to nothing.
-pub fn generic_preview_text(text: &str) -> String {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn generic_preview_text(text: &str) -> String {
     cap_preview(text)
 }
 
 /// The preview as lines, for callers that lay out one row per line.
-pub fn generic_preview_lines(text: &str) -> Vec<String> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn generic_preview_lines(text: &str) -> Vec<String> {
     cap_preview(text).lines().map(str::to_string).collect()
 }
 
 /// The expanded body: the first [`GENERIC_BODY_CAP`] lines and 6,000
 /// characters of `text`. Never reformatted, only cut.
-pub fn generic_expanded_text(text: &str) -> (String, Remainder) {
+pub(crate) fn generic_expanded_text(text: &str) -> (String, Remainder) {
     cap_expanded(text)
 }
 
 /// The expanded body as lines, for callers that lay out one row per line.
-pub fn generic_visible_lines(text: &str) -> Vec<String> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn generic_visible_lines(text: &str) -> Vec<String> {
     cap_expanded(text).0.lines().map(str::to_string).collect()
 }
 
 /// What the expanded body cut away, named by the expanded fold row as
 /// `N more lines` or `M more characters`.
-pub fn generic_remainder(text: &str) -> Remainder {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn generic_remainder(text: &str) -> Remainder {
     cap_expanded(text).1
 }
 

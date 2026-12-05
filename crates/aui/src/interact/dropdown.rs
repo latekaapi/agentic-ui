@@ -99,20 +99,20 @@ impl DropdownItem {
 
     /// The label wraps instead of truncating: a name that must be read
     /// whole (a model name the provider chose), in a panel with a ceiling.
-    pub fn wrap(mut self) -> Self {
+    pub(crate) fn wrap(mut self) -> Self {
         self.wrap = true;
         self
     }
 
     /// The detail wraps to at most `lines` laid-out lines instead of
     /// truncating to one: a meaning whose caveat must be read whole.
-    pub fn detail_lines(mut self, lines: usize) -> Self {
+    pub(crate) fn detail_lines(mut self, lines: usize) -> Self {
         self.detail_lines = lines.max(1);
         self
     }
 
     /// A second line under the label (Caption, muted): a two-line row.
-    pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+    pub(crate) fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         let detail = detail.into();
         self.detail = (!detail.is_empty()).then_some(detail);
         self
@@ -126,13 +126,13 @@ impl DropdownItem {
 
     /// The host's own leading element (a colour swatch, a mark), in the
     /// icon's slot.
-    pub fn leading(mut self, element: impl IntoElement) -> Self {
+    pub(crate) fn leading(mut self, element: impl IntoElement) -> Self {
         self.leading = Some(element.into_any_element());
         self
     }
 
     /// What sits at the right edge.
-    pub fn trailing(mut self, trailing: DropdownTrailing) -> Self {
+    pub(crate) fn trailing(mut self, trailing: DropdownTrailing) -> Self {
         self.trailing = trailing;
         self
     }
@@ -143,13 +143,13 @@ impl DropdownItem {
     }
 
     /// A value at the right edge (Caption, muted).
-    pub fn value(self, value: impl Into<SharedString>) -> Self {
+    pub(crate) fn value(self, value: impl Into<SharedString>) -> Self {
         self.trailing(DropdownTrailing::Value(value.into()))
     }
 
     /// A toggle that is on: foreground ink and the check mark at the right, at
     /// regular weight (docs/83 §1 rule 6: no bold in chrome).
-    pub fn checked(mut self, on: bool) -> Self {
+    pub(crate) fn checked(mut self, on: bool) -> Self {
         self.checked = on;
         self
     }
@@ -186,7 +186,7 @@ impl DropdownItem {
     /// shifts as the pointer moves. A click on it removes and never
     /// selects. `label` is its accessible name ("Remove … from recent
     /// pages").
-    pub fn removable(mut self, label: impl Into<SharedString>, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn removable(mut self, label: impl Into<SharedString>, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_remove = Some((label.into(), Rc::new(f)));
         self
     }
@@ -278,7 +278,7 @@ pub fn dropdown(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Dro
 /// Whether a dropdown keyed `id` still needs drawing: open, or closed with
 /// its 60 ms exit not yet finished. A host that closes a menu keeps
 /// rendering it (with [`Dropdown::open`]`(false)`) while this is true.
-pub fn dropdown_present(id: impl Into<ElementId>, open: bool, window: &mut Window, cx: &mut App) -> bool {
+pub(crate) fn dropdown_present(id: impl Into<ElementId>, open: bool, window: &mut Window, cx: &mut App) -> bool {
     let id: ElementId = id.into();
     open || exiting(presence((id, "presence"), open, EnterExit::POPUP, window, cx))
 }
@@ -306,14 +306,14 @@ impl Dropdown {
     }
 
     /// Caps the panel's height (FF: min(480, available)); rows scroll.
-    pub fn max_height(mut self, height: impl Into<Pixels>) -> Self {
+    pub(crate) fn max_height(mut self, height: impl Into<Pixels>) -> Self {
         self.max_height = Some(height.into());
         self
     }
 
     /// The rows' side padding; the density's `item_px` when unset. The
     /// composer's pickers and caret menus use 10 (docs/41 §2.9–2.10).
-    pub fn row_padding(mut self, padding: impl Into<Pixels>) -> Self {
+    pub(crate) fn row_padding(mut self, padding: impl Into<Pixels>) -> Self {
         self.row_px = Some(padding.into());
         self
     }
@@ -325,14 +325,14 @@ impl Dropdown {
     }
 
     /// Adds entries.
-    pub fn entries(mut self, entries: impl IntoIterator<Item = DropdownEntry>) -> Self {
+    pub(crate) fn entries(mut self, entries: impl IntoIterator<Item = DropdownEntry>) -> Self {
         self.entries.extend(entries);
         self
     }
 
     /// Whether the menu is open; `false` plays the 60 ms exit (keep
     /// rendering while [`dropdown_present`] is true).
-    pub fn open(mut self, open: bool) -> Self {
+    pub(crate) fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
@@ -345,7 +345,7 @@ impl Dropdown {
     }
 
     /// Which side of its trigger it opens on (the enter slide's direction).
-    pub fn side(mut self, side: DropdownSide) -> Self {
+    pub(crate) fn side(mut self, side: DropdownSide) -> Self {
         self.side = side;
         self
     }
@@ -359,7 +359,7 @@ impl Dropdown {
 
     /// Fires when the pointer moves the highlight (entry index): submenu
     /// triggers open on it, pickers follow it with their selection.
-    pub fn on_highlight(mut self, f: impl Fn(Option<usize>, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_highlight(mut self, f: impl Fn(Option<usize>, &mut Window, &mut App) + 'static) -> Self {
         self.on_highlight = Some(Rc::new(f));
         self
     }
@@ -367,14 +367,14 @@ impl Dropdown {
     /// The panel takes this focus when pressed, so a host's key context
     /// around it (Escape) reaches it. It must sit on the panel itself: the
     /// panel occludes, so an ancestor's hitbox never sees the press.
-    pub fn track_focus(mut self, focus: &gpui::FocusHandle) -> Self {
+    pub(crate) fn track_focus(mut self, focus: &gpui::FocusHandle) -> Self {
         self.focus = Some(focus.clone());
         self
     }
 
     /// A click on the panel itself (padding, a separator, a label): the
     /// click never reaches what is under the menu either way.
-    pub fn on_backdrop(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_backdrop(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_backdrop = Some(Rc::new(f));
         self
     }
@@ -393,7 +393,7 @@ pub fn dropdown_separator(cx: &App) -> AnyElement {
 }
 
 /// A group label: Caption, muted, sentence case, [`MENU_ROW_H`] tall.
-pub fn dropdown_label(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+pub(crate) fn dropdown_label(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     let metrics = cx.aui().metrics;
     div()
         .h(px(MENU_ROW_H))
@@ -409,7 +409,8 @@ pub fn dropdown_label(text: impl Into<SharedString>, cx: &App) -> AnyElement {
 /// The height of a [`Dropdown`] with `rows` single-line rows, `separators`
 /// separators and `labels` group labels: what a host sizing a window (an
 /// overlay over a native page) needs before the first layout.
-pub fn dropdown_height(rows: usize, separators: usize, labels: usize, cx: &App) -> Pixels {
+#[expect(dead_code)]
+pub(crate) fn dropdown_height(rows: usize, separators: usize, labels: usize, cx: &App) -> Pixels {
     let metrics = cx.aui().metrics;
     // The panel's padding and its 1 px edge, above and below.
     let inset = px(2.0 * PANEL_PAD + 2.0);

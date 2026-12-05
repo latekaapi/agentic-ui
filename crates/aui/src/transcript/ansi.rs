@@ -24,19 +24,19 @@ pub(super) fn ansi_spans(line: &str) -> Arc<Vec<AnsiSpan>> {
 
 /// One coloured run of a line.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AnsiSpan {
+pub(crate) struct AnsiSpan {
     /// The text.
-    pub text: String,
+    pub(crate) text: String,
     /// ANSI colour index 0–15, if set.
-    pub color: Option<u8>,
+    pub(crate) color: Option<u8>,
     /// Bold (SGR 1).
-    pub bold: bool,
+    pub(crate) bold: bool,
     /// Dim (SGR 2).
-    pub dim: bool,
+    pub(crate) dim: bool,
 }
 
 /// Splits `line` into spans at its SGR escapes.
-pub fn parse_ansi(line: &str) -> Vec<AnsiSpan> {
+pub(crate) fn parse_ansi(line: &str) -> Vec<AnsiSpan> {
     let mut spans = Vec::new();
     let mut current = AnsiSpan { text: String::new(), color: None, bold: false, dim: false };
     let mut chars = line.chars().peekable();
@@ -85,7 +85,7 @@ pub fn parse_ansi(line: &str) -> Vec<AnsiSpan> {
 }
 
 /// Turns spans into text runs in the mono face on the terminal palette.
-pub fn ansi_runs(spans: &[AnsiSpan], p: &Palette, mono_family: &'static str) -> (String, Vec<TextRun>) {
+pub(crate) fn ansi_runs(spans: &[AnsiSpan], p: &Palette, mono_family: &'static str) -> (String, Vec<TextRun>) {
     let ansi = p.ansi16();
     let mut text = String::new();
     let mut runs = Vec::new();

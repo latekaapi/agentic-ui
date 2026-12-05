@@ -115,18 +115,18 @@ pub struct PaletteItem {
     /// Stable identity, handed back by [`CommandPalette::on_select`].
     pub id: SharedString,
     /// The leading glyph.
-    pub icon: PaletteIcon,
+    pub(crate) icon: PaletteIcon,
     /// The row label.
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// Byte ranges of `label` that matched the query; drawn accent-ink 600.
-    pub matched: Vec<Range<usize>>,
+    pub(crate) matched: Vec<Range<usize>>,
     /// The muted description after the label (a command's summary, a
     /// worktree's repo): `t-caption` in the UI face.
-    pub context: Option<SharedString>,
+    pub(crate) context: Option<SharedString>,
     /// A status pill after the label ("needs you").
-    pub badge: Option<SharedString>,
+    pub(crate) badge: Option<SharedString>,
     /// The shortcut keycaps at the right edge.
-    pub keys: Vec<SharedString>,
+    pub(crate) keys: Vec<SharedString>,
 }
 
 impl PaletteItem {
@@ -136,7 +136,7 @@ impl PaletteItem {
     }
 
     /// Marks a byte range of the label as a query match.
-    pub fn matched(mut self, range: Range<usize>) -> Self {
+    pub(crate) fn matched(mut self, range: Range<usize>) -> Self {
         self.matched.push(range);
         self
     }
@@ -174,9 +174,9 @@ impl PaletteItem {
 /// the section title and before the rows — as well as zero or more rows.
 pub struct PaletteSection {
     /// The group label, drawn as given (sentence case).
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// The rows, in order.
-    pub items: Vec<PaletteItem>,
+    pub(crate) items: Vec<PaletteItem>,
     lead: Option<gpui::AnyElement>,
 }
 
@@ -251,7 +251,8 @@ impl CommandPalette {
     }
 
     /// Whether the palette is open; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }

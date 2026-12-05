@@ -27,14 +27,14 @@ use crate::data::{icon_button, spinner};
 pub const PAGE_NAV_H: f32 = scale::BAR_DEFAULT;
 /// Under this pane width back / forward, Annotate, Screenshot, Send and Keep
 /// leave the nav row (the address needs the room).
-pub const PAGE_NAV_NARROW: f32 = 300.0;
+pub(crate) const PAGE_NAV_NARROW: f32 = 300.0;
 /// Under this width Annotate, Screenshot, Send and Keep leave the nav row but
 /// back and forward stay: a row that also ends in the pane's controls (the
 /// pane's title bar, owner 2026-11-27) left the address "ex…" at the
 /// default pane width with all four beside it. They move into the host's
 /// page menu behind a `⋯` ([`PageNavExtras::page_menu`], docs/90 8.6:
 /// Annotate is always reachable).
-pub const PAGE_NAV_COMPACT: f32 = 400.0;
+pub(crate) const PAGE_NAV_COMPACT: f32 = 400.0;
 
 /// Whether a nav row `width` wide (what [`page_nav_row_with`] is given) is
 /// compact: its Annotate, Screenshot, Send and Keep stand in the page menu.
@@ -130,7 +130,7 @@ pub struct PageNavExtras {
 }
 
 /// What a nav-row control (or its page-menu row) does.
-pub type NavHandler = Rc<dyn Fn(PageNavAction, &mut Window, &mut App) + 'static>;
+pub(crate) type NavHandler = Rc<dyn Fn(PageNavAction, &mut Window, &mut App) + 'static>;
 
 /// `https://localhost:3000/pricing?x=1` → (`localhost:3000`, `/pricing?x=1`).
 /// A file has no host, and its whole path cuts off before the name: it reads
@@ -619,11 +619,11 @@ pub type RecentClose = Rc<dyn Fn(&mut Window, &mut App)>;
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecentRow {
     /// What the row says: the page's title, or its host and path when it had none.
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// The host, muted at the right (hidden under [`PAGE_NAV_NARROW`]).
-    pub host: SharedString,
+    pub(crate) host: SharedString,
     /// The page on screen: checked.
-    pub current: bool,
+    pub(crate) current: bool,
 }
 
 impl RecentRow {

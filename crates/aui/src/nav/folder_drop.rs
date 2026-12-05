@@ -57,13 +57,15 @@ fn dirs_only(paths: &[PathBuf]) -> Vec<PathBuf> {
 
 impl FolderDropCard {
     /// Overrides the title (`Drop a folder here`).
-    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = title.into();
         self
     }
 
     /// Overrides the subtitle (`or click to choose one`).
-    pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = subtitle.into();
         self
     }

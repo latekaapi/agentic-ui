@@ -124,7 +124,7 @@ pub enum RowAction {
 impl RowAction {
     /// The full tray, which is what a row draws when the caller names no
     /// subset.
-    pub const ALL: [RowAction; 4] = [RowAction::Terminal, RowAction::Browser, RowAction::Pin, RowAction::More];
+    pub(crate) const ALL: [RowAction; 4] = [RowAction::Terminal, RowAction::Browser, RowAction::Pin, RowAction::More];
 
     fn glyph(self) -> IconName {
         match self {
@@ -165,7 +165,7 @@ impl RowAction {
 
 /// Height of the dense rename field: the compact row is 30 px with 4 px of
 /// vertical padding, so the field gets 20 px inside a 22 px bordered wrapper.
-pub const DENSE_FIELD_H: f32 = 20.0;
+pub(crate) const DENSE_FIELD_H: f32 = 20.0;
 
 /// The dense single-line field for an inline sidebar rename: the row-title
 /// size, no appearance and no border, fixed to one line. Wrap it in the 22 px
@@ -311,31 +311,33 @@ impl SessionRow {
     }
 
     /// Horizontal margin (8 inside a sidebar, 0 inside a padded list).
-    pub fn margin_x(mut self, margin: f32) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn margin_x(mut self, margin: f32) -> Self {
         self.margin_x = margin;
         self
     }
 
     /// Gap between the row's lines (2 in card 20, 3 in the shell and sidebar).
-    pub fn row_gap(mut self, gap: f32) -> Self {
+    pub(crate) fn row_gap(mut self, gap: f32) -> Self {
         self.row_gap = gap;
         self
     }
 
     /// Max width of the truncated branch tag.
-    pub fn branch_max(mut self, max: f32) -> Self {
+    pub(crate) fn branch_max(mut self, max: f32) -> Self {
         self.branch_max = max;
         self
     }
 
     /// Max width of the activity sentence (defaults to the branch max).
-    pub fn activity_max(mut self, max: f32) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn activity_max(mut self, max: f32) -> Self {
         self.activity_max = Some(max);
         self
     }
 
     /// Whether the hover action tray exists.
-    pub fn show_actions(mut self, show: bool) -> Self {
+    pub(crate) fn show_actions(mut self, show: bool) -> Self {
         self.show_actions = show;
         self
     }
@@ -354,13 +356,13 @@ impl SessionRow {
     }
 
     /// Row click.
-    pub fn on_select(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_select(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(std::rc::Rc::new(f));
         self
     }
 
     /// Hover-action click.
-    pub fn on_action(mut self, f: impl Fn(&SharedString, RowAction, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_action(mut self, f: impl Fn(&SharedString, RowAction, &mut Window, &mut App) + 'static) -> Self {
         self.on_action = Some(std::rc::Rc::new(f));
         self
     }
@@ -374,7 +376,8 @@ impl SessionRow {
 /// Which second line the compact row draws for a summary: the row model
 /// behind the uniform two-line height.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SecondLineKind {
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) enum SecondLineKind {
     /// Nothing to show: empty space keeping the two-line height.
     Empty,
     /// The legacy meta tags (and activity sentence), one truncating line.
@@ -390,7 +393,8 @@ pub enum SecondLineKind {
 /// Which second line `summary` draws. An explicit [`Byline`] wins the slot;
 /// otherwise the legacy meta tags show, or empty space when there are none —
 /// so every row keeps its second line whatever the caller passes.
-pub fn second_line_kind(summary: &SessionSummary) -> SecondLineKind {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn second_line_kind(summary: &SessionSummary) -> SecondLineKind {
     match &summary.byline {
         Some(Byline::Placeholder(_)) => SecondLineKind::Placeholder,
         Some(Byline::Preview(_)) => SecondLineKind::Preview,
@@ -403,17 +407,20 @@ pub fn second_line_kind(summary: &SessionSummary) -> SecondLineKind {
 impl SecondLineKind {
     /// Slot height in lines: one in every state, so a row is always its
     /// title plus this line — two lines tall, dots on their rhythm.
-    pub fn lines(self) -> u8 {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn lines(self) -> u8 {
         1
     }
 
     /// Every state ellipsizes at the row's width…
-    pub fn truncate(self) -> bool {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn truncate(self) -> bool {
         true
     }
 
     /// …and none wraps onto another line.
-    pub fn wraps(self) -> bool {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn wraps(self) -> bool {
         false
     }
 
@@ -421,7 +428,8 @@ impl SecondLineKind {
     /// (ink-4, the search-field placeholder tone); everything else reads in
     /// the usual second-line fg-muted. The byline's ask runs a step brighter at
     /// fg-muted while its result uses this.
-    pub fn ink(self, palette: &aui_tokens::Palette) -> gpui::Hsla {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn ink(self, palette: &aui_tokens::Palette) -> gpui::Hsla {
         match self {
             SecondLineKind::Placeholder => palette.ink_4,
             _ => palette.fg_muted,
@@ -433,6 +441,7 @@ impl SecondLineKind {
 /// the repo/branch tags, meta items, provider marks, the pin, or the
 /// activity sentence. Mirrors the render below, so the kind and the row
 /// cannot disagree about when the legacy line exists.
+#[cfg_attr(not(test), expect(dead_code))]
 fn has_legacy_second_line(s: &SessionSummary) -> bool {
     s.repo.is_some() || s.branch.is_some() || !s.meta.is_empty() || !s.providers.is_empty() || s.pinned || s.activity.is_some()
 }
@@ -605,7 +614,8 @@ impl RowTrailing {
     }
 
     /// The slot's ink: muted for the age, the state colour otherwise.
-    pub fn ink(self, palette: &aui_tokens::Palette) -> gpui::Hsla {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn ink(self, palette: &aui_tokens::Palette) -> gpui::Hsla {
         match self {
             RowTrailing::Age => palette.fg_muted,
             RowTrailing::NeedsApproval => palette.warning,

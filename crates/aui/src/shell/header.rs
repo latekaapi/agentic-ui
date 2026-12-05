@@ -6,6 +6,7 @@ use aui_tokens::ActiveAui;
 use gpui::{px, App};
 
 /// The gap between the last light and whatever follows it in the header.
+#[cfg_attr(not(test), expect(dead_code))]
 const LIGHTS_MARGIN_RIGHT: f32 = 8.0;
 /// Native traffic-light geometry (macOS metrics: each light is 12 pt across,
 /// centres 20 pt apart, the first light's left edge 12 pt from the window's
@@ -14,14 +15,17 @@ const LIGHTS_MARGIN_RIGHT: f32 = 8.0;
 /// the shell's bar (`CHROME_LEAD`) and positions the window with
 /// [`traffic_light_position`]. The reservation lands on the shell's collapsed
 /// rail with lights, so the two must never drift (see the unit test below).
-pub const NATIVE_LIGHT_DIAM: f32 = 12.0;
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const NATIVE_LIGHT_DIAM: f32 = 12.0;
 /// Centre-to-centre stride of the native traffic lights.
-pub const NATIVE_LIGHT_STRIDE: f32 = 20.0;
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const NATIVE_LIGHT_STRIDE: f32 = 20.0;
 /// Left edge of the first native light, from the window's left edge.
-pub const NATIVE_LIGHTS_X: f32 = 12.0;
+pub(crate) const NATIVE_LIGHTS_X: f32 = 12.0;
 /// Reserved leading footprint: first-light offset + two strides + one
 /// diameter + the trailing margin shared with the painted lights.
-pub const NATIVE_LIGHTS_WIDTH: f32 =
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const NATIVE_LIGHTS_WIDTH: f32 =
     NATIVE_LIGHTS_X + 2.0 * NATIVE_LIGHT_STRIDE + NATIVE_LIGHT_DIAM + LIGHTS_MARGIN_RIGHT;
 
 /// Where a host window should place macOS's native traffic lights so their
@@ -36,7 +40,7 @@ pub fn traffic_light_position(cx: &App) -> gpui::Point<gpui::Pixels> {
 /// The standard window button's frame is 14 pt square (the 12 pt light sits
 /// inside it); gpui places that frame's origin at the position, so a light's
 /// centre lands at y + 7. Measured through the live frame 2026-10-13.
-pub const NATIVE_BUTTON_FRAME: f32 = 14.0;
+pub(crate) const NATIVE_BUTTON_FRAME: f32 = 14.0;
 
 #[cfg(test)]
 mod tests {

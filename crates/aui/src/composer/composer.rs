@@ -20,7 +20,7 @@ use crate::util::named_child;
 /// passes `line-strong` at rest, `accent-ring` while its field has focus),
 /// radius 10, full width — no glow, no shadow. The Changes commit box is
 /// the same box (docs/83 §6), so both draw through here.
-pub fn composer_box(edge: gpui::Hsla, cx: &App) -> gpui::Div {
+pub(crate) fn composer_box(edge: gpui::Hsla, cx: &App) -> gpui::Div {
     let p = cx.aui().colors;
     v_flex().w_full().bg(p.overlay).rounded(px(scale::SHAPE_CONTAINER)).border_1().border_color(edge)
 }
@@ -304,7 +304,7 @@ fn reveal_caret(state: &Entity<TextareaState>, window: &mut Window, cx: &mut App
 }
 
 /// The composer's tab stop in spaces (docs/90 7.4).
-pub const COMPOSER_TAB_STOP: usize = 4;
+pub(crate) const COMPOSER_TAB_STOP: usize = 4;
 
 /// The composer. Build with [`composer`].
 #[derive(IntoElement)]
@@ -515,7 +515,8 @@ impl Composer {
     /// model: the mode chip moves before the model chip and reads as a
     /// knowledge chip — book glyph, chevron, never the quiet docked style.
     /// The assistant screens use it; the harness leads with the model.
-    pub fn knowledge_first(mut self, knowledge_first: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn knowledge_first(mut self, knowledge_first: bool) -> Self {
         self.knowledge_first = knowledge_first;
         self
     }

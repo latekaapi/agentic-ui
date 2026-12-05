@@ -46,13 +46,13 @@ const KEY_PAD_X: f32 = 5.0;
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlusMenuItem {
     /// Stable id, reported on activation.
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// Glyph.
-    pub icon: IconName,
+    pub(crate) icon: IconName,
     /// Label.
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// Optional keycap at the right.
-    pub key: Option<SharedString>,
+    pub(crate) key: Option<SharedString>,
 }
 
 impl PlusMenuItem {
@@ -72,7 +72,7 @@ impl PlusMenuItem {
 /// rows (menu padding, row padding, the two gaps, the glyph) plus the widest
 /// row's label and keycap at the estimates above. Empty items still clear the
 /// chrome, so the menu never collapses to nothing.
-pub fn plus_menu_min_width(items: &[PlusMenuItem]) -> f32 {
+pub(crate) fn plus_menu_min_width(items: &[PlusMenuItem]) -> f32 {
     let chrome = MENU_PAD * 2.0 + ITEM_PAD * 2.0 + ITEM_GAP * 2.0 + ROW_ICON;
     let widest = items
         .iter()

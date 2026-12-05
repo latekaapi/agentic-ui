@@ -28,7 +28,7 @@ use crate::util::ClickHandler;
 
 /// `read 12 files, edited 3, ran 5 commands`: zero counts are omitted, so a
 /// turn that only ran commands reads `ran 5 commands`.
-pub fn turn_fold_summary(reads: u32, edits: u32, commands: u32) -> String {
+pub(crate) fn turn_fold_summary(reads: u32, edits: u32, commands: u32) -> String {
     let mut parts = Vec::new();
     if reads > 0 {
         parts.push(if reads == 1 { "read 1 file".to_string() } else { format!("read {reads} files") });
@@ -59,7 +59,7 @@ pub fn turn_fold_elapsed(ms: u64) -> String {
 
 /// `Worked for 2m 14s · read 12 files, edited 3, ran 5 commands`; with no
 /// counts the summary (and its separator) is dropped.
-pub fn turn_fold_title(elapsed_ms: u64, reads: u32, edits: u32, commands: u32) -> String {
+pub(crate) fn turn_fold_title(elapsed_ms: u64, reads: u32, edits: u32, commands: u32) -> String {
     let summary = turn_fold_summary(reads, edits, commands);
     // An unmeasured turn (no timings on the wire, a replay) says "Worked",
     // never "Worked for 0.0 s".
@@ -73,7 +73,7 @@ pub fn turn_fold_title(elapsed_ms: u64, reads: u32, edits: u32, commands: u32) -
 
 /// `+4 earlier` for the live row's count of earlier calls in the run;
 /// `None` when this is the run's first call and there is nothing to count.
-pub fn earlier_label(earlier: usize) -> Option<String> {
+pub(crate) fn earlier_label(earlier: usize) -> Option<String> {
     if earlier == 0 { None } else { Some(format!("+{earlier} earlier")) }
 }
 
@@ -132,7 +132,8 @@ impl TurnFold {
     }
 
     /// The folded blocks, in turn order. See [`Self::child`].
-    pub fn children(mut self, els: impl IntoIterator<Item = impl IntoElement>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn children(mut self, els: impl IntoIterator<Item = impl IntoElement>) -> Self {
         self.children.extend(els.into_iter().map(|el| el.into_any_element()));
         self
     }
@@ -259,7 +260,8 @@ impl LiveActivityRow {
     }
 
     /// The run's cards, in run order. See [`Self::child`].
-    pub fn children(mut self, els: impl IntoIterator<Item = impl IntoElement>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn children(mut self, els: impl IntoIterator<Item = impl IntoElement>) -> Self {
         self.children.extend(els.into_iter().map(|el| el.into_any_element()));
         self
     }

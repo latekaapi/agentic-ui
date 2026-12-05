@@ -24,11 +24,12 @@ const TEXT_CONTROL_PAD: f32 = 8.0;
 const TEXT_CONTROL_GAP: f32 = 6.0;
 const TEXT_CONTROL_CHEVRON: f32 = 12.0;
 /// A leading glyph inside a chip: `width:11px;height:11px`.
+#[expect(dead_code)]
 const LEADING_ICON: f32 = 11.0;
 
 /// A chip. Build with [`chip`].
 #[derive(IntoElement)]
-pub struct Chip {
+pub(crate) struct Chip {
     id: ElementId,
     label: SharedString,
     detail: Option<SharedString>,
@@ -45,42 +46,43 @@ pub struct Chip {
 }
 
 /// A chip with a label.
-pub fn chip(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Chip {
+pub(crate) fn chip(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Chip {
     Chip { id: id.into(), label: label.into(), detail: None, leading: None, trailing: None, chevron: false, composer: false, text_control: false, active: false, accent: false, accessibility_label: None, role: None, on_click: None }
 }
 
 impl Chip {
     /// A leading 11 px glyph.
-    pub fn icon(self, glyph: IconName) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn icon(self, glyph: IconName) -> Self {
         self.leading(icon(glyph).size(px(LEADING_ICON)))
     }
 
     /// Any leading element (a provider mark, a file-type icon).
-    pub fn leading(mut self, element: impl IntoElement) -> Self {
+    pub(crate) fn leading(mut self, element: impl IntoElement) -> Self {
         self.leading = Some(element.into_any_element());
         self
     }
 
     /// A trailing element (the remove `x` of a context chip).
-    pub fn trailing(mut self, element: impl IntoElement) -> Self {
+    pub(crate) fn trailing(mut self, element: impl IntoElement) -> Self {
         self.trailing = Some(element.into_any_element());
         self
     }
 
     /// A muted suffix after the label (a file chip's kind and size).
-    pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+    pub(crate) fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
     /// A trailing chevron-down, for chips that open a menu.
-    pub fn chevron(mut self) -> Self {
+    pub(crate) fn chevron(mut self) -> Self {
         self.chevron = true;
         self
     }
 
     /// The 28 px composer toolbar size.
-    pub fn composer(mut self) -> Self {
+    pub(crate) fn composer(mut self) -> Self {
         self.composer = true;
         self
     }
@@ -89,19 +91,20 @@ impl Chip {
     /// optional leading mark and a chevron — no border, no fill; 28 tall,
     /// 8 px sides, `t-caption` at 400, muted at rest and lit (ink on the
     /// `ov-hover` pill, radius 8) on hover or when [`Chip::active`].
-    pub fn text_control(mut self) -> Self {
+    pub(crate) fn text_control(mut self) -> Self {
         self.text_control = true;
         self
     }
 
     /// Selected: ink text and the line-strong border.
-    pub fn active(mut self, active: bool) -> Self {
+    pub(crate) fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
     }
 
     /// Accent-ink text (the "+ add" chip).
-    pub fn accent(mut self) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn accent(mut self) -> Self {
         self.accent = true;
         self
     }
@@ -109,7 +112,7 @@ impl Chip {
     /// The accessible name for this chip. Setting it also gives the chip the
     /// button role, so a screen reader announces name, role and value
     /// together (a chip without one keeps its previous silent shape).
-    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+    pub(crate) fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
         self.accessibility_label = Some(label.into());
         self
     }
@@ -117,13 +120,13 @@ impl Chip {
     /// The role announced with [`Chip::accessibility_label`] in place of
     /// the button role: a chip that holds an on/off state (the composer's
     /// worktree toggle) is a check box to a screen reader.
-    pub fn role(mut self, role: gpui::Role) -> Self {
+    pub(crate) fn role(mut self, role: gpui::Role) -> Self {
         self.role = Some(role);
         self
     }
 
     /// Click handler.
-    pub fn on_click(mut self, f: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_click(mut self, f: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Box::new(f));
         self
     }

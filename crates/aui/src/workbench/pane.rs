@@ -121,7 +121,8 @@ impl PaneTabs {
     }
 
     /// A closable tab's ✕ was clicked (its id).
-    pub fn on_close_tab(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_close_tab(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.on_close_tab = Some(Rc::new(f));
         self
     }
@@ -275,7 +276,8 @@ impl PaneControls {
 
     /// Whether the hairline stands before the controls (default true; the
     /// tab row, which has nothing of the screen's before them, has none).
-    pub fn divider(mut self, divider: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn divider(mut self, divider: bool) -> Self {
         self.divider = divider;
         self
     }
@@ -348,7 +350,8 @@ impl PushedRow {
 
     /// What stands after the actions at the row's end: the pane's own
     /// controls ([`pane_controls`]) when the row is the pane's title bar.
-    pub fn trailing(mut self, trailing: impl IntoElement) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn trailing(mut self, trailing: impl IntoElement) -> Self {
         self.trailing = Some(trailing.into_any_element());
         self
     }
@@ -518,9 +521,9 @@ pub fn skeleton_rows(rows: &[(usize, f32)], cx: &App) -> gpui::Div {
 
 /// The gap between screens on the strip (the column ground shows in it while
 /// the strip moves).
-pub const STRIP_GAP: f32 = 6.0;
+pub(crate) const STRIP_GAP: f32 = 6.0;
 /// The slide: 240 ms ease-out (docs/43 §3).
-pub const STRIP_SLIDE: std::time::Duration = std::time::Duration::from_millis(240);
+pub(crate) const STRIP_SLIDE: std::time::Duration = std::time::Duration::from_millis(240);
 
 /// Where the strip is, in screens (0.0 = the first screen), sliding toward
 /// `index` on the 240 ms ease-out; reduced motion jumps. Read it before
@@ -532,7 +535,8 @@ pub fn strip_position(id: impl Into<ElementId>, index: usize, window: &mut Windo
 }
 
 /// The strip is between screens.
-pub fn strip_moving(position: f32, index: usize) -> bool {
+#[expect(dead_code)]
+pub(crate) fn strip_moving(position: f32, index: usize) -> bool {
     (position - index as f32).abs() > 0.001
 }
 
@@ -685,7 +689,7 @@ impl RenderOnce for PaneStrip {
 /// A field's 1 px border (docs/83 §2.1): `line-strong` at rest, the focus
 /// colour (`accent-ring`) while focused. Inputs keep a border in the flat
 /// design; the old inset edge and its top highlight are gone.
-pub fn field_border(focused: bool, cx: &App) -> gpui::Hsla {
+pub(crate) fn field_border(focused: bool, cx: &App) -> gpui::Hsla {
     let p = cx.aui().colors;
     if focused { p.accent_ring } else { p.line_strong }
 }

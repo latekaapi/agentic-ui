@@ -28,7 +28,7 @@ const TOAST_TIMING: EnterExit = EnterExit { enter: Duration::from_millis(160), e
 
 /// The floating pill: 36 px, radius 10, Floating, a `line-strong` border and the float shadow.
 /// The caller sets its padding and children.
-pub fn floating_pill(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn floating_pill(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui::Div> {
     let p = cx.aui().colors;
     h_flex().id(id.into()).flex_none().h(px(PILL_H)).items_center().rounded(px(PILL_RADIUS)).bg(p.overlay).border_1().border_color(p.line_strong).shadow(p.floating_shadow())
 }
@@ -85,7 +85,8 @@ impl ToastChip {
     }
 
     /// Whether it is on screen; `false` plays the 0.12 s leave.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }

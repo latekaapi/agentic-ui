@@ -29,9 +29,9 @@ pub struct SessionSummary {
     /// An explicit second line, distinct from the `meta` preview tags. When
     /// set it wins the row's second-line slot; rows without one show the
     /// legacy meta tags (or empty space, keeping the two-line height).
-    pub byline: Option<Byline>,
+    pub(crate) byline: Option<Byline>,
     /// The optional third line.
-    pub activity: Option<Activity>,
+    pub(crate) activity: Option<Activity>,
     /// Option B's context override: the approval command or pending question
     /// when one exists. Wins the context (second) line over [`Byline`],
     /// preview and `project · branch`; the caller supplies the exact words.
@@ -236,9 +236,9 @@ pub enum MetaItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Activity {
     /// How it is drawn.
-    pub kind: ActivityKind,
+    pub(crate) kind: ActivityKind,
     /// The sentence, truncated.
-    pub text: SharedString,
+    pub(crate) text: SharedString,
 }
 
 /// How the activity line is drawn.
@@ -313,7 +313,8 @@ impl RowStatus {
 
     /// Ink for the status sentence, from tokens: accent-ink for working,
     /// warning for approval/questions, danger for failed, muted otherwise.
-    pub fn ink(&self, palette: &aui_tokens::Palette) -> gpui::Hsla {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn ink(&self, palette: &aui_tokens::Palette) -> gpui::Hsla {
         match self.kind {
             RowStatusKind::Working => palette.accent_ink,
             RowStatusKind::NeedsApproval | RowStatusKind::Asked => palette.warning,

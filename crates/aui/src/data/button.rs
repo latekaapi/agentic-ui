@@ -66,7 +66,7 @@ pub fn record_ax_label(label: &str) {
 
 /// The button variants (docs/83 §7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ButtonVariant {
+pub(crate) enum ButtonVariant {
     /// `surface-4`, no border (the default).
     #[default]
     Secondary,
@@ -198,7 +198,7 @@ pub fn icon_button(id: impl Into<ElementId>, glyph: IconName) -> Button {
 /// an [`IconMorph`](aui_motion::IconMorph), for example. The content fills
 /// the button's glyph box and inherits its text colour, so it hovers, focuses
 /// and presses exactly like the glyph it replaces.
-pub fn icon_content_button(id: impl Into<ElementId>, content: impl IntoElement) -> Button {
+pub(crate) fn icon_content_button(id: impl Into<ElementId>, content: impl IntoElement) -> Button {
     let mut b = button(id, "");
     b.label = None;
     b.icon_content = Some(content.into_any_element());
@@ -208,7 +208,7 @@ pub fn icon_content_button(id: impl Into<ElementId>, content: impl IntoElement) 
 
 impl Button {
     /// Sets the variant.
-    pub fn variant(mut self, variant: ButtonVariant) -> Self {
+    pub(crate) fn variant(mut self, variant: ButtonVariant) -> Self {
         self.variant = variant;
         self
     }
@@ -292,7 +292,7 @@ impl Button {
     /// Keep the tooltip left of window x `right` (it opens toward the
     /// pointer's left when it would cross): for controls beside a native
     /// page, which draws above any tooltip.
-    pub fn tooltip_within(mut self, right: gpui::Pixels) -> Self {
+    pub(crate) fn tooltip_within(mut self, right: gpui::Pixels) -> Self {
         self.tooltip_right = Some(right);
         self
     }
@@ -301,7 +301,7 @@ impl Button {
     /// label shows that label as Fluid Functionalism's tooltip after its
     /// 200 ms delay; a button whose glyph says it all inside a labelled row
     /// can opt out.
-    pub fn no_tooltip(mut self) -> Self {
+    pub(crate) fn no_tooltip(mut self) -> Self {
         self.tooltip = false;
         self
     }

@@ -51,7 +51,8 @@ pub fn drop_overlay(id: impl Into<ElementId>, visible: bool) -> DropOverlay {
 
 impl DropOverlay {
     /// The 14 px headline.
-    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = title.into();
         self
     }

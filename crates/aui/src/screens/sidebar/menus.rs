@@ -186,7 +186,7 @@ enum ViewSub {
 /// sidebar less its gutters), with the Group by / Sort by submenu beside it
 /// while the pointer rests on either row. Every row reports its own
 /// [`ViewOption`]; the values and checks come from `options`.
-pub fn view_options_menu(id: impl Into<ElementId>, options: &ViewOptions, width: Pixels, on_intent: Option<IntentHandler>, window: &mut Window, cx: &mut App) -> AnyElement {
+pub(crate) fn view_options_menu(id: impl Into<ElementId>, options: &ViewOptions, width: Pixels, on_intent: Option<IntentHandler>, window: &mut Window, cx: &mut App) -> AnyElement {
     let id: ElementId = id.into();
     let metrics = cx.aui().metrics;
     let sub = window.use_keyed_state((id.clone(), "sub"), cx, |_, _| None::<ViewSub>);
@@ -321,7 +321,7 @@ fn push_host_rows(rows: &mut Vec<MenuRow>, offers: &RowMenuOffers, act: &dyn Fn(
 
 /// A session row's menu (its trailing `⋯`, or a right-click on the row):
 /// [`session_menu_on`] with the submenu to the right.
-pub fn session_menu(
+pub(crate) fn session_menu(
     id: impl Into<ElementId>,
     session: &SessionSummary,
     offers: &RowMenuOffers,
@@ -461,7 +461,7 @@ fn provider_card(id: &ElementId, usage: &super::ProviderUsage, cx: &App) -> AnyE
 /// then Settings and Providers. No sign-out row: every provider signs in
 /// and out on its own card (Providers…), Muse included — one row naming one
 /// provider made it read as the app's account (owner, 2026-10-29).
-pub fn account_menu(id: impl Into<ElementId>, account: &Account, width: Pixels, on_intent: Option<IntentHandler>, _window: &mut Window, cx: &mut App) -> AnyElement {
+pub(crate) fn account_menu(id: impl Into<ElementId>, account: &Account, width: Pixels, on_intent: Option<IntentHandler>, _window: &mut Window, cx: &mut App) -> AnyElement {
     let id: ElementId = id.into();
     let p = cx.aui().colors;
     let metrics = cx.aui().metrics;

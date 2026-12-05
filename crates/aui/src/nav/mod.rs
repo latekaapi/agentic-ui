@@ -14,16 +14,17 @@ mod grouping;
 mod rows;
 
 pub use detail::{
-    anchored_session_detail, anchored_session_detail_at_sidebar, clamp_detail_title, detail_keys, session_detail, session_detail_side_origin,
-    SessionDetail, SessionDetailData, SESSION_DETAIL_ASK_LINES, SESSION_DETAIL_ATTENTION_LINES, SESSION_DETAIL_DELAY,
-    SESSION_DETAIL_GAP, SESSION_DETAIL_MAX_H, SESSION_DETAIL_TITLE_CHARS, SESSION_DETAIL_TITLE_LINES, SESSION_DETAIL_WIDTH,
+    anchored_session_detail_at_sidebar, detail_keys, session_detail, SessionDetail, SessionDetailData,
+    SESSION_DETAIL_DELAY, SESSION_DETAIL_GAP,
 };
 pub use folder_drop::{folder_drop_card, FolderDropCard};
 pub use project_mark::{project_mark, ProjectMark};
-pub use parts::{chevron, chevron_sized, nav_item, NavItem, LEADING_BOX, NAV_GUTTER, NAV_LABEL_X};
-pub use session_row::{context_line_kind, dense_field, project_branch_text, row_trailing_kind, second_line_kind, session_row, ContextLineKind, RowAction, RowTrailing, SecondLineKind, SessionRow, DENSE_FIELD_H};
+pub use parts::{nav_item, NavItem};
+pub(crate) use parts::{chevron, chevron_sized};
+pub use session_row::{context_line_kind, dense_field, project_branch_text, row_trailing_kind, session_row, ContextLineKind, RowAction, RowTrailing, SessionRow};
 pub use types::{Activity, ActivityKind, Byline, MetaItem, RowStatus, RowStatusKind, SessionSummary};
-pub use rail::{rail, Rail, RailItem, RAIL_WIDTH};
-pub use view_menu::{view_menu, view_submenu, view_submenu_rows, MenuRow, ViewMenu, ViewSubmenu};
+pub use rail::{Rail, RailItem};
+pub use view_menu::{view_menu, view_submenu_rows, MenuRow, ViewMenu, ViewSubmenu};
 pub use grouping::{DateGroup, GroupAction, Grouping, ProjectGroup, StatusGroup};
-pub use rows::{ensure_row_visible, flatten_sidebar, row_index_for_session, row_session, sidebar_list_state, SessionScope, SidebarRow, SIDEBAR_OVERDRAW};
+pub use rows::{ensure_row_visible, flatten_sidebar, row_index_for_session, sidebar_list_state, SessionScope, SidebarRow};
+pub(crate) use rows::row_session;

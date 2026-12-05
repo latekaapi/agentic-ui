@@ -30,6 +30,8 @@
 //! });
 //! ```
 
+#![warn(unreachable_pub)]
+
 #![warn(missing_docs)]
 
 pub mod a11y_text;

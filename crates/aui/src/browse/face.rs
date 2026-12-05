@@ -9,7 +9,7 @@ use gpui::{div, prelude::*, px, App, IntoElement, Window};
 use crate::browse::TaskFace;
 
 /// The face size: 16 px square, drawn in place of the folder glyph.
-pub const FACE_SIZE: f32 = 16.0;
+pub(crate) const FACE_SIZE: f32 = 16.0;
 /// The eyes: two 2 px dots, 3 px apart.
 const EYE: f32 = 2.0;
 const EYE_GAP: f32 = 3.0;

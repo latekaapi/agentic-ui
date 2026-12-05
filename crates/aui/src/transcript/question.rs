@@ -163,7 +163,8 @@ impl QuestionCard {
     ///
     /// The confirm button is disabled outside the range and the hint says why,
     /// because a request the server will refuse should never leave the card.
-    pub fn limits(mut self, min: Option<usize>, max: Option<usize>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn limits(mut self, min: Option<usize>, max: Option<usize>) -> Self {
         self.limits = (min, max);
         self
     }
@@ -240,7 +241,8 @@ impl QuestionCard {
     }
 
     /// Overrides the action-row hint (the default counts the selection).
-    pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = Some(hint.into());
         self
     }

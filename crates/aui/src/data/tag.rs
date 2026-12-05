@@ -12,19 +12,20 @@ pub struct Tag {
 }
 
 /// Mono 10.5 / 500 / fg-muted.
-pub fn tag(text: impl Into<SharedString>) -> Tag {
+pub(crate) fn tag(text: impl Into<SharedString>) -> Tag {
     Tag { text: text.into(), color: None, truncate: None }
 }
 
 impl Tag {
     /// Overrides fg-muted (a `+8` in success, a `−3` in danger).
-    pub fn color(mut self, color: Hsla) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
 
     /// Truncates with an ellipsis at `max_width` px (`.tag.trunc{max-width:…}`).
-    pub fn truncate(mut self, max_width: f32) -> Self {
+    pub(crate) fn truncate(mut self, max_width: f32) -> Self {
         self.truncate = Some(max_width);
         self
     }

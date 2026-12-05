@@ -78,13 +78,15 @@ impl ErrorCard {
 
     /// The machine-readable line under the detail (`resume_reconcile:…`),
     /// drawn in mono.
-    pub fn code(mut self, code: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn code(mut self, code: impl Into<SharedString>) -> Self {
         self.code = Some(code.into());
         self
     }
 
     /// Overrides the retry button's label.
-    pub fn retry_label(mut self, label: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn retry_label(mut self, label: impl Into<SharedString>) -> Self {
         self.retry = label.into();
         self
     }
@@ -301,7 +303,8 @@ pub fn needs_you_banner(id: impl Into<ElementId>, headline: impl Into<SharedStri
 
 impl NeedsYouBanner {
     /// Overrides the action's label.
-    pub fn action_label(mut self, label: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn action_label(mut self, label: impl Into<SharedString>) -> Self {
         self.action = label.into();
         self
     }

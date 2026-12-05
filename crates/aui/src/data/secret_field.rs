@@ -75,7 +75,8 @@ impl SecretField {
 
     /// Non-interactive at 45 % opacity; passed through to the caller's state
     /// when drawn.
-    pub fn disabled(mut self, disabled: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }

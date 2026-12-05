@@ -52,17 +52,17 @@ impl ImportStatus {
 pub struct ImportRow {
     /// Stable identity, handed back by
     /// [`ImportPreviewIntent::ToggleRow`].
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The skill name.
-    pub name: SharedString,
+    pub(crate) name: SharedString,
     /// One ellipsised line under the name (or the already-installed note).
-    pub description: SharedString,
+    pub(crate) description: SharedString,
     /// New / replaces / installed.
-    pub status: ImportStatus,
+    pub(crate) status: ImportStatus,
     /// Startup tokens as drawn (`640`, `1.1k`).
-    pub tokens: SharedString,
+    pub(crate) tokens: SharedString,
     /// Startup tokens as a number, for the summary math.
-    pub weight: u32,
+    pub(crate) weight: u32,
     /// Whether the candidate is picked for import.
     pub checked: bool,
     /// The skill's own first lines, one per line, drawn under the
@@ -242,7 +242,8 @@ impl ImportPreview {
     }
 
     /// Overrides the secondary label (`Cancel`).
-    pub fn cancel_label(mut self, label: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn cancel_label(mut self, label: impl Into<SharedString>) -> Self {
         self.cancel_label = label.into();
         self
     }
@@ -255,7 +256,8 @@ impl ImportPreview {
     }
 
     /// Whether the dialog is open; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }

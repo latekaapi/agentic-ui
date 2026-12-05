@@ -16,13 +16,13 @@ use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
 use gpui::{div, prelude::*, px, AnyView, App, Context, IntoElement, SharedString, Window};
 
 /// The hover delay before a tooltip shows (200 ms).
-pub const TIP_DELAY: Duration = Duration::from_millis(200);
+pub(crate) const TIP_DELAY: Duration = Duration::from_millis(200);
 
 /// The fast tier: the tooltip's fade-in.
 const TIP_FADE: Duration = Duration::from_millis(80);
 
 /// One tooltip's view: its text and when it appeared (for the fade).
-pub struct Tip {
+pub(crate) struct Tip {
     text: SharedString,
     born: Instant,
     /// The x it must not cross (window coordinates), when bounded.
@@ -75,7 +75,7 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
 
 /// [`tip`] that opens to the pointer's left when it would cross `right`
 /// (window x): for controls beside a native page, such as the sidebar's.
-pub fn tip_within(text: impl Into<SharedString>, right: gpui::Pixels) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+pub(crate) fn tip_within(text: impl Into<SharedString>, right: gpui::Pixels) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let text = text.into();
     move |_, cx| cx.new(|_| Tip { text: text.clone(), born: Instant::now(), right: Some(right) }).into()
 }

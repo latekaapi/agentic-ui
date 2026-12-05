@@ -23,13 +23,14 @@ use crate::util::ClickHandler;
 /// Rows that keep an 8 px ground margin ([`crate::nav::session_row`]'s
 /// `SR_MARGIN_X`) carry the gutter in that margin and start their content
 /// flush; margin-free rows (`NavItem`) pad it instead.
-pub const NAV_GUTTER: f32 = 8.0;
+pub(crate) const NAV_GUTTER: f32 = 8.0;
 /// Width of the box holding a nav icon, a group label's first glyph, or the
 /// session dot, all centred on one x. See [`NAV_GUTTER`].
-pub const LEADING_BOX: f32 = 20.0;
+pub(crate) const LEADING_BOX: f32 = 20.0;
 /// Where every label and title starts: [`NAV_GUTTER`] + [`LEADING_BOX`] +
 /// the 4 px label gap. See [`NAV_GUTTER`].
-pub const NAV_LABEL_X: f32 = 32.0;
+#[expect(dead_code)]
+pub(crate) const NAV_LABEL_X: f32 = 32.0;
 /// The 4 px gap between the leading box and the label. A token-scale step,
 /// not a literal; equals `NAV_LABEL_X - NAV_GUTTER - LEADING_BOX`.
 const NAV_LABEL_GAP: f32 = 4.0;
@@ -39,17 +40,17 @@ const NAV_PAD_RIGHT: f32 = 8.0;
 /// `.chev{width:12px;height:12px}` — the default; rows that override it
 /// (`.pj .chev` 11 px, `.n .chev` 10 px) pass their own size to
 /// [`chevron_sized`].
-pub const CHEVRON: f32 = 12.0;
+pub(crate) const CHEVRON: f32 = 12.0;
 
 /// A `.chev` glyph rotated 0° (closed) → 90° (open) on the swap spring, at the
 /// default 12 px.
-pub fn chevron(id: impl Into<ElementId>, open: bool, color: Hsla, window: &mut Window, cx: &mut App) -> impl IntoElement {
+pub(crate) fn chevron(id: impl Into<ElementId>, open: bool, color: Hsla, window: &mut Window, cx: &mut App) -> impl IntoElement {
     chevron_sized(id, open, color, CHEVRON, window, cx)
 }
 
 /// [`chevron`] at an explicit `size` in design px, for the rows whose CSS
 /// narrows the glyph (`.pj .chev` 11 px, the file tree's `.n .chev` 10 px).
-pub fn chevron_sized(id: impl Into<ElementId>, open: bool, color: Hsla, size: f32, window: &mut Window, cx: &mut App) -> impl IntoElement {
+pub(crate) fn chevron_sized(id: impl Into<ElementId>, open: bool, color: Hsla, size: f32, window: &mut Window, cx: &mut App) -> impl IntoElement {
     let id: ElementId = id.into();
     let phase = spring_phase((id, "chevron"), open, SpringKind::Swap, window, cx);
     icon(IconName::Chev).size(px(size)).color(color).rotate(radians(phase * std::f32::consts::FRAC_PI_2))
@@ -85,7 +86,8 @@ impl NavItem {
     }
 
     /// Click handler.
-    pub fn on_click(mut self, f: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_click(mut self, f: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Box::new(f));
         self
     }

@@ -24,17 +24,17 @@ const HEADER_GAP: f32 = 8.0;
 const HEADER_PAD_LEFT: f32 = 12.0;
 const HEADER_PAD_RIGHT: f32 = 8.0;
 /// The header height (docs/83 §5), in both densities.
-pub const CARD_HEADER_H: f32 = scale::CARD_HEAD;
+pub(crate) const CARD_HEADER_H: f32 = scale::CARD_HEAD;
 /// The chevron at the header's right: 12 px, muted, 4 px in from the cluster.
 const CHEVRON: f32 = 12.0;
 /// Cards and blocks: the container radius, 10 (docs/83 §5).
-pub const CARD_RADIUS: f32 = scale::SHAPE_CONTAINER;
+pub(crate) const CARD_RADIUS: f32 = scale::SHAPE_CONTAINER;
 /// The status ring's alpha on a card that needs the person.
-pub const ATTENTION_RING_ALPHA: f32 = 0.7;
+pub(crate) const ATTENTION_RING_ALPHA: f32 = 0.7;
 
 /// A collapsible transcript card. Build with [`transcript_card`].
 #[derive(IntoElement)]
-pub struct TranscriptCard {
+pub(crate) struct TranscriptCard {
     id: ElementId,
     open: bool,
     header: Vec<AnyElement>,
@@ -50,19 +50,19 @@ pub struct TranscriptCard {
 
 /// An empty card; add header parts with [`TranscriptCard::header`] and a body
 /// with [`TranscriptCard::body`].
-pub fn transcript_card(id: impl Into<ElementId>, open: bool) -> TranscriptCard {
+pub(crate) fn transcript_card(id: impl Into<ElementId>, open: bool) -> TranscriptCard {
     TranscriptCard { id: id.into(), open, header: Vec::new(), body: None, chevron: true, hover_tint: true, header_height: None, body_border: true, attention: None, flat: false, on_toggle: None }
 }
 
 impl TranscriptCard {
     /// Appends a header part (glyph, label, spacer, meta).
-    pub fn header(mut self, el: impl IntoElement) -> Self {
+    pub(crate) fn header(mut self, el: impl IntoElement) -> Self {
         self.header.push(el.into_any_element());
         self
     }
 
     /// An optional header part (a status glyph only some states draw).
-    pub fn children_header(mut self, el: Option<impl IntoElement>) -> Self {
+    pub(crate) fn children_header(mut self, el: Option<impl IntoElement>) -> Self {
         if let Some(el) = el {
             self.header.push(el.into_any_element());
         }
@@ -70,19 +70,19 @@ impl TranscriptCard {
     }
 
     /// The body, drawn behind a 1 px top border and collapsed when closed.
-    pub fn body(mut self, el: impl IntoElement) -> Self {
+    pub(crate) fn body(mut self, el: impl IntoElement) -> Self {
         self.body = Some(el.into_any_element());
         self
     }
 
     /// Overrides the 36 px header (the thinking block and todo list use 32).
-    pub fn header_height(mut self, height: impl Into<gpui::Pixels>) -> Self {
+    pub(crate) fn header_height(mut self, height: impl Into<gpui::Pixels>) -> Self {
         self.header_height = Some(height.into());
         self
     }
 
     /// Drops the 1 px line between header and body (the thinking block).
-    pub fn body_border(mut self, border: bool) -> Self {
+    pub(crate) fn body_border(mut self, border: bool) -> Self {
         self.body_border = border;
         self
     }
@@ -91,7 +91,8 @@ impl TranscriptCard {
     /// 70 % (warning for an approval or question, danger for a failure with
     /// a retry). `None` is no border. The colour leaves the moment the card
     /// resolves.
-    pub fn attention(mut self, status: Option<gpui::Hsla>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn attention(mut self, status: Option<gpui::Hsla>) -> Self {
         self.attention = status;
         self
     }
@@ -99,25 +100,25 @@ impl TranscriptCard {
     /// Draws the card as a row inside another card (a tool group's calls,
     /// docs/41 §2.5 "nothing nests"): no surface, no radius, a 1 px `line` rule
     /// above the header.
-    pub fn flat(mut self, flat: bool) -> Self {
+    pub(crate) fn flat(mut self, flat: bool) -> Self {
         self.flat = flat;
         self
     }
 
     /// Hides the chevron (cards that never collapse).
-    pub fn chevron(mut self, show: bool) -> Self {
+    pub(crate) fn chevron(mut self, show: bool) -> Self {
         self.chevron = show;
         self
     }
 
     /// Disables the header hover tint (non-interactive headers).
-    pub fn hover_tint(mut self, tint: bool) -> Self {
+    pub(crate) fn hover_tint(mut self, tint: bool) -> Self {
         self.hover_tint = tint;
         self
     }
 
     /// Header click.
-    pub fn on_toggle(mut self, f: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_toggle(mut self, f: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_toggle = Some(Box::new(f));
         self
     }
@@ -192,6 +193,6 @@ impl RenderOnce for TranscriptCard {
 /// The border colour of a card that needs the person: `status` at 70 %
 /// (docs/41 §2.6), drawn as the card's own 1 px border — the only border a
 /// transcript card ever wears (docs/83 §5).
-pub fn attention_edge(status: gpui::Hsla) -> gpui::Hsla {
+pub(crate) fn attention_edge(status: gpui::Hsla) -> gpui::Hsla {
     status.alpha(ATTENTION_RING_ALPHA)
 }

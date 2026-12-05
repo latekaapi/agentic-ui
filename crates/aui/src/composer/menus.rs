@@ -61,15 +61,15 @@ type HoverHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommandItem {
     /// Stable identity, handed back by [`CommandMenu::on_select`].
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The command as typed, leading slash included (`/review`).
-    pub command: SharedString,
+    pub(crate) command: SharedString,
     /// What the command does, or where a custom command comes from.
-    pub description: SharedString,
+    pub(crate) description: SharedString,
     /// The keycap at the right edge (`↩` on the selected row).
-    pub key: Option<SharedString>,
+    pub(crate) key: Option<SharedString>,
     /// The source tag at the right edge (`skill`, `project`).
-    pub source_tag: Option<SharedString>,
+    pub(crate) source_tag: Option<SharedString>,
 }
 
 impl CommandItem {
@@ -95,9 +95,9 @@ impl CommandItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CommandSection {
     /// The section label.
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// The rows, in order.
-    pub items: Vec<CommandItem>,
+    pub(crate) items: Vec<CommandItem>,
 }
 
 impl CommandSection {
@@ -149,7 +149,8 @@ impl CommandMenu {
     }
 
     /// Whether the menu is open; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }
@@ -218,20 +219,20 @@ pub enum MentionIcon {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MentionItem {
     /// Stable identity, handed back by [`MentionPicker::on_select`].
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The leading glyph.
-    pub icon: MentionIcon,
+    pub(crate) icon: MentionIcon,
     /// The name that would be inserted as a chip.
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// The byte range of `label` that matched the query, drawn accent-ink 600.
     /// Empty means "highlight the query itself wherever it occurs".
-    pub matched: Range<usize>,
+    pub(crate) matched: Range<usize>,
     /// The muted line after the label: a path, a symbol location or a note.
-    pub detail: SharedString,
+    pub(crate) detail: SharedString,
     /// Whether the detail is mono 11 (paths, locations) rather than UI 12.
-    pub detail_mono: bool,
+    pub(crate) detail_mono: bool,
     /// The keycap at the right edge (`↩` on the selected row).
-    pub key: Option<SharedString>,
+    pub(crate) key: Option<SharedString>,
 }
 
 impl MentionItem {
@@ -247,7 +248,7 @@ impl MentionItem {
     }
 
     /// Marks a byte range of the label as the query match.
-    pub fn matched(mut self, range: Range<usize>) -> Self {
+    pub(crate) fn matched(mut self, range: Range<usize>) -> Self {
         self.matched = range;
         self
     }
@@ -271,9 +272,9 @@ impl MentionItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MentionSection {
     /// The section label.
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// The rows, in order.
-    pub items: Vec<MentionItem>,
+    pub(crate) items: Vec<MentionItem>,
 }
 
 impl MentionSection {
@@ -325,7 +326,8 @@ impl MentionPicker {
     }
 
     /// Whether the picker is open; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }

@@ -11,7 +11,7 @@ use crate::interact::paint::{PaintStates, StatePaint};
 use crate::data::{avatar, status_dot};
 
 /// `.rail{width:48px;padding:8px 0;gap:4px}`.
-pub const RAIL_WIDTH: f32 = 48.0;
+pub(crate) const RAIL_WIDTH: f32 = 48.0;
 const RAIL_PAD_Y: f32 = 8.0;
 const RAIL_GAP: f32 = 4.0;
 /// `.rail .b{width:32px;height:32px;border-radius:var(--r-sm)}`.
@@ -96,23 +96,27 @@ pub enum RailItem {
 
 impl RailItem {
     /// A nav glyph named `name` (the name `on_action` reports).
-    pub fn nav(name: impl Into<SharedString>, glyph: IconName) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn nav(name: impl Into<SharedString>, glyph: IconName) -> Self {
         RailItem::Nav { name: name.into(), glyph, badge: false, current: false }
     }
 
     /// The hairline separator.
-    pub fn separator() -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn separator() -> Self {
         RailItem::Separator
     }
 
     /// A session cell.
-    pub fn session(id: impl Into<SharedString>, state: AgentState) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn session(id: impl Into<SharedString>, state: AgentState) -> Self {
         RailItem::Session { id: id.into(), state, pulse: false, selected: false, label: None, tint: None }
     }
 
     /// Titles a [`RailItem::Session`]: the tile shows its initial and the
     /// tooltip the whole title; ignored by other kinds.
-    pub fn label(mut self, title: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn label(mut self, title: impl Into<SharedString>) -> Self {
         if let RailItem::Session { label, .. } = &mut self {
             *label = Some(title.into());
         }
@@ -120,7 +124,8 @@ impl RailItem {
     }
 
     /// Adds the warning badge to a [`RailItem::Nav`]; ignored by other kinds.
-    pub fn badge(mut self) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn badge(mut self) -> Self {
         if let RailItem::Nav { badge, .. } = &mut self {
             *badge = true;
         }
@@ -129,7 +134,8 @@ impl RailItem {
 
     /// Marks a [`RailItem::Nav`] as the cell the screen is showing; ignored by
     /// other kinds ([`RailItem::selected`] does the same for a session).
-    pub fn current(mut self, is_current: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn current(mut self, is_current: bool) -> Self {
         if let RailItem::Nav { current, .. } = &mut self {
             *current = is_current;
         }
@@ -137,7 +143,8 @@ impl RailItem {
     }
 
     /// Pulses a [`RailItem::Session`] dot; ignored by other kinds.
-    pub fn pulse(mut self) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn pulse(mut self) -> Self {
         if let RailItem::Session { pulse, .. } = &mut self {
             *pulse = true;
         }
@@ -145,7 +152,8 @@ impl RailItem {
     }
 
     /// Marks a [`RailItem::Session`] as the current one; ignored by other kinds.
-    pub fn selected(mut self, is_selected: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn selected(mut self, is_selected: bool) -> Self {
         if let RailItem::Session { selected, .. } = &mut self {
             *selected = is_selected;
         }
@@ -156,7 +164,8 @@ impl RailItem {
     /// label) instead of the default ink; the state dot and everything else
     /// are unchanged. Ignored without a [`RailItem::label`], and by other
     /// kinds.
-    pub fn tint(mut self, colour: gpui::Hsla) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn tint(mut self, colour: gpui::Hsla) -> Self {
         if let RailItem::Session { tint, .. } = &mut self {
             *tint = Some(colour);
         }
@@ -180,7 +189,8 @@ pub struct Rail {
 }
 
 /// A rail showing `items`, top to bottom.
-pub fn rail(id: impl Into<ElementId>, items: Vec<RailItem>) -> Rail {
+#[expect(dead_code)]
+pub(crate) fn rail(id: impl Into<ElementId>, items: Vec<RailItem>) -> Rail {
     Rail { id: id.into(), items, flat: false, initial: None, pulse_phase: None, on_select: None, on_action: None }
 }
 
@@ -188,7 +198,8 @@ impl Rail {
     /// Drops the rail's own card (border, radius, ground) and lets it fill the
     /// column it is given: the shell already paints the sidebar column's
     /// surface and divider, so the standalone card would double them.
-    pub fn flat(mut self, flat: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn flat(mut self, flat: bool) -> Self {
         self.flat = flat;
         self
     }
@@ -196,25 +207,29 @@ impl Rail {
     /// Samples every pulsing session dot at `phase` instead of mounting the
     /// looping animation: no frame is requested per render, so the rail only
     /// moves when the caller re-renders it. Unset: dots loop as before.
-    pub fn pulse_phase(mut self, phase: f32) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn pulse_phase(mut self, phase: f32) -> Self {
         self.pulse_phase = Some(phase);
         self
     }
 
     /// The account avatar pinned to the bottom.
-    pub fn avatar(mut self, initial: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn avatar(mut self, initial: impl Into<SharedString>) -> Self {
         self.initial = Some(initial.into());
         self
     }
 
     /// A session cell was clicked; the argument is the session id.
-    pub fn on_select(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_select(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(std::rc::Rc::new(f));
         self
     }
 
     /// A nav cell (or `"account"`) was clicked; the argument is its name.
-    pub fn on_action(mut self, f: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_action(mut self, f: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
         self.on_action = Some(std::rc::Rc::new(f));
         self
     }

@@ -220,13 +220,14 @@ impl Dialog {
     }
 
     /// Overrides the card width.
-    pub fn width(mut self, width: f32) -> Self {
+    pub(crate) fn width(mut self, width: f32) -> Self {
         self.width = width;
         self
     }
 
     /// Whether the dialog is open; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }

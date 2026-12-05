@@ -9,19 +9,19 @@ const SIZE: f32 = 22.0;
 
 /// An avatar. Build with [`avatar`].
 #[derive(IntoElement)]
-pub struct Avatar {
+pub(crate) struct Avatar {
     initial: SharedString,
     size: Pixels,
 }
 
 /// The person's initial in a circle.
-pub fn avatar(initial: impl Into<SharedString>) -> Avatar {
+pub(crate) fn avatar(initial: impl Into<SharedString>) -> Avatar {
     Avatar { initial: initial.into(), size: px(SIZE) }
 }
 
 impl Avatar {
     /// Overrides the diameter (the rail uses 24); the initial scales with it.
-    pub fn size(mut self, size: impl Into<Pixels>) -> Self {
+    pub(crate) fn size(mut self, size: impl Into<Pixels>) -> Self {
         self.size = size.into();
         self
     }

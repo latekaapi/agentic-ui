@@ -20,11 +20,11 @@ use gpui_kit::base::h_flex;
 use crate::interact::paint::{PaintStates, StatePaint};
 
 /// The bar's height.
-pub const QUOTE_BAR_H: f32 = 32.0;
+pub(crate) const QUOTE_BAR_H: f32 = 32.0;
 /// The gap between the bar and the selection's line.
-pub const QUOTE_BAR_GAP: f32 = 6.0;
+pub(crate) const QUOTE_BAR_GAP: f32 = 6.0;
 /// Under this distance from the sheet's top the bar hangs below instead.
-pub const QUOTE_BAR_TOP_CLEARANCE: f32 = 38.0;
+pub(crate) const QUOTE_BAR_TOP_CLEARANCE: f32 = 38.0;
 
 /// Where the bar's top goes for a selection whose first line starts at
 /// `first_top` and whose last line ends at `last_bottom` (both in sheet

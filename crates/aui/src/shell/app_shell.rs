@@ -83,18 +83,18 @@ const HEADER_PAD_RIGHT: f32 = 10.0;
 const HAIRLINE: f32 = 1.0;
 /// The chrome row: the host's toggle starts here, past the window's lights
 /// (the v2 sidebar's title bar put it at the same x).
-pub const CHROME_LEAD: f32 = 84.0;
+pub(crate) const CHROME_LEAD: f32 = 84.0;
 /// The mode switch ends this far before the sidebar's right edge.
-pub const CHROME_SWITCH_INSET: f32 = 12.0;
+pub(crate) const CHROME_SWITCH_INSET: f32 = 12.0;
 /// The peek: its hover strip on the window's left, the band along the
 /// window's top edge, arm and dismiss delays.
-pub const PEEK_STRIP: f32 = 12.0;
+pub(crate) const PEEK_STRIP: f32 = 12.0;
 const PEEK_TOP_BAND: f32 = 6.0;
 const PEEK_ARM: std::time::Duration = std::time::Duration::from_millis(150);
 const PEEK_DISMISS: std::time::Duration = std::time::Duration::from_millis(250);
 /// The column's open and close: ease-out (Emil: ease-out for what the
 /// person asked for; no bounce on a panel that must land exactly).
-pub const COLUMN_EASE: Easing = Easing([0.22, 1.0, 0.36, 1.0]);
+pub(crate) const COLUMN_EASE: Easing = Easing([0.22, 1.0, 0.36, 1.0]);
 const COLUMN_OPEN: std::time::Duration = std::time::Duration::from_millis(260);
 const COLUMN_CLOSE: std::time::Duration = std::time::Duration::from_millis(220);
 /// The shell. Build with [`app_shell`].
@@ -136,12 +136,12 @@ type OverlayRects = Vec<(gpui::Bounds<Pixels>, Pixels)>;
 /// Called each frame with the rects of the shell's chrome over the centre
 /// (window coordinates: the peek while it shows, with its corner radius) —
 /// a host with a native surface under it cuts matching holes.
-pub type OverlayBoundsHandler = std::rc::Rc<dyn Fn(Vec<(gpui::Bounds<Pixels>, Pixels)>, &mut Window, &mut App)>;
+pub(crate) type OverlayBoundsHandler = std::rc::Rc<dyn Fn(Vec<(gpui::Bounds<Pixels>, Pixels)>, &mut Window, &mut App)>;
 /// The host's handler for the shell's hover zones (window coordinates): the
 /// regions where a pointer should reach the shell even over a native page
 /// that otherwise takes every event — the peek's corner. See
 /// [`AppShell::on_hover_zones`].
-pub type HoverZonesHandler = std::rc::Rc<dyn Fn(Vec<gpui::Bounds<Pixels>>, &mut Window, &mut App)>;
+pub(crate) type HoverZonesHandler = std::rc::Rc<dyn Fn(Vec<gpui::Bounds<Pixels>>, &mut Window, &mut App)>;
 
 /// An empty shell with the default column widths.
 pub fn app_shell(id: impl Into<ElementId>) -> AppShell {
@@ -185,13 +185,15 @@ impl AppShell {
     }
 
     /// Overrides the sidebar's minimum width.
-    pub fn sidebar_min_width(mut self, min: impl Into<Pixels>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn sidebar_min_width(mut self, min: impl Into<Pixels>) -> Self {
         self.sidebar_min = min.into();
         self
     }
 
     /// Overrides the sidebar's maximum width.
-    pub fn sidebar_max_width(mut self, max: impl Into<Pixels>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn sidebar_max_width(mut self, max: impl Into<Pixels>) -> Self {
         self.sidebar_max = max.into();
         self
     }
@@ -205,7 +207,8 @@ impl AppShell {
 
     /// Whether the bar moves the window (press-drag) and zooms it
     /// (double-click). On by default.
-    pub fn draggable(mut self, draggable: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn draggable(mut self, draggable: bool) -> Self {
         self.draggable = draggable;
         self
     }
@@ -217,13 +220,15 @@ impl AppShell {
     }
 
     /// Overrides the right column's minimum width.
-    pub fn right_min_width(mut self, min: impl Into<Pixels>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn right_min_width(mut self, min: impl Into<Pixels>) -> Self {
         self.right_min = min.into();
         self
     }
 
     /// Overrides the right column's maximum width.
-    pub fn right_max_width(mut self, max: impl Into<Pixels>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn right_max_width(mut self, max: impl Into<Pixels>) -> Self {
         self.right_max = max.into();
         self
     }

@@ -19,7 +19,7 @@ use crate::transcript::{parse_ansi, AnsiSpan};
 
 const OUT_LH: f32 = 20.0;
 /// The cap the footer names.
-pub const OUTPUT_LINE_CAP: usize = 10_000;
+pub(crate) const OUTPUT_LINE_CAP: usize = 10_000;
 
 /// A colour for an ANSI span on the pane (docs/43 §2.9): green → success,
 /// red → danger, yellow → warning, dim → faint; other hues keep the
@@ -121,7 +121,8 @@ impl OutputView {
     }
 
     /// The host's scroll handle.
-    pub fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {
         self.scroll = Some(handle.clone());
         self
     }

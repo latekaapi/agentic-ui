@@ -135,7 +135,8 @@ pub enum ProviderHeadline {
 
 impl ProviderHeadline {
     /// The short state name (Settings' overview rows, screen readers).
-    pub fn label(self) -> &'static str {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn label(self) -> &'static str {
         match self {
             ProviderHeadline::Checking => "Checking…",
             ProviderHeadline::Connected => "Connected",
@@ -150,7 +151,8 @@ impl ProviderHeadline {
     /// The dot this state wears: ok when Connected, needs-action for Signed
     /// out / Unverified, can't-check for Can't run, a spinner while
     /// Checking, absent otherwise.
-    pub fn tone(self) -> StatusTone {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn tone(self) -> StatusTone {
         match self {
             ProviderHeadline::Checking => StatusTone::Busy,
             ProviderHeadline::Connected => StatusTone::Ok,
@@ -189,7 +191,7 @@ pub struct StatusLine {
 
 impl StatusLine {
     /// A line in `tone`.
-    pub fn new(tone: StatusTone, text: impl Into<SharedString>) -> Self {
+    pub(crate) fn new(tone: StatusTone, text: impl Into<SharedString>) -> Self {
         StatusLine { tone, text: text.into() }
     }
 
@@ -219,7 +221,8 @@ impl StatusLine {
     }
 
     /// The headline's own default: its tone and its label.
-    pub fn headline(headline: ProviderHeadline) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn headline(headline: ProviderHeadline) -> Self {
         Self::new(headline.tone(), headline.label())
     }
 }
@@ -316,7 +319,7 @@ pub enum ActionStyle {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProviderActionDef {
     /// What the button reports.
-    pub action: ProviderAction,
+    pub(crate) action: ProviderAction,
     /// The button label.
     pub label: SharedString,
     /// How the button is drawn.
@@ -367,7 +370,8 @@ impl ProviderActionDef {
     }
 
     /// "Docs", secondary.
-    pub fn docs() -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn docs() -> Self {
         Self::new(ProviderAction::Docs, "Docs", ActionStyle::Secondary)
     }
 
@@ -637,19 +641,22 @@ pub fn connect_providers(id: impl Into<ElementId>, rows: Vec<ConnectRowData>) ->
 
 impl ConnectScreen {
     /// Overrides the title.
-    pub fn title(mut self, text: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn title(mut self, text: impl Into<SharedString>) -> Self {
         self.title = text.into();
         self
     }
 
     /// Overrides the one-line intro under the title.
-    pub fn intro(mut self, text: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn intro(mut self, text: impl Into<SharedString>) -> Self {
         self.intro = text.into();
         self
     }
 
     /// Overrides the footer note shown while nothing is Connected.
-    pub fn nothing_ready(mut self, text: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn nothing_ready(mut self, text: impl Into<SharedString>) -> Self {
         self.nothing_ready = text.into();
         self
     }
@@ -684,7 +691,7 @@ impl ConnectScreen {
 }
 
 /// Whether Continue is enabled: any row is Connected.
-pub fn connect_ready(rows: &[ConnectRowData]) -> bool {
+pub(crate) fn connect_ready(rows: &[ConnectRowData]) -> bool {
     rows.iter().any(|row| row.connected)
 }
 
@@ -1010,20 +1017,20 @@ pub struct CardDetails {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProviderCardData {
     /// Stable identity, reported by the intent callback.
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// Which provider this card is for.
-    pub provider: Provider,
+    pub(crate) provider: Provider,
     /// The status line under the name.
     pub status: StatusLine,
     /// The top row's buttons, in order (the text Re-check, then the state's
     /// action). Up to three; extras are ignored, never wrapped.
     pub actions: Vec<ProviderActionDef>,
     /// A muted line under the top row (Codex's "Browser didn't open?").
-    pub assist: Vec<AssistRun>,
+    pub(crate) assist: Vec<AssistRun>,
     /// The sign-in code this provider waits on, under the top row.
     pub device: Option<DeviceCode>,
     /// The Details disclosure; `None` draws none.
-    pub details: Option<CardDetails>,
+    pub(crate) details: Option<CardDetails>,
 }
 
 impl ProviderCardData {
@@ -1297,7 +1304,8 @@ pub fn signed_out_banner(id: impl Into<ElementId>, text: impl Into<SharedString>
 
 impl SignedOutBanner {
     /// Overrides the button's words.
-    pub fn action_label(mut self, label: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn action_label(mut self, label: impl Into<SharedString>) -> Self {
         self.action = label.into();
         self
     }
@@ -1414,7 +1422,8 @@ pub enum UsageRowState {
 /// Whether `used_fraction` wears the warning ink (at or above 80 %).
 /// Both [`usage_card`] and the account menu's compact rows read through
 /// this so the two surfaces agree on the threshold.
-pub fn usage_warns(used_fraction: f32) -> bool {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn usage_warns(used_fraction: f32) -> bool {
     used_fraction >= WARN_AT
 }
 
@@ -1461,7 +1470,7 @@ impl UsageCard {
 
     /// Why there is no reading, drawn in place of "Not reported yet" when
     /// the card has no window.
-    pub fn note(mut self, note: impl Into<SharedString>) -> Self {
+    pub(crate) fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
         self
     }
@@ -1469,7 +1478,7 @@ impl UsageCard {
     /// Fill the width the parent gives (the Usage page's equal columns)
     /// instead of the account menu's fixed card width: two cards share a
     /// row edge to edge rather than leaving a gap (harness docs/87 18.11).
-    pub fn fill(mut self) -> Self {
+    pub(crate) fn fill(mut self) -> Self {
         self.fill = true;
         self
     }

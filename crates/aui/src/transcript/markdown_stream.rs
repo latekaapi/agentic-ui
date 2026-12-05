@@ -65,7 +65,7 @@ pub struct MarkdownStream {
 
 impl MarkdownStream {
     /// An empty stream.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
@@ -77,18 +77,21 @@ impl MarkdownStream {
     }
 
     /// The whole source so far.
-    pub fn source(&self) -> &str {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn source(&self) -> &str {
         &self.source
     }
 
     /// Byte length of the settled prefix — the part no append re-parses.
-    pub fn settled_len(&self) -> usize {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn settled_len(&self) -> usize {
         self.tail_start
     }
 
     /// Whether appends are still incremental (false once the source holds a
     /// possible link reference definition; see the module docs).
-    pub fn is_incremental(&self) -> bool {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn is_incremental(&self) -> bool {
         !self.whole
     }
 
@@ -109,7 +112,7 @@ impl MarkdownStream {
     /// prefix of it (returns `true`), otherwise a fresh full parse (`false`).
     /// This is the call for a host that holds the accumulated text rather
     /// than the chunks.
-    pub fn set_source(&mut self, source: &str) -> bool {
+    pub(crate) fn set_source(&mut self, source: &str) -> bool {
         if source.len() >= self.source.len() && source.starts_with(self.source.as_str()) {
             if source.len() > self.source.len() {
                 self.push_str(&source[self.source.len()..]);
@@ -122,12 +125,14 @@ impl MarkdownStream {
     }
 
     /// The settled blocks, which no later append changes.
-    pub fn settled_blocks(&self) -> &[Block] {
+    #[expect(dead_code)]
+    pub(crate) fn settled_blocks(&self) -> &[Block] {
         &self.settled
     }
 
     /// The open tail's blocks, rebuilt on every append.
-    pub fn tail_blocks(&self) -> &[Block] {
+    #[expect(dead_code)]
+    pub(crate) fn tail_blocks(&self) -> &[Block] {
         &self.tail
     }
 
@@ -145,7 +150,7 @@ impl MarkdownStream {
     /// never shows at the stream tail. A link whose address is still being
     /// typed is drawn as the finished link. Once the closer arrives this is
     /// `blocks` again.
-    pub fn live_blocks(&self) -> Vec<Block> {
+    pub(crate) fn live_blocks(&self) -> Vec<Block> {
         let tail = &self.source[self.tail_start..];
         let linked = mend_link(tail);
         match mend_tail(linked.as_deref().unwrap_or(tail)).or(linked) {
@@ -161,7 +166,8 @@ impl MarkdownStream {
     /// All blocks for a message known to be `settled`: exactly
     /// [`parse_markdown_settled`](super::parse_markdown_settled)`(self.source(), settled)`
     /// — a settled source that is one JSON document is one `json` code block.
-    pub fn blocks_settled(&self, settled: bool) -> Vec<Block> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn blocks_settled(&self, settled: bool) -> Vec<Block> {
         if settled {
             if let Some(pretty) = aui_protocol::json::pretty_json_document(&self.source) {
                 return vec![Block::CodeBlock { lang: Some("json".into()), text: pretty }];

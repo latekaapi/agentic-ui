@@ -8,40 +8,43 @@
 //! reformatted.
 
 /// Collapsed preview shows at most this many lines...
-pub const PREVIEW_MAX_LINES: usize = 3;
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const PREVIEW_MAX_LINES: usize = 3;
 /// ...and at most this many characters in total.
-pub const PREVIEW_MAX_CHARS: usize = 360;
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const PREVIEW_MAX_CHARS: usize = 360;
 /// Each preview line is cut here, with an ellipsis marking the cut.
-pub const PREVIEW_LINE_CHARS: usize = 160;
+pub(crate) const PREVIEW_LINE_CHARS: usize = 160;
 /// An expanded body shows at most this many lines...
-pub const EXPANDED_MAX_LINES: usize = 40;
+pub(crate) const EXPANDED_MAX_LINES: usize = 40;
 /// ...and at most this many characters.
-pub const EXPANDED_MAX_CHARS: usize = 6000;
+pub(crate) const EXPANDED_MAX_CHARS: usize = 6000;
 /// Each expanded line is cut here too, with an ellipsis marking the cut: a
 /// minified single-line payload must not render whole no matter the totals.
 /// Generous on purpose: an opened body is for reading, so a long prose
 /// paragraph (a skill's text) wraps whole; only a pathological line is cut.
-pub const EXPANDED_LINE_CHARS: usize = 2000;
+pub(crate) const EXPANDED_LINE_CHARS: usize = 2000;
 
 /// What a cap cut away: whole lines never shown, and characters never shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Remainder {
+pub(crate) struct Remainder {
     /// Lines past the line cap (0 when the character cap bound first).
-    pub lines: usize,
+    pub(crate) lines: usize,
     /// Characters past the character cap (0 when only whole lines were cut).
-    pub chars: usize,
+    pub(crate) chars: usize,
 }
 
 impl Remainder {
     /// Nothing was cut.
-    pub fn is_empty(&self) -> bool {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn is_empty(&self) -> bool {
         self.lines == 0 && self.chars == 0
     }
 
     /// The fold-row label naming what was cut: `N more lines` when only
     /// whole lines went, otherwise `M more characters` — e.g.
     /// `12,400 more characters`. `None` when nothing was cut.
-    pub fn label(&self) -> Option<String> {
+    pub(crate) fn label(&self) -> Option<String> {
         if self.chars > 0 {
             Some(format!("{} more characters", format_count(self.chars)))
         } else if self.lines > 0 {
@@ -85,7 +88,7 @@ fn cut_line(line: &str, max: usize) -> String {
 
 /// One line cut at [`PREVIEW_LINE_CHARS`], with an ellipsis marking the cut.
 /// Short lines come back unchanged.
-pub fn cut_preview_line(line: &str) -> String {
+pub(crate) fn cut_preview_line(line: &str) -> String {
     cut_line(line, PREVIEW_LINE_CHARS)
 }
 
@@ -93,7 +96,7 @@ pub fn cut_preview_line(line: &str) -> String {
 /// ellipsis when more follow. A heredoc drawn whole in a fixed-height row
 /// shows slivers of the lines above and below (F-032); the card's own body
 /// and the host's full text keep every line.
-pub fn one_line(text: &str) -> gpui::SharedString {
+pub(crate) fn one_line(text: &str) -> gpui::SharedString {
     let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
     match (lines.next(), lines.next()) {
         (Some(first), Some(_)) => format!("{first} …").into(),
@@ -106,7 +109,8 @@ pub fn one_line(text: &str) -> gpui::SharedString {
 /// The collapsed preview: at most [`PREVIEW_MAX_LINES`] lines and
 /// [`PREVIEW_MAX_CHARS`] characters in total, each long line cut at
 /// [`PREVIEW_LINE_CHARS`] with an ellipsis. Empty text previews to nothing.
-pub fn cap_preview(text: &str) -> String {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn cap_preview(text: &str) -> String {
     let mut out =
         text.lines().take(PREVIEW_MAX_LINES).map(cut_preview_line).collect::<Vec<_>>().join("\n");
     if out.chars().count() > PREVIEW_MAX_CHARS {
@@ -122,7 +126,7 @@ pub fn cap_preview(text: &str) -> String {
 /// inside shown lines, so short bodies keep the `N more lines` row while a
 /// minified single line reports `M more characters`. Short text hides
 /// nothing.
-pub fn cap_expanded(text: &str) -> (String, Remainder) {
+pub(crate) fn cap_expanded(text: &str) -> (String, Remainder) {
     let total_lines = text.lines().count();
     let shown_raw: Vec<&str> = text.lines().take(EXPANDED_MAX_LINES).collect();
     let raw_chars: usize = shown_raw.iter().map(|line| line.chars().count()).sum();

@@ -32,12 +32,13 @@ const OUT_LH: f32 = 1.65;
 /// The six are always the LAST lines — the tail — whether the command is
 /// still running or settled, so a live card follows the fresh output instead
 /// of pinning the head.
-pub const SHELL_FOLD: usize = 6;
+pub(crate) const SHELL_FOLD: usize = 6;
 /// Search and MCP bodies cap at the same height as the generic item card's
 /// expanded body, so no long result is ever taller than ~40 lines inline.
-pub const SEARCH_BODY_CAP: usize = 40;
+pub(crate) const SEARCH_BODY_CAP: usize = 40;
 /// Lines of `result_json` shown before the `N more lines` fold row.
-pub const MCP_BODY_CAP: usize = 40;
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const MCP_BODY_CAP: usize = 40;
 /// The "N more lines" row: 24 px, caption muted, an 11 px chevron.
 const MORE_H: f32 = 24.0;
 const MORE_GAP: f32 = 6.0;
@@ -182,7 +183,7 @@ impl ToolCard {
 
     /// Draws the card as a row inside another card (a tool group's call):
     /// no surface of its own, a 7 % rule above it.
-    pub fn flat(mut self, flat: bool) -> Self {
+    pub(crate) fn flat(mut self, flat: bool) -> Self {
         self.flat = flat;
         self
     }
@@ -469,14 +470,14 @@ fn more_row(p: &Palette, label: String, emit: impl Fn(ToolCardIntent) -> IntentC
 
 /// The [`SHELL_FOLD`] tail of `lines`: the last lines, oldest first, so a
 /// live card follows fresh output. Fewer than the fold shows everything.
-pub fn shell_visible_lines(lines: &[String]) -> &[String] {
+pub(crate) fn shell_visible_lines(lines: &[String]) -> &[String] {
     let skip = lines.len().saturating_sub(SHELL_FOLD);
     &lines[skip..]
 }
 
 /// The first [`SEARCH_BODY_CAP`] hits and the overflow count named by the
 /// fold row.
-pub fn search_visible_hits(hits: &[aui_protocol::SearchHit]) -> (&[aui_protocol::SearchHit], usize) {
+pub(crate) fn search_visible_hits(hits: &[aui_protocol::SearchHit]) -> (&[aui_protocol::SearchHit], usize) {
     let hidden = hits.len().saturating_sub(SEARCH_BODY_CAP);
     let shown = &hits[..hits.len() - hidden];
     (shown, hidden)
@@ -486,13 +487,13 @@ pub fn search_visible_hits(hits: &[aui_protocol::SearchHit]) -> (&[aui_protocol:
 /// characters, with the [`Remainder`] naming what the fold row reports as
 /// `N more lines` or `M more characters`. A minified single-line payload is
 /// cut, never pretty-printed.
-pub fn mcp_visible_text(result_json: &str) -> (String, Remainder) {
+pub(crate) fn mcp_visible_text(result_json: &str) -> (String, Remainder) {
     cap_expanded(result_json)
 }
 
 /// One search hit's snippet, cut like a preview line so a huge match cannot
 /// widen the body: at most 160 characters, with an ellipsis marking the cut.
-pub fn search_capped_snippet(snippet: &str) -> String {
+pub(crate) fn search_capped_snippet(snippet: &str) -> String {
     cut_preview_line(snippet)
 }
 

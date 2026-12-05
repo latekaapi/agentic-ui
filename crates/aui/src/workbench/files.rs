@@ -59,7 +59,7 @@ pub enum GitBadge {
 
 impl GitBadge {
     /// The letter drawn in the badge.
-    pub fn letter(self) -> &'static str {
+    pub(crate) fn letter(self) -> &'static str {
         match self {
             GitBadge::M => "M",
             GitBadge::A => "A",
@@ -69,7 +69,7 @@ impl GitBadge {
     }
 
     /// The badge colour (docs/43 §2.4): M muted, A success, D danger, U faint.
-    pub fn color(self, colors: &aui_tokens::Palette) -> Hsla {
+    pub(crate) fn color(self, colors: &aui_tokens::Palette) -> Hsla {
         match self {
             GitBadge::M => colors.fg_muted,
             GitBadge::A => colors.success,
@@ -79,7 +79,7 @@ impl GitBadge {
     }
 
     /// The accessible word for the letter.
-    pub fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             GitBadge::M => "modified",
             GitBadge::A => "added",
@@ -99,17 +99,17 @@ pub struct FileNode {
     /// The name shown on the row (the last path segment), or the note's text.
     pub name: SharedString,
     /// Picks the glyph: folder, `{ }` for JSON, lock for lock files, file.
-    pub kind: FileType,
+    pub(crate) kind: FileType,
     /// Nesting level; level 0 sits at the tree's own padding.
     pub depth: usize,
     /// `Some(open)` marks the row as a directory and draws the chevron.
     pub open: Option<bool>,
     /// The git status letter at the right of the row.
-    pub badge: Option<GitBadge>,
+    pub(crate) badge: Option<GitBadge>,
     /// The selected row (9 %).
     pub selected: bool,
     /// Ignored paths (gitignored, dot-folders the host marks) read faint.
-    pub ignored: bool,
+    pub(crate) ignored: bool,
     /// The capped folder's line ("Showing the first 300 of N…").
     pub note: bool,
 }
@@ -198,23 +198,23 @@ pub struct FileTreeMenu {
 /// index in the flattened order times the row height (28 px), from the tree's
 /// top padding. `None` when no row carries the id.
 #[cfg(test)]
-pub fn scroll_offset_for_id(nodes: &[FileNode], id: &SharedString) -> Option<f32> {
+pub(crate) fn scroll_offset_for_id(nodes: &[FileNode], id: &SharedString) -> Option<f32> {
     row_index_for_id(nodes, id).map(|ix| ix as f32 * ROW_H)
 }
 
 /// How many frames a [`FileTree::scroll_to`] request keeps asking for
 /// animation frames while its row stays unseen before giving up, so a row
 /// that never reports bounds cannot spin the frame loop forever.
-pub const FILE_TREE_SCROLL_ATTEMPTS: usize = 10;
+pub(crate) const FILE_TREE_SCROLL_ATTEMPTS: usize = 10;
 
 /// The flattened row index of the row with `id`, or `None` for unknown ids.
-pub fn row_index_for_id(nodes: &[FileNode], id: &SharedString) -> Option<usize> {
+pub(crate) fn row_index_for_id(nodes: &[FileNode], id: &SharedString) -> Option<usize> {
     nodes.iter().position(|n| n.id == *id)
 }
 
 /// Whether a scroll loop that has already waited `attempts` frames for an
 /// unseen row must stop asking for more frames.
-pub fn tree_scroll_retries_exhausted(attempts: usize) -> bool {
+pub(crate) fn tree_scroll_retries_exhausted(attempts: usize) -> bool {
     attempts >= FILE_TREE_SCROLL_ATTEMPTS
 }
 
