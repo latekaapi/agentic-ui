@@ -89,8 +89,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ↑↓/↩/esc in palette and menus, tab stops and an accent focus ring on
   buttons) driven by `aui::keys` actions and the `AUI_GALLERY_STEPS`
   scripting grammar.
-- `docs/06-api.md`, a per-module public API overview generated from
-  rustdoc, and unit tests for the pure helpers (prose parser, ANSI parser,
+- Unit tests for the pure helpers (prose parser, ANSI parser,
   syntax lexer, duration formatting, file-type classification).
 - A segmented-control sliding thumb (`tab_strip`) built on a measured layout
   pass, a sized `nav::chevron`, and tree-sitter syntax highlighting behind a

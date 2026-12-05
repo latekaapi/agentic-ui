@@ -78,7 +78,8 @@ as the running thread:
 cargo run -p aui --example minimal
 ```
 
-[`docs/06-api.md`](docs/06-api.md) is the generated public-API overview and
+Build the API reference with `cargo doc --workspace --no-deps --open`.
+
 [`CHANGELOG.md`](CHANGELOG.md) records what shipped in each release.
 
 ## Reference consumer
