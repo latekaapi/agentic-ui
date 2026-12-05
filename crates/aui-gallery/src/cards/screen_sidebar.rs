@@ -333,7 +333,7 @@ pub fn build_mode_context(_window: &mut Window, cx: &mut App) -> AnyElement {
 pub fn build_row_menu(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     let projects = |current: &str| {
-        ["harness", "agentic-ui", "sample1"]
+        ["harness", "agentic-ui", "quiz"]
             .into_iter()
             .map(|name| MoveTarget { project: Some(name.into()), name: name.into(), current: name == current })
             .chain(std::iter::once(MoveTarget { project: None, name: "Unfiled".into(), current: false }))
@@ -565,7 +565,7 @@ pub fn build_workers(_window: &mut Window, cx: &mut App) -> AnyElement {
     if let Grouping::Project(groups) = model.grouping.as_ref() {
         let mut groups = groups.clone();
         if let Some(session) = groups.first_mut().and_then(|g| g.sessions.iter_mut().find(|s| s.id.as_ref() == "token-ladder")) {
-            session.name = "sample1's 15 questions".into();
+            session.name = "Quiz's 15 questions".into();
             *session = session
                 .clone()
                 .child(SessionSummary::new("w-write", "Write 15 questions · Sonnet", AgentState::Running, "4m").pulse().status(RowStatusKind::Working, "Writing questions.md"))

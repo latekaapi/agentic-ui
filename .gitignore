@@ -7,3 +7,5 @@ design/screens/*/*-screens.html
 # Python build tooling under design/
 __pycache__/
 *.pyc
+# The private-names gate (harness scripts/private-names.sh) reads its list from here; never tracked.
+/.private-names
