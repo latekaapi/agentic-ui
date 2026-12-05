@@ -63,7 +63,7 @@ impl Loop {
         self
     }
 
-    /// Wake only at each of `steps` boundaries per cycle (see [`Loop::steps`]).
+    /// Wake only at each of `steps` boundaries per cycle (see `Loop::steps`).
     pub const fn stepped(mut self, steps: u32) -> Self {
         self.steps = Some(steps);
         self
