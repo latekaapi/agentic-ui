@@ -69,7 +69,7 @@ impl RenderOnce for AddressLine {
         let glyph_color = if insecure { p.warning } else { p.fg_muted };
         // No `w_full`: as a column item the row stretches between its
         // 8 px margins on its own; full width plus margins would overflow
-        // the column (see `CompactSessionRow`).
+        // the column.
         let mut row = h_flex()
             .id(id)
             .h(px(ROW_H))

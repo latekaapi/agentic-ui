@@ -9,10 +9,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use aui::data::{arm_ax_probe, take_ax_labels};
-use aui::nav::{flatten_sidebar, sidebar_list_state, DateGroup, Grouping, SessionSummary};
+use aui::nav::{flatten_sidebar, sidebar_list_state, DateGroup, Grouping, ProjectGroup, RowStatusKind, SessionSummary};
 use aui::screens::sidebar::{
-    list_row_height, sample_model, screen_item_count, sidebar_screen, EditingState, Mode, SidebarIntent, SidebarModel,
+    list_row_height, screen_item_count, sidebar_screen, Account, AccountStatus, BrowseFolder, BrowseModel, BrowsePin,
+    BrowseSpace, BrowseTab, Bylines, EditingState, FolderKind, Mode, NavItem, ProviderUsage, RowMenuOffers, SidebarIntent,
+    SidebarModel, UsageLine, ViewOptions,
 };
+use aui_icons::IconName;
 use aui_tokens::{AgentState, AuiTheme, Density, ThemeKind};
 use gpui::{div, point, prelude::*, px, IntoElement, Modifiers, TestAppContext, VisualTestContext, Window};
 
@@ -350,6 +353,71 @@ fn clicking_new_session_reports_new_session(cx: &mut TestAppContext) {
     assert!(got.contains(&SidebarIntent::NewSession), "intents: {got:?}");
 }
 
+/// One project holding one open session, optionally folded, with no pinned
+/// rows or nav items above it.
+fn folded_model(fold: Option<(usize, bool)>) -> SidebarModel {
+    let mut model = sample_model();
+    model.pinned = Vec::new();
+    model.nav = Vec::new();
+    let mut group = ProjectGroup::new("proj", "acme-web", "1")
+        .open(vec![SessionSummary::new("one", "first-session", AgentState::Done, "4h")]);
+    group.fold = fold;
+    model.grouping = Rc::new(Grouping::Project(vec![group]));
+    model
+}
+
+/// Clicks down the top of the column of a fresh `fold` window and returns
+/// every `ToggleMore` the screen reported. The sweep covers the search and
+/// new-session rows, the Projects header, the project head, its session
+/// and the fold row under it.
+fn toggle_more_clicks(cx: &mut TestAppContext, fold: Option<(usize, bool)>) -> Vec<SidebarIntent> {
+    let log: Log = Rc::default();
+    let (_host, vcx) = cx.add_window_view({
+        let log = log.clone();
+        |_, _| Host::new(folded_model(fold), log)
+    });
+    let vcx: &mut VisualTestContext = vcx;
+    let mut y = 0.0;
+    while y <= 320.0 {
+        let at = point(px(100.0), px(y));
+        vcx.simulate_click(at, Modifiers::none());
+        vcx.run_until_parked();
+        y += 4.0;
+    }
+    let got = log.borrow().iter().filter(|i| matches!(i, SidebarIntent::ToggleMore(_))).cloned().collect();
+    got
+}
+
+/// Clicking the fold row reports `ToggleMore` for its project, and nothing
+/// else in the column does.
+#[gpui::test]
+fn fold_row_click_reports_toggle_more(cx: &mut TestAppContext) {
+    init(cx);
+    let got = toggle_more_clicks(cx, Some((12, false)));
+    assert!(!got.is_empty(), "no click reached the fold row");
+    assert!(got.iter().all(|i| *i == SidebarIntent::ToggleMore("proj".into())), "unexpected report: {got:?}");
+}
+
+/// The expanded row ("Show less") reports through the same path.
+#[gpui::test]
+fn expanded_fold_row_click_reports_toggle_more(cx: &mut TestAppContext) {
+    init(cx);
+    let got = toggle_more_clicks(cx, Some((3, true)));
+    assert!(!got.is_empty(), "no click reached the expanded row");
+    assert!(got.iter().all(|i| *i == SidebarIntent::ToggleMore("proj".into())), "unexpected report: {got:?}");
+}
+
+/// Nothing held back, no row: no click reports `ToggleMore` for the plain
+/// group or for `fold(0, _)`.
+#[gpui::test]
+fn no_fold_row_when_nothing_is_hidden(cx: &mut TestAppContext) {
+    init(cx);
+    for fold in [None, Some((0, false))] {
+        let got = toggle_more_clicks(cx, fold);
+        assert!(got.is_empty(), "fold={fold:?} reported without a fold row: {got:?}");
+    }
+}
+
 /// Owner 2026-11-28: the new-space field stayed up after a click
 /// elsewhere. A press outside it reports `NameLeave` with the field's
 /// text; the host keeps a typed name and drops an empty one.
@@ -535,4 +603,155 @@ fn account_menu_wording(cx: &mut TestAppContext) {
     let labels = labels_of(cx, model);
     let header = format!("Account menu for {name}");
     assert_has(&labels, &["Settings…", "Providers…", header.as_str()]);
+}
+
+/// The gallery's sidebar sample (the "Baaz sidebar v2" canvas populated
+/// state), copied here so these tests do not depend on the gallery.
+pub fn sample_model() -> SidebarModel {
+    let pinned = vec![
+        SessionSummary::new("design-v2", "Design v2 tokens", AgentState::Idle, "12m")
+            .pinned()
+            .preview("Apply D1 review · four fixes landed"),
+        SessionSummary::new("browser-audit", "Browser integration audit", AgentState::Running, "2m")
+            .pinned()
+            .pulse()
+            .status(RowStatusKind::Working, "Running the visual probe"),
+    ];
+    let mut harness = ProjectGroup::new("harness", "harness", "4")
+        .open(vec![
+            SessionSummary::new("checklist", "Checklist run", AgentState::Waiting, "")
+                .pulse()
+                .status(RowStatusKind::NeedsApproval, "approve cargo build"),
+            SessionSummary::new("token-ladder", "Token ladder audit", AgentState::Idle, "2h")
+                .preview("Audit the ladder · 11 metrics → 7"),
+            SessionSummary::new("relay-capture", "Relay capture pass", AgentState::Idle, "3h")
+                .preview("Capture the right pane · 5 entries"),
+        ])
+        .trailing("feedback-mode");
+    harness.fold = Some((1, false));
+    let aui = ProjectGroup::new("agentic-ui", "agentic-ui", "3")
+        .open(vec![
+            SessionSummary::new("fluid-glide", "Fluid list glide", AgentState::Done, "1d")
+                .unread()
+                .preview("Glide between rows · merged"),
+            SessionSummary::new("rename-fit", "Rename field fit", AgentState::Failed, "1d")
+                .status(RowStatusKind::Failed, "Typecheck failed in sidebar view"),
+            SessionSummary::new("skeleton-rows", "Skeleton rows", AgentState::Idle, "1d")
+                .preview("Three skeleton rows · looked at"),
+        ])
+        .trailing("design-v2");
+    // Closed, with a session waiting inside: the header carries the
+    // strongest state of what it hides (task 3.2).
+    let sample1 = ProjectGroup::new("sample1", "sample1", "2").state(AgentState::Waiting);
+    SidebarModel {
+        mode: Mode::Sessions,
+        search: None,
+        nav: vec![
+            NavItem { id: "skills".into(), label: "Skills".into(), icon: IconName::Book, count: Some(23), active: false },
+        ],
+        pinned,
+        pinned_open: true,
+        grouping: Rc::new(Grouping::Project(vec![harness, aui, sample1])),
+        selected: Some("design-v2".into()),
+        hovered: None,
+        hovered_group: None,
+        hovered_projects_header: false,
+        highlighted: None,
+        editing: None,
+        row_menu: None,
+        row_menu_offers: RowMenuOffers::default(),
+        row_menu_at: None,
+        loading: false,
+        view_menu_open: false,
+        view_options: ViewOptions::default(),
+        bylines: Bylines::Off,
+        account: Account {
+            name: "Ada".into(),
+            email: "ada@example.com".into(),
+            plan: "Max".into(),
+            initial: "B".into(),
+            status: AccountStatus::Ready,
+            menu_open: false,
+            usage: vec![
+                ProviderUsage {
+                    name: "Muse".into(),
+                    plan: "High Usage".into(),
+                    provider: aui_icons::Provider::Muse,
+                    lines: vec![UsageLine { label: "Weekly".into(), fraction: Some(0.01), resets: "resets in 47h 59m".into() }],
+                },
+                ProviderUsage {
+                    name: "Claude Code".into(),
+                    plan: "Pro".into(),
+                    provider: aui_icons::Provider::Claude,
+                    lines: vec![
+                        UsageLine { label: "Session · 5h".into(), fraction: Some(0.42), resets: "resets in 40m".into() },
+                        UsageLine { label: "Weekly".into(), fraction: Some(0.83), resets: "resets in 2d 3h".into() },
+                    ],
+                },
+                ProviderUsage {
+                    name: "Codex".into(),
+                    plan: "prolite".into(),
+                    provider: aui_icons::Provider::Codex,
+                    lines: vec![UsageLine { label: "Weekly".into(), fraction: Some(0.19), resets: "resets in 6d 23h".into() }],
+                },
+            ],
+        },
+        browse: Some(BrowseModel {
+            host: "pgi.udiseplus.gov.in".into(),
+            path: "/#/home".into(),
+            bookmarked: false,
+            can_go_back: true,
+            can_go_forward: false,
+            pins: vec![
+                BrowsePin { id: "u".into(), initial: "U".into(), label: "Unified dashboard".into(), favicon: None },
+                BrowsePin { id: "p".into(), initial: "P".into(), label: "Performance grades".into(), favicon: None },
+                BrowsePin { id: "d".into(), initial: "D".into(), label: "Open data portal".into(), favicon: None },
+                BrowsePin { id: "n".into(), initial: "N".into(), label: "Survey reports".into(), favicon: None },
+            ],
+            tabs: vec![
+                BrowseTab { id: "scores".into(), title: "State scores 2023-24".into(), initial: "S".into(), active: true, loading: false, favicon: None },
+                BrowseTab { id: "dashboard".into(), title: "Dashboard 2024-25".into(), initial: "D".into(), active: false, loading: false, favicon: None },
+                BrowseTab { id: "cards".into(), title: "State report cards".into(), initial: "S".into(), active: false, loading: false, favicon: None },
+            ],
+            folders: vec![BrowseFolder {
+                id: "karnataka".into(),
+                name: "Karnataka review".into(),
+                kind: FolderKind::Yours,
+                open: true,
+                tabs: vec![
+                    BrowseTab { id: "board".into(), title: "Board results 2025".into(), initial: "B".into(), active: false, loading: false, favicon: None },
+                    BrowseTab { id: "scheme".into(), title: "Scheme review · Karnataka".into(), initial: "S".into(), active: false, loading: false, favicon: None },
+                ],
+            }],
+            task_folders: vec![
+                BrowseFolder {
+                    id: "checklist".into(),
+                    name: "Checklist run".into(),
+                    kind: FolderKind::Task { state: AgentState::Waiting, face: aui::browse::TaskFace::NeedsYou, status: "needs you".into(), needs_you: true },
+                    open: true,
+                    tabs: vec![BrowseTab { id: "ledger".into(), title: "Ledger".into(), initial: "L".into(), active: false, loading: false, favicon: None }],
+                },
+                BrowseFolder {
+                    id: "browser-audit".into(),
+                    name: "Browser integration audit".into(),
+                    kind: FolderKind::Task { state: AgentState::Running, face: aui::browse::TaskFace::Reading, status: "reading".into(), needs_you: false },
+                    open: true,
+                    tabs: vec![BrowseTab { id: "pr".into(), title: "Pull request #412 · baaz".into(), initial: "G".into(), active: false, loading: false, favicon: None }],
+                },
+            ],
+            spaces: vec![
+                BrowseSpace { id: "personal".into(), name: "Personal".into(), own_signins: false },
+                BrowseSpace { id: "work".into(), name: "Work".into(), own_signins: true },
+                BrowseSpace { id: "sample1".into(), name: "sample1".into(), own_signins: false },
+            ],
+            space: 0,
+            editing: None,
+            menu: None,
+            // A download running, so the sample shows the button (D4).
+            downloads: Some(true),
+            hovered_today_header: false,
+            needs_you: 0,
+            last_session: None,
+        }),
+    }
 }

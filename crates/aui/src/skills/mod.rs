@@ -19,7 +19,6 @@ mod sections;
 
 pub use crate::data::{checkbox, segmented, switch, Checkbox, CheckboxIntent, CheckboxState, Segmented, Switch, SwitchIntent};
 pub use catalog::{catalog_row, not_seen_reasons, CatalogIntent, CatalogProvider, CatalogReach, CatalogRow, CatalogRowModel};
-pub use controls::mode_chip;
 pub use import::{
     added_tokens, default_primary_label, format_tokens, import_preview, menu_row_two_line, selected_rows, ImportPreview,
     ImportPreviewIntent, ImportRow, ImportStatus, MenuTwoLineRow,

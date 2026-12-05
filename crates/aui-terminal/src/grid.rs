@@ -1,8 +1,6 @@
 //! One emulator: [`TerminalSession`] and the [`terminal_grid`] element.
 //!
-//! [`tui_grid`](crate::tui_grid) wraps an `alacritty_terminal` `Term` with no
-//! scrollback, swallowed events and no selection. This module is its
-//! replacement: a `Term` with 10 000 lines of scrollback behind
+//! A `Term` with 10 000 lines of scrollback behind
 //! [`FairMutex`], a reader thread that
 //! drains a boxed [`TerminalBackend`] and
 //! feeds the `Term` off the UI thread, a channel-based event listener that
@@ -39,7 +37,7 @@ use crate::marks::{
     assemble_blocks, Block, BlockAuthor, BlockStatus, Mark, MarkScanner, ScanSegment, TextCursor,
     block_status_token,
 };
-use crate::parser::{finished_label, live_label, live_label_holds};
+use crate::marks::{finished_label, live_label, live_label_holds};
 
 /// Shell-command highlighting for the block chrome, kept in its own file
 /// but owned here: the overlay is the only consumer, so the module lives
@@ -79,9 +77,8 @@ const BRACKET_CLOSE: &[u8] = b"\x1b[201~";
 
 /// What the session tells its host outside the grid itself.
 ///
-/// Shaped like [`TerminalIntent`](crate::view::TerminalIntent) — an enum the
-/// host matches on — but for the emulator's own side channel: bell, title and
-/// exit. Drain with [`TerminalSession::drain_events`].
+/// An enum the host matches on, for the emulator's own side channel: bell,
+/// title and exit. Drain with [`TerminalSession::drain_events`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SessionEvent {
     /// The program rang the bell.
@@ -1682,7 +1679,7 @@ struct BlockChrome {
     col: usize,
     /// Gutter status glyph: running, failed or done.
     glyph: &'static str,
-    /// Exit code and duration, via the parser's shared labels.
+    /// Exit code and duration, via the marks' shared labels.
     label: String,
     /// The block's command text as the overlay renders it: the `C` payload
     /// when the emitter sent one, else the grid scrape. Highlighted with
@@ -3941,10 +3938,10 @@ mod tests {
         assert_eq!(row.runs.iter().map(|r| r.len).sum::<usize>(), row.text.len());
     }
 
-    /// A `Send` replay backend: [`FakePty`](crate::fake::FakePty) owns a
-    /// `ManualClock` and is not `Send`, so the session cannot hold it
-    /// directly. The transcript still travels through the fake — see
-    /// [`session_on_fake`].
+    /// A replay backend that hands its whole transcript to the first poll:
+    /// [`FakePty`](crate::fake::FakePty) releases chunks on a timer, so the
+    /// session does not hold it directly. The transcript still travels
+    /// through the fake — see [`session_on_fake`].
     struct ReplayBackend {
         chunks: Mutex<VecDeque<Vec<u8>>>,
     }
@@ -4666,7 +4663,7 @@ mod tests {
     fn c_marker_at_the_4kb_cap_survives_1024_byte_pty_reads() {
         let h = live_session("l3d1c", 80, 24);
         let nonce = h.nonce.clone();
-        let cmd = "z".repeat(crate::parser::MAX_CMD_LEN);
+        let cmd = "z".repeat(crate::marks::MAX_CMD_LEN);
         feed_command_chunked(&h, &nonce, &cmd, 0, b"ok\r\n");
         let blocks = h.session.blocks();
         assert_eq!(blocks.len(), 1, "{blocks:?}");
@@ -4684,8 +4681,8 @@ mod tests {
         feed_command_chunked(&h, &nonce, &cmd, 0, b"ok\r\n");
         let blocks = h.session.blocks();
         assert_eq!(blocks.len(), 1, "{blocks:?}");
-        assert_eq!(blocks[0].command.len(), crate::parser::MAX_CMD_LEN);
-        assert_eq!(blocks[0].command, cmd[..crate::parser::MAX_CMD_LEN]);
+        assert_eq!(blocks[0].command.len(), crate::marks::MAX_CMD_LEN);
+        assert_eq!(blocks[0].command, cmd[..crate::marks::MAX_CMD_LEN]);
     }
 
     /// D1 (grid path): the worst split boundary — one byte of the `C` marker

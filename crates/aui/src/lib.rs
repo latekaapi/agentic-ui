@@ -7,13 +7,13 @@
 //!
 //! | module | cards |
 //! |---|---|
-//! | [`shell`] | 10 app shell, 11 panel chrome |
+//! | [`shell`] | 10 app shell |
 //! | [`overlay`] | 12 command palette, menus, popovers, dialogs |
 //! | [`feedback`] | 13 toasts and banners, status glyphs, spinners |
-//! | [`nav`] | 20–23 sidebar, rows, views, assistant role sections |
-//! | [`transcript`] | 30–38, 55 turns, thinking, activity, tool cards, approval, question/plan/todo, code/diff, summary/error/status, citations |
+//! | [`nav`] | 20–23 sidebar rows, groupings and the list model |
+//! | [`transcript`] | 30–38 turns, thinking, activity, tool cards, approval, question/plan/todo, code/diff, summary/error/status |
 //! | [`composer`] | 40–42 composer, slash/mention menus, attachments |
-//! | [`workbench`] | 50–54 terminal, browser, diff review, git, files and documents |
+//! | [`workbench`] | the right pane: terminal dock, changes, files, pages, notes |
 //! | [`screens`] | full-window screens: sign-in |
 //! | [`skills`] | skills page: rows, sections, cost meter, detail, import |
 //! | [`data`] | shared data-display primitives: buttons, chips, pills, tags, dots, kbd |

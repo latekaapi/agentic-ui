@@ -15,11 +15,8 @@
 //! | [`stagger`] | per-child delay | 40–60 ms |
 //! | [`shimmer`] | text sweep and surface skeleton | 1.8 s · 1.4 s |
 //! | [`icon_morph`] | swap two glyphs with fade + 3 px + scale | swap spring |
-//! | [`ticker`] | numbers that count to their value | base |
 //! | [`reveal`] | streamed chunks fade + 3 px rise | base |
 //! | [`pulse`] | expanding ring around a status dot | 2 s ease-out, loops |
-//! | [`shake`] | ±4 px error shake | 500 ms |
-//! | [`check`] | check-mark draw | 320 ms ease-out |
 //! | [`looping`] | a 0→1 phase that repeats (spinners) | any |
 //! | [`frames`] | who asked for frames, by call site ([`request_frame`]) | — |
 //!
@@ -34,7 +31,6 @@
 
 #![warn(missing_docs)]
 
-pub mod check;
 mod collapse;
 pub mod frames;
 mod icon_morph;
@@ -43,15 +39,12 @@ mod open_close;
 mod presence;
 pub mod pulse;
 pub mod reveal;
-pub mod shake;
 pub mod shimmer;
 mod spring;
 pub mod stagger;
-pub mod ticker;
 mod tween;
 
 pub use aui_tokens::{durations, springs, Easing, Tier};
-pub use check::{check_draw, CheckDraw};
 pub use frames::request_frame;
 pub use collapse::{collapse, collapse_fluid, collapse_fluid_opacity, Reveal, COLLAPSE_CONTENT_DELAY, COLLAPSE_EXIT};
 pub use icon_morph::{icon_morph, IconMorph, MorphSample};
@@ -60,11 +53,9 @@ pub use open_close::{open_close, open_close_jump, open_close_with, spring_step, 
 pub use presence::{presence, EnterExit, PresenceSample, PresenceStyle};
 pub use pulse::{pulse_phase, pulse_ring, PulseRing};
 pub use reveal::{stream_reveal, RevealSample};
-pub use shake::shake_offset;
 pub use shimmer::{shimmer_text, skeleton, ShimmerText};
 pub use spring::{spring, spring_phase, spring_px, SpringKind};
 pub use stagger::stagger_delay;
-pub use ticker::number_ticker;
 pub use tween::{tween, Tween};
 
 /// Human-readable label for this crate's role in the workspace, for

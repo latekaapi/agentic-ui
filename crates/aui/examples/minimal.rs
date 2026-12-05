@@ -27,11 +27,10 @@ use aui_tokens::TextRole;
 use aui::composer::{composer, composer_state, ComposerIntent};
 use aui::data::{ContextMeterState, ContextPressure};
 use aui::keys::{ApproveAlways, ApproveOnce, Cancel, Deny as DenyAction, FocusNext, FocusPrev, ToggleRightPane, ToggleSidebar};
-use aui::nav::{group_header, nav_item, sidebar_footer};
+use aui::nav::nav_item;
 use aui::protocol::{ApprovalDecision, ApprovalScope, ApprovalState, Block, Delta, PermissionMode, Provider, Session, Turn, TurnMeta};
-use aui::shell::{app_shell, centre_header, right_header};
-use aui::transcript::{approval_card, user_turn, ProseStyle};
-use aui::workbench::cited_answer;
+use aui::shell::app_shell;
+use aui::transcript::{approval_card, prose, user_turn, ProseStyle};
 use aui_icons::{IconName, Provider as ProviderMark};
 use aui_motion::stream_reveal;
 use aui_tokens::{scale, ActiveAui, AuiStyled, ThemeKind};
@@ -244,18 +243,15 @@ impl MinimalApp {
     fn toggle_sidebar(&mut self, cx: &mut Context<Self>) { self.sidebar_open = !self.sidebar_open; cx.notify(); }
     fn toggle_right(&mut self, cx: &mut Context<Self>) { self.right_open = !self.right_open; cx.notify(); }
 
-    /// A few `nav` rows under a group header, plus the account footer. Real
-    /// apps put `nav::role_section` or `nav::sidebar` here.
+    /// A few `nav` rows. Real apps put `screens::sidebar::sidebar_screen`
+    /// here.
     fn render_sidebar(&self, _cx: &mut Context<Self>) -> impl IntoElement {
         v_flex()
             .size_full()
             .px(px(scale::SP_3))
-            .child(group_header("nav-group", "Workspace", true))
             .child(nav_item("nav-inbox", IconName::Inbox, "Inbox").count("3").count_warning())
             .child(nav_item("nav-sessions", IconName::List, "Sessions").count("12"))
             .child(nav_item("nav-files", IconName::Folder, "Files"))
-            .child(div().flex_1())
-            .child(sidebar_footer("nav-footer", "A", "Alex Rivera").meter(ProviderMark::Claude, 0.62))
     }
 
     /// One transcript block. Every newly arrived block fades in and rises 3 px
@@ -265,9 +261,9 @@ impl MinimalApp {
         let p = cx.aui().colors;
         let reveal = stream_reveal(id.clone(), index, settled, window, cx);
         let body: AnyElement = match block {
-            Block::Text { text, streaming } => {
+            Block::Text { text, .. } => {
                 let style = ProseStyle { ink: p.ink, code_ink: p.accent_ink, code_bg: p.accent_soft, role: aui_tokens::TextRole::Read, paragraph_gap: scale::SP_4 };
-                div().w_full().child(cited_answer(id.clone(), text.clone(), style).streaming(*streaming)).into_any_element()
+                div().w_full().child(prose(id.clone(), text, style, cx)).into_any_element()
             }
             Block::Approval { tool, command, reason, cwd, state, rule, .. } => {
                 let decide = cx.listener(|this, decision: &ApprovalDecision, window, cx| this.decide(*decision, window, cx));
@@ -386,13 +382,7 @@ impl Render for MinimalApp {
                             .accessibility_label(if self.sidebar_open { "Hide sidebar" } else { "Show sidebar" })
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
                     )
-                    .chrome_title(
-                        centre_header("hd-centre", "Teacher recruitment RFP")
-                            .glyph(IconName::GradCap)
-                            .branch("main")
-                            .on_toggle_right(cx.listener(|this, _, _, cx| this.toggle_right(cx))),
-                    )
-                    .header_right(right_header("hd-right").on_close(cx.listener(|this, _, _, cx| this.toggle_right(cx))))
+                    .chrome_title(div().ui(TextRole::Body, cx).text_color(cx.aui().colors.ink).child("Teacher recruitment RFP"))
                     .sidebar(sidebar)
                     .centre(v_flex().size_full().child(transcript).child(composer))
                     .right(right),

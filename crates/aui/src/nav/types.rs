@@ -50,10 +50,6 @@ pub struct SessionSummary {
     pub pinned: bool,
     /// Fan-out children, nested under the row.
     pub children: Vec<SessionSummary>,
-    /// The host's row density for this row; `None` keeps the library
-    /// default ([`crate::nav::RowDensity::Two`]). Lets a host whose rows
-    /// are built inside the group views choose One or Two.
-    pub density: Option<crate::nav::RowDensity>,
     /// How many commands the session started that still run (a dev
     /// server, a watcher). Above zero, the sidebar screen's trailing slot
     /// says "N running" whenever no state mark claims it, and the hovered
@@ -86,17 +82,11 @@ impl SessionSummary {
             unread: false,
             pinned: false,
             children: Vec::new(),
-            density: None,
             running_tasks: 0,
             pages: 0,
         }
     }
 
-    /// The row density this row renders at (see [`Self::density`]).
-    pub fn density(mut self, density: crate::nav::RowDensity) -> Self {
-        self.density = Some(density);
-        self
-    }
 
     /// How many commands the session started still run ([`Self::running_tasks`]).
     pub fn running_tasks(mut self, count: u32) -> Self {

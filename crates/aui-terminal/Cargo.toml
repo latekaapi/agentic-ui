@@ -6,15 +6,16 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 readme.workspace = true
-description = "Block terminal and TUI backends: a TerminalBackend trait, an OSC 133 block parser, a scripted fake PTY, a portable-pty backend and an alacritty_terminal grid."
+description = "Terminal backends: a TerminalBackend trait, a scripted fake PTY, a portable-pty backend and an alacritty_terminal grid with OSC 133 command blocks."
 keywords = ["gpui", "terminal", "pty", "tui"]
 categories = ["gui"]
 
 [features]
 default = []
-# A real pseudo-terminal running the user's login shell.
-pty = ["dep:portable-pty", "dep:getrandom"]
-# The alacritty grid model behind the TUI pane.
+# A real pseudo-terminal running the user's login shell. Its tests read
+# blocks off the grid, so it brings `tui` with it.
+pty = ["dep:portable-pty", "dep:getrandom", "tui"]
+# The alacritty grid, its key encoder and its OSC 133 marks.
 tui = ["dep:alacritty_terminal"]
 
 [dependencies]

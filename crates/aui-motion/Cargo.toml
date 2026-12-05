@@ -6,7 +6,7 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 readme.workspace = true
-description = "Motion engine for the Agentic UI library: the four design springs, tweens, presence, collapse, stagger, shimmer, icon morph, number ticker, stream reveal, pulse, shake and check-draw, all reduced-motion aware."
+description = "Motion engine for the Agentic UI library: the four design springs, tweens, presence, collapse, stagger, shimmer, icon morph, stream reveal and pulse, all reduced-motion aware."
 keywords = ["gpui", "animation", "motion", "ui"]
 categories = ["gui"]
 

@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use aui_icons::{icon, IconName};
-use aui_motion::{icon_morph, looping, spring_phase, CheckDraw, Easing, IconMorph, Loop, SpringKind, Tier};
+use aui_motion::{icon_morph, looping, spring_phase, Easing, IconMorph, Loop, SpringKind, Tier};
 use aui_tokens::{scale, ActiveAui, AuiStyled, Palette, TextRole};
 use gpui::*;
 use gpui_kit::base::{h_flex, v_flex};
@@ -333,4 +333,39 @@ fn durations_row(p: &Palette, cx: &App) -> impl IntoElement {
         );
     }
     row
+}
+
+/// Clips `glyph` (a `size` × `size` element) to `progress` of its width: the
+/// check mark drawing itself. gpui cannot animate an SVG stroke offset, so
+/// the glyph is revealed left to right, which reads the same at 12–14 px.
+#[derive(IntoElement)]
+struct CheckDraw {
+    size: Pixels,
+    progress: f32,
+    glyph: AnyElement,
+}
+
+impl CheckDraw {
+    fn new(size: Pixels, progress: f32, glyph: impl IntoElement) -> Self {
+        Self { size, progress: progress.clamp(0.0, 1.0), glyph: glyph.into_any_element() }
+    }
+}
+
+impl RenderOnce for CheckDraw {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        div()
+            .relative()
+            .flex_none()
+            .size(self.size)
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .h(self.size)
+                    .w(self.size * self.progress)
+                    .overflow_hidden()
+                    .child(div().size(self.size).child(self.glyph)),
+            )
+    }
 }

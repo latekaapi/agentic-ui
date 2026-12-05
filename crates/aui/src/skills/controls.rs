@@ -13,7 +13,7 @@ use super::row::SkillMode;
 /// [`popover_layer`](crate::overlay::popover_layer). The menu itself is the
 /// caller's (the skill row hangs a two-row `Automatic` / `Only /{name}` menu
 /// off it); this only builds the chip with its human label.
-pub fn mode_chip(id: impl Into<ElementId>, mode: &SkillMode, name: impl Into<SharedString>) -> crate::data::Chip {
+pub(crate) fn mode_chip(id: impl Into<ElementId>, mode: &SkillMode, name: impl Into<SharedString>) -> crate::data::Chip {
     let name = name.into();
     let label = SharedString::from(mode.chip_label(&name));
     chip(id, label.clone())

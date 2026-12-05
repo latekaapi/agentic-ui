@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use aui::composer::{composer, composer_state_rows};
 use aui::data::{icon_button, ButtonSize};
 use aui::nav::sidebar_list_state;
-use aui::screens::sidebar::{mode_switch, sample_model, screen_item_count, sidebar_screen, Mode, SIDEBAR_WIDTH};
+use aui::screens::sidebar::{mode_switch, screen_item_count, sidebar_screen, Mode, SIDEBAR_WIDTH};
 use aui::shell::app_shell;
 use aui::transcript::{assistant_turn, user_turn};
 use aui_icons::{IconName, Provider};
@@ -29,6 +29,8 @@ use aui_tokens::{scale, ActiveAui, AuiStyled};
 use gpui::{div, prelude::*, px, AnyElement, App, Entity, IntoElement, Window};
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::base::input::TextareaState;
+
+use super::sidebar_sample::sample_model;
 
 const TITLE: &str = "Show me the validation summary with code and links.";
 const ANSWER: &str = "## Validation summary\n\nCA and GB now branch per country, with focused tests over both.\n\n- CA outward codes accept the space form\n- GB outward codes still fail on the space (next)\n- Full suite stays green: `cargo test --workspace`\n\n```rust\nfn validate(code: &str, country: Country) -> bool {\n    match country {\n        Country::Ca => CA_RE.is_match(code),\n        Country::Gb => GB_RE.is_match(code),\n    }\n}\n```\n\n| country | cases | result |\n| --- | --- | --- |\n| CA | 14 | pass |\n| GB | 11 | 1 failing |\n\nNotes live in [the plan](https://example.com/plan) and the harness doc at docs/02-app.md.\n";

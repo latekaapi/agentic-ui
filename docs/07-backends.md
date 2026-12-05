@@ -18,21 +18,19 @@ Both crates have the same four layers:
 
 ## Running the real thing
 
-`aui-gallery` has features `wry`, `pty` and `tui` that forward to the backend
+`aui-gallery` has features `wry` and `tui` that forward to the backend
 crates. They are off by default, so `cargo run -p aui-gallery` still needs no
-browser and no shell. Turning one on **adds** an entry; the scripted entries are
-untouched and render byte-identically either way.
+browser. Turning one on **adds** an entry; the scripted entries are untouched
+and render byte-identically either way.
 
 | feature | entry | what it runs |
 |---|---|---|
 | `wry` | `workbench/webview-real` | a real WKWebView on `https://example.com` |
-| `pty` | `workbench/terminal-real` | your `$SHELL` (a login zsh) in a real pty |
-| `pty` + `tui` | `workbench/tui-real` | `top` in that pty, through the alacritty grid |
+| `tui` | `workbench/terminal-blocks` | a scripted session through the alacritty grid, with its command blocks |
 
 ```bash
-cargo run -p aui-gallery --features wry,pty,tui -- --entry workbench/webview-real
-cargo run -p aui-gallery --features wry,pty,tui -- --entry workbench/terminal-real
-cargo run -p aui-gallery --features wry,pty,tui -- --entry workbench/tui-real
+cargo run -p aui-gallery --features wry -- --entry workbench/webview-real
+cargo run -p aui-gallery --features tui -- --entry workbench/terminal-blocks
 ```
 
 **`--screenshot` cannot capture the real browser.** It goes through gpui's
@@ -66,7 +64,7 @@ cargo test -p aui-terminal -p aui-webview --all-features
 | module | what it is |
 |---|---|
 | `backend` | `WebBackend` (`navigate`, `back`, `forward`, `reload`, `eval`, `set_annotate`, `poll_events`, plus `eval_with_result` / `take_eval_results` for answers with values) and `WebEvent::{Title, Url, Loading, Annotation, Screenshot}`; `ElementInfo` carries the selector, box, source and trimmed outer HTML behind each pin |
-| `page` | the "Simple pricing" mock card 51 is drawn over, moved out of the gallery so the card and the live pane paint one document. `page()` is card 51's frozen picture; `page_body()` is the document alone; `fake_elements()` exposes the element boxes as data |
+| `page` | the "Simple pricing" mock document the fake backend shows: `page_body()` is the document; `fake_elements()` exposes its element boxes as data |
 | `fake` | `FakeWebBackend`: navigation history, loading/url/title events, annotations produced by hit-testing pointer positions against `fake_elements()`, and emulated evaluation answers for the `agent_js` scripts |
 | `agent_js` | ready-made scripts (`page_text`, `click`, `type_text`, `list_links`) with JSON-encoded arguments, for hosts that let an agent read and act on the page |
 | `wry_backend` (feature `wry`) | a real child WKWebView; `eval_with_result` runs through `evaluate_script_with_callback` with an async try/catch wrapper |
@@ -196,14 +194,18 @@ scripted card can show a note popover over the page at all.
 | module | what it is |
 |---|---|
 | `backend` | `TerminalBackend` (`spawn`, `write`, `resize`, `poll`) and `TermEvent::{Output, Exit}` |
-| `parser` | `BlockParser`, a `vte::Perform` splitting the byte stream into `aui::workbench::TermBlock`s on OSC 133 markers |
-| `fake` | `FakePty`, which replays card 50's recorded session as raw bytes — markers and SGR colour, no `TermBlock` built by hand |
-| `pty` (feature `pty`) | a real login shell over `portable-pty` 0.8; `login_shell()`, `Pty::shutdown` and a `Drop` that kills it |
-| `tui_grid` (feature `tui`) | `alacritty_terminal` 0.26 as the grid model; cells become `gpui::TextRun`s on `Palette::ansi16()`, and `TuiGrid::cursor` inverts the cursor cell |
-| `view` | `TerminalState` (block mode, or grid mode via `with_grid`), `block_terminal_view`, `tui_view`, `tui_grid_view`, `TerminalIntent` |
+| `fake` | `FakePty`, which replays a script of timed `ScriptChunk`s as raw bytes, for tests and benches |
+| `pty` (feature `pty`, which brings `tui`) | a real login shell over `portable-pty` 0.8; `login_shell()`, `Pty::shutdown` and a `Drop` that kills it |
+| `grid` (feature `tui`) | `TerminalSession` over `alacritty_terminal` 0.26 and the `terminal_grid` element that draws it |
+| `marks` (feature `tui`) | nonce-checked OSC 133 `Mark`s and the command `Block`s assembled from them |
+| `keys` (feature `tui`) | the key encoder behind the grid |
 
-Gallery entries: `workbench/terminal-live` and `workbench/tui-live` (the fakes),
-plus `workbench/terminal-real` and `workbench/tui-real` with the features on.
+Gallery entry: `workbench/terminal-blocks` (feature `tui`), a scripted session
+in the terminal dock.
+
+The sections below were written for the first block terminal, which this crate
+no longer has; the shell integration they describe has since moved its command
+text onto the `C` marker (see `marks.rs` and `pty.rs` for the current shape).
 
 **What runs for real.** `workbench/terminal-real` spawns `$SHELL -l` (a login
 zsh) in `$HOME` with the OSC 133 wrapper and forwards every keystroke straight
