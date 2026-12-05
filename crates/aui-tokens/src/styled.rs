@@ -19,7 +19,7 @@ pub enum TextSize {
     /// The ladder as designed.
     #[default]
     Default,
-    /// Every role one step up the ladder ([`TextRole::larger`]).
+    /// Every role one step up the ladder (`TextRole::larger`).
     Large,
 }
 
@@ -203,7 +203,7 @@ impl TextRole {
     }
 
     /// The role at `density` and `text_size`. Large keeps the role's face
-    /// and weight and takes the size of [`TextRole::larger`], with the
+    /// and weight and takes the size of `TextRole::larger`, with the
     /// taller of the two line heights.
     pub fn spec_in(self, density: Density, text_size: TextSize) -> TypeSpec {
         let own = self.base(density);
