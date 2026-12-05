@@ -3,8 +3,7 @@
 //! back/forward/reload cluster ([`browse_nav_cluster`]), the address line
 //! ([`address_line`]), the pin grid ([`pin_grid`]), tab and folder rows
 //! ([`tab_row`], [`folder_row`]), task folders with status faces
-//! ([`task_folder_row`], [`task_face`]) and the footer with the space chip
-//! ([`browse_footer`]).
+//! ([`task_folder_row`], [`task_face`]).
 //!
 //! Row sizing follows `crate::nav` (30 px rows); hover, press and the
 //! active row are the one model ([`crate::interact::paint`]); colours come
@@ -18,13 +17,11 @@ pub mod handoff;
 mod face;
 /// The browser's Field: one input for addresses, tabs, history, commands, Ask and Task.
 pub mod field;
-mod footer;
 mod rows;
 
 pub use address::{address_line, split_address, AddressLine};
 pub use cursor::{agent_cursor, AGENT_CURSOR_DOT, AGENT_CURSOR_RING};
 pub use face::{task_face, TaskFaceGlyph};
-pub use footer::{browse_footer, BrowseFooter};
 pub use rows::{
     browse_nav_cluster, folder_row, pin_grid, tab_row, task_folder_row, BrowseNavCluster, FolderRow, PinGrid, TabRow,
     TaskFolderRow,

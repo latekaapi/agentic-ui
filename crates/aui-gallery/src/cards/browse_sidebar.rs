@@ -3,7 +3,7 @@
 
 use aui_tokens::TextRole;
 use aui::browse::{
-    address_line, browse_footer, browse_nav_cluster, folder_row, pin_grid, tab_row, task_folder_row, Address, Pin,
+    address_line, browse_nav_cluster, folder_row, pin_grid, tab_row, task_folder_row, Address, Pin,
     TabRowData, TaskFace, BROWSE_SIDEBAR_WIDTH,
 };
 use aui::data::{kbd, record_ax_label};
@@ -209,12 +209,6 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
             )
             .on_select(|_, _, _| {})
             .on_close(|_, _, _| {}),
-        )
-        .child(div().flex_1())
-        .child(
-            browse_footer("browse-footer", "Education")
-                .on_space(|_, _, _| {})
-                .on_downloads(|_, _, _| {}),
         )
         .into_any_element()
 }

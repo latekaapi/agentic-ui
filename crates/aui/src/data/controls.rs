@@ -1,6 +1,6 @@
 //! The form controls (docs/83 §7): [`switch`], the tri-state [`checkbox`],
 //! [`segmented`] and [`tabs`]. They were spread over feature modules
-//! (`skills::controls`, `workbench::diff_review`) and live here now, with
+//! (`skills::controls` and the workbench) and live here now, with
 //! the other primitives; hover and press are the one model
 //! ([`crate::interact::paint`]).
 

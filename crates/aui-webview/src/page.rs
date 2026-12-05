@@ -1,11 +1,9 @@
-//! The scripted fake page: the "Simple pricing" mock the gallery browses.
+//! The scripted fake page: the "Simple pricing" mock the in-memory browser
+//! shows.
 //!
 //! This is the page card 51 (`design/src/cards/workbench/51-browser.html`) is
-//! drawn over, moved here so that the live pane and the static card paint the
-//! same pixels from the same source. [`page`] is card 51's whole picture —
-//! the document plus the annotator overlays the design froze on top of it;
-//! [`page_body`] is the document on its own, which is what the live pane
-//! renders before it adds overlays of its own.
+//! drawn over. [`page_body`] is the document, which the live pane renders
+//! before it adds overlays of its own.
 //!
 //! Page content is a document, not app chrome: it is painted from
 //! [`aui_tokens::light`] whatever the app's theme is, exactly as a real
@@ -15,7 +13,6 @@
 //! [`crate::fake::FakeWebBackend`] can hit-test a pointer against real
 //! geometry instead of pretending.
 
-use aui::workbench::{agent_action_pill, annotation_pin, element_outline, note_popover};
 use aui_tokens::TextRole;
 use aui_tokens::{light, AuiStyled, Palette};
 use gpui::{div, prelude::*, px, App, Div, FontWeight, IntoElement, SharedString};
@@ -45,25 +42,12 @@ const HOVER_LEFT: f32 = 36.0;
 const HOVER_TOP: f32 = 70.0;
 const HOVER_W: f32 = 392.0;
 const HOVER_H: f32 = 34.0;
-/// `.sel{left:36px;top:126px;width:150px;height:118px}`.
-const SEL_LEFT: f32 = 36.0;
+/// `.sel{top:126px;width:150px;height:118px}`.
 const SEL_TOP: f32 = 126.0;
 const SEL_W: f32 = 150.0;
 const SEL_H: f32 = 118.0;
-/// `.pin{transform:translate(-4px,-22px)}` applied to the three `left/top` pairs.
-const PIN_SHIFT_X: f32 = -4.0;
-const PIN_SHIFT_Y: f32 = -22.0;
+/// Where the design drops the first pin, at the headline's top-right corner.
 const PIN_1: (f32, f32) = (222.0, 30.0);
-const PIN_2: (f32, f32) = (186.0, 126.0);
-const PIN_3: (f32, f32) = (456.0, 126.0);
-/// The selected pin's white ring lies outside its box (2 px at 1 px offset).
-const PIN_RING_INSET: f32 = 3.0;
-/// `.pop{left:250px;top:140px}`.
-const POP_LEFT: f32 = 250.0;
-const POP_TOP: f32 = 140.0;
-/// `.agent{left:36px;bottom:16px}`.
-const AGENT_LEFT: f32 = 36.0;
-const AGENT_BOTTOM: f32 = 16.0;
 
 /// The `h1`'s box: it starts at the page's padding and its right edge is where
 /// the design drops the first pin (`PIN_1.0`), one `h1` line tall.
@@ -73,9 +57,8 @@ const H1_H: f32 = 34.0;
 
 /// One element of the fake document, as the annotator sees it.
 ///
-/// The boxes are the design's own numbers — the same constants the overlays in
-/// [`page`] are placed with — so a pointer hit-test lands exactly where card 51
-/// draws its outline.
+/// The boxes are the design's own numbers, so a pointer hit-test lands
+/// exactly where card 51 draws its outline.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FakeElement {
     /// The CSS path (`div.card.starter`).
@@ -108,52 +91,6 @@ pub fn fake_elements() -> Vec<FakeElement> {
         element("div.card.team", "div", (card_left(1.0), SEL_TOP), (SEL_W, SEL_H), "pricing.tsx:43"),
         element("div.card.enterprise", "div", (card_left(2.0), SEL_TOP), (SEL_W, SEL_H), "pricing.tsx:44"),
     ]
-}
-
-/// `.page`: the sample web page with the annotator's overlays on top. Page
-/// content is a document of its own and always light, so it is painted from
-/// the light palette (the design's `#fff` / `#1a1c22` / `#e2e5eb`).
-///
-/// This is card 51's frozen picture: the hovered paragraph, the selected
-/// Starter card, three pins, the open note and the agent-action pill.
-pub fn page(cx: &App) -> impl IntoElement {
-    page_body(cx)
-        // The hovered element and its tag label.
-        .child(
-            div()
-                .absolute()
-                .left(px(HOVER_LEFT))
-                .top(px(HOVER_TOP))
-                .child(element_outline("p · 392 × 34").size(px(HOVER_W), px(HOVER_H))),
-        )
-        // The selected element keeps its 1.5 px outline.
-        .child(
-            div()
-                .absolute()
-                .left(px(SEL_LEFT))
-                .top(px(SEL_TOP))
-                .child(element_outline("div.card.starter").selected(true).size(px(SEL_W), px(SEL_H))),
-        )
-        .child(pin_at(PIN_1, 1, false))
-        .child(pin_at(PIN_2, 2, true))
-        .child(pin_at(PIN_3, 3, false))
-        .child(
-            div().absolute().left(px(POP_LEFT)).top(px(POP_TOP)).child(
-                note_popover(
-                    "card51-note",
-                    "div.card.starter · 150 × 118 · pricing.tsx:42",
-                    "Make the Starter card stand out; it is the plan most people pick.",
-                )
-                .on_action(|_, _, _| {}),
-            ),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(px(AGENT_LEFT))
-                .bottom(px(AGENT_BOTTOM))
-                .child(agent_action_pill("card51-agent", "Clicking “Try free”").detail("· verifying signup flow")),
-        )
 }
 
 /// The document on its own: the headline, the lead and the three plan cards,
@@ -216,17 +153,4 @@ fn plan_card(w: Palette, title: &'static str, price: &'static str, detail: &'sta
                 .medium()
                 .child(cta),
         ))
-}
-
-/// A pin at one of the design's `left/top` pairs, after its translate.
-///
-/// `at` is the element's top-right corner in page coordinates; the pin's
-/// bottom-left point lands on it.
-pub fn pin_at(at: (f32, f32), index: usize, selected: bool) -> impl IntoElement {
-    let ring = if selected { PIN_RING_INSET } else { 0.0 };
-    div()
-        .absolute()
-        .left(px(at.0 + PIN_SHIFT_X - ring))
-        .top(px(at.1 + PIN_SHIFT_Y - ring))
-        .child(annotation_pin(index).selected(selected))
 }

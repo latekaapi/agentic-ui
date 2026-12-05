@@ -1,6 +1,6 @@
 //! Shared data-display primitives every card is built from (`base.css`):
-//! buttons, chips, pills, tags, status dots, kbd, avatars, status glyphs, the
-//! provider usage meter and the context-window meter. Each helper is named for its purpose; none is
+//! buttons, chips, pills, tags, status dots, kbd, avatars, status glyphs and
+//! the context-window meter. Each helper is named for its purpose; none is
 //! reused across unrelated components.
 //!
 //! The flat primitives of docs/83 live here too, by kind: the static
@@ -25,7 +25,6 @@ mod dot;
 mod field;
 mod glyph;
 mod kbd;
-mod meter;
 mod pill;
 mod secret_field;
 mod tag;
@@ -46,7 +45,6 @@ pub use controls::{
 pub use field::{field, field_frame, FIELD_H};
 pub use glyph::{glyph_err, glyph_ok, spinner, Glyph, GlyphKind, Spinner};
 pub use kbd::{kbd, Kbd};
-pub use meter::{usage_meter, UsageMeter};
 pub use pill::{pill, Pill, PillVariant};
 pub use secret_field::{secret_field, SecretField};
 pub use tag::{tag, Tag};

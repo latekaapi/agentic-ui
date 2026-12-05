@@ -2,7 +2,7 @@
 //! legend. Reproduces `design/src/cards/sidebar/20-worktree-rows.html` at
 //! 720×560.
 
-use aui::nav::{compact_session_row, session_row, ActivityKind, MetaItem, RowAction, SessionSummary};
+use aui::nav::{session_row, ActivityKind, MetaItem, RowAction, SessionSummary};
 use aui_tokens::TextRole;
 use aui_icons::Provider;
 use aui_tokens::{scale, ActiveAui, AgentState, AuiStyled, Palette};
@@ -76,23 +76,6 @@ pub fn sample_sessions() -> Vec<(SessionSummary, bool)> {
     ]
 }
 
-/// The dense rename mock: the 22 px bordered wrapper at the row-title size,
-/// so the editing row keeps the 30 px row height (see `aui::nav::dense_field`).
-fn rename_mock(p: Palette, cx: &App) -> impl IntoElement {
-    h_flex()
-        .w_full()
-        .h(px(22.0))
-        .px(px(6.0))
-        .items_center()
-        .rounded(px(scale::R_SM))
-        .border_1()
-        .border_color(p.accent)
-        .bg(p.surface_1)
-        .ui(TextRole::Caption, cx)
-        .text_color(p.ink)
-        .child(div().flex_1().min_w(px(0.0)).truncate().child("Checkout flow"))
-}
-
 /// Builds the card content.
 pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
@@ -114,15 +97,6 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         }
         list = list.child(row);
     }
-    // A compact row mid-rename: the dense field keeps the 30 px row height.
-    list = list.child(
-        compact_session_row(
-            ("card20-row", 96usize),
-            SessionSummary::new("rename-me", "Checkout flow", AgentState::Running, "now").pulse(),
-        )
-        .actions(vec![RowAction::Pin, RowAction::Archive])
-        .editor(rename_mock(p, cx)),
-    );
     h_flex()
         .w_full()
         .items_start()

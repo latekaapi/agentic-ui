@@ -32,7 +32,7 @@ use crate::backend::{Readiness, TermEvent, TerminalBackend};
 
 /// The pty opens at this size until the pane measures itself.
 const DEFAULT_COLS: u16 = 100;
-/// Rows to match — card 50's left pane is about this tall at 12 px mono.
+/// Rows to open at — a short pane at the mono size, until it measures itself.
 const DEFAULT_ROWS: u16 = 32;
 /// The reader thread hands over at most this many bytes per read.
 const READ_CHUNK: usize = 8 * 1024;
@@ -1085,34 +1085,90 @@ impl Drop for Pty {
 mod tests {
     use super::*;
     use crate::fake::{FakePty, ScriptChunk};
-    use crate::parser::BlockParser;
-    use aui::workbench::BlockState;
+    use crate::grid::TerminalSession;
     use std::time::{Duration, Instant};
 
     /// How long the shell gets to boot, run two commands and report them.
     /// A cold zsh with the user's own rc files is the slow part.
     const TEST_TIMEOUT: Duration = Duration::from_secs(20);
 
-    /// A two-command session whose markers all carry `k=<nonce>`.
+    /// A two-command session whose markers all carry `k=<nonce>`, the
+    /// command riding on `C` the way the integration snippets send it.
     fn nonced_script(nonce: &str) -> Vec<ScriptChunk> {
         let a = format!("\u{1b}]133;A;k={nonce}\u{7}");
         let b = format!("\u{1b}]133;B;k={nonce}\u{7}");
-        let c = format!("\u{1b}]133;C;k={nonce}\u{7}");
+        let c = |cmd: &str| format!("\u{1b}]133;C;k={nonce};cmd={cmd};enc=raw\u{7}");
         let d = |code: i32| format!("\u{1b}]133;D;{code};k={nonce}\u{7}");
         vec![
-            ScriptChunk::new(0, format!("{a}~/work/acme $ {b}echo hi{c}")),
-            ScriptChunk::new(100, format!("hi\n{}", d(0))),
-            ScriptChunk::new(200, format!("{a}~/work/acme $ {b}false{c}")),
-            ScriptChunk::new(300, d(1)),
+            ScriptChunk::new(0, format!("{a}~/work/acme $ {b}echo hi\r\n{}", c("echo hi"))),
+            ScriptChunk::new(0, format!("hi\r\n{}", d(0))),
+            ScriptChunk::new(0, format!("{a}~/work/acme $ {b}false\r\n{}", c("false"))),
+            ScriptChunk::new(0, d(1)),
         ]
+    }
+
+    /// Where a block stands, as the terminal pane shows it.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum BlockState {
+        Running,
+        Done,
+        Failed,
+    }
+
+    /// One command block read off a [`TerminalSession`]: its command, its
+    /// state, its non-empty ANSI-free output lines and its duration label.
+    #[derive(Debug)]
+    struct LiveBlock {
+        command: String,
+        state: BlockState,
+        output: Vec<String>,
+        duration: String,
+    }
+
+    /// Reads `raw` the way the terminal pane does: through a nonce-pinned
+    /// [`TerminalSession`] fed by a [`FakePty`]. Returns its blocks, oldest
+    /// first (a prompt still waiting for a command is not one).
+    fn session_blocks(raw: &[u8], nonce: &str) -> Vec<LiveBlock> {
+        session_blocks_of(vec![ScriptChunk { at: Duration::ZERO, bytes: raw.to_vec() }], nonce)
+    }
+
+    fn session_blocks_of(script: Vec<ScriptChunk>, nonce: &str) -> Vec<LiveBlock> {
+        let session = TerminalSession::new(Box::new(FakePty::new(script)), 200, 50).with_nonce(nonce);
+        while session.pump() {}
+        session.pump();
+        session
+            .blocks()
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let state = match b.exit {
+                    None => BlockState::Running,
+                    Some(0) => BlockState::Done,
+                    Some(_) => BlockState::Failed,
+                };
+                let output = session
+                    .block_text(i)
+                    .unwrap_or_default()
+                    .lines()
+                    .map(|line| line.trim_end().to_string())
+                    .filter(|line| !line.is_empty())
+                    .collect();
+                let duration = match (b.ended, b.exit) {
+                    (Some(ended), Some(exit)) => {
+                        crate::marks::finished_label(ended.duration_since(b.started), exit)
+                    }
+                    _ => String::new(),
+                };
+                LiveBlock { command: b.command.clone(), state, output, duration }
+            })
+            .collect()
     }
 
     /// Correctly nonced `A`/`B`/`C`/`D` markers replay into a `Done` block
     /// and a `Failed` block, exactly as a real integrated shell's would.
     #[test]
     fn nonced_markers_become_done_and_failed_blocks() {
-        let parser = FakePty::replay(&nonced_script("test-nonce-1"));
-        let blocks = parser.blocks();
+        let blocks = session_blocks_of(nonced_script("test-nonce-1"), "test-nonce-1");
         assert_eq!(blocks.len(), 2, "{blocks:#?}");
         assert_eq!(blocks[0].command, "echo hi");
         assert_eq!(blocks[0].state, BlockState::Done);
@@ -1124,8 +1180,9 @@ mod tests {
     }
 
     /// A marker with the wrong nonce is still bytes the shell can emit and a
-    /// script can carry. Filtering it out is the parser's job (not this
-    /// module's) — this proves the bytes survive a scripted replay.
+    /// script can carry. Filtering it out is the session's job (not this
+    /// module's) — this proves the bytes survive a scripted replay, and
+    /// that the forged `D` does not finish the block.
     #[test]
     fn a_wrong_nonce_marker_stays_in_the_bytes() {
         let emitted = zsh_integration("right-nonce");
@@ -1143,8 +1200,9 @@ mod tests {
             raw.windows(needle.len()).any(|w| w == needle),
             "the forged marker must be present in the scripted bytes"
         );
-        let parser = FakePty::replay(&script);
-        assert!(!parser.blocks().is_empty(), "the stream still parses as blocks");
+        let blocks = session_blocks_of(script, "right-nonce");
+        assert!(!blocks.is_empty(), "the stream still parses as blocks");
+        assert!(blocks.iter().all(|b| b.state == BlockState::Running), "{blocks:#?}");
     }
 
     /// Every emitted zsh marker carries the nonce, and the details that make
@@ -1408,23 +1466,27 @@ mod tests {
         }
         let mut pty = Pty::new();
         pty.spawn(&shell, &std::env::temp_dir()).expect("the shell spawns");
-        let mut parser = BlockParser::new();
+        let nonce = pty.nonce().to_string();
+        let mut blocks = Vec::new();
 
         // Type a line only once the shell has drawn a prompt — counting the
         // `A` markers in the raw stream is the only reliable signal, because
         // a command sent before zle is listening is lost to the tty.
-        let prompt_end = format!("\x1b]133;A;k={}\x07", pty.nonce());
+        let prompt_end = format!("\x1b]133;A;k={nonce}\x07");
         let script: [&[u8]; 2] = [b"echo hi\n", b"false\n"];
         let deadline = Instant::now() + TEST_TIMEOUT;
         let mut raw: Vec<u8> = Vec::new();
         let mut sent = 0usize;
         let mut done = false;
         while Instant::now() < deadline && !done {
+            let before = raw.len();
             for event in pty.poll() {
                 if let TermEvent::Output(bytes) = event {
-                    parser.feed(&bytes);
                     raw.extend_from_slice(&bytes);
                 }
+            }
+            if raw.len() > before {
+                blocks = session_blocks(&raw, &nonce);
             }
             let prompts =
                 raw.windows(prompt_end.len()).filter(|w| *w == prompt_end.as_bytes()).count();
@@ -1433,14 +1495,13 @@ mod tests {
                 sent += 1;
             }
             done = sent == script.len()
-                && parser.blocks().iter().any(|b| b.command == "false" && b.state != BlockState::Running);
+                && blocks.iter().any(|b| b.command == "false" && b.state != BlockState::Running);
             std::thread::sleep(Duration::from_millis(10));
         }
 
         // Anything the rc files print before the first `A` marker is its own
         // unattributed block, so look the two commands up rather than
         // indexing — a noisy .zshrc must not fail this test.
-        let blocks = parser.blocks();
         assert!(done, "timed out with blocks {blocks:#?}");
         let hi = blocks.iter().find(|b| b.command == "echo hi").unwrap_or_else(|| panic!("{blocks:#?}"));
         assert_eq!(hi.state, BlockState::Done, "{blocks:#?}");
@@ -1887,16 +1948,6 @@ mod tests {
         );
     }
 
-    /// Parses the raw pty bytes the way the block terminal does: a
-    /// nonce-checked [`BlockParser`], fed whole. Returns the finished
-    /// blocks, oldest first.
-    fn live_blocks(raw: &[u8], nonce: &str) -> Vec<aui::workbench::TermBlock> {
-        let mut parser =
-            BlockParser::with_clock(crate::parser::ManualClock::started()).with_nonce(nonce.to_string());
-        parser.feed(raw);
-        parser.blocks().to_vec()
-    }
-
     /// The powerlevel10k / zsh-vi-mode pattern: a user `.zshenv` whose init
     /// precmd wraps `zle-line-init` AFTER our integration installed (their
     /// saved `orig` points at whatever is bound then). Nothing we do touches
@@ -1938,7 +1989,7 @@ mod tests {
         assert_eq!(count_marker(&raw, nonce, "D;0"), 5, "one D per typed command");
         let wrapped = std::fs::read_to_string(home.join("wrapper.count")).unwrap_or_default();
         assert_eq!(wrapped.lines().count(), 6, "the user's wrapper runs exactly once per prompt");
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         for (i, want) in ["echo cmd1", "echo cmd2", "echo cmd3", "echo cmd4", "echo cmd5"]
             .iter()
             .enumerate()
@@ -2075,7 +2126,7 @@ mod tests {
         assert_no_b_markers(&raw, nonce);
         assert_eq!(count_c_markers(&raw, nonce), 5, "one C per typed command");
         assert_eq!(count_marker(&raw, nonce, "D;0"), 5, "one D per typed command");
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         for (i, want) in ["echo cmd1", "echo cmd2", "echo cmd3", "echo cmd4", "echo cmd5"]
             .iter()
             .enumerate()
@@ -2122,7 +2173,7 @@ mod tests {
         assert_no_b_markers(&raw, nonce);
         assert_eq!(count_c_markers(&raw, nonce), 3, "one C per typed command");
         assert_eq!(count_marker(&raw, nonce, "D;0"), 3, "one D per typed command");
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         assert_eq!(blocks.len(), 3, "{blocks:#?}");
         for (i, want) in ["echo cmd1", "echo cmd2", "echo cmd3"].iter().enumerate() {
             assert_eq!(blocks[i].command, *want, "block {i} carries its command");
@@ -2203,7 +2254,7 @@ mod tests {
         // syncs and silently loses typed lines.
         let raw = drive_live_zsh_on_c(&home, dir.path(), nonce, &cmds);
         assert_no_b_markers(&raw, nonce);
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         // p10k's instant prompt prints before the first `A`, which closes
         // that noise as its own unattributed (empty-command) block — the
         // same noise the older live tests look their commands up past. The
@@ -2271,7 +2322,7 @@ mod tests {
             .split(['\n', '\r'])
             .any(|line| line.trim() == "EXEC" || line.trim() == "BACK");
         assert!(!executed, "nothing executed the substitutions:\n{text:?}");
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         assert_eq!(blocks.len(), 1, "{blocks:#?}");
         assert_eq!(blocks[0].command, "echo lit-1");
         assert_eq!(blocks[0].state, BlockState::Done);
@@ -2306,7 +2357,7 @@ mod tests {
         let text = String::from_utf8_lossy(&raw);
         assert!(!text.contains("_AUI_AT_PROMPT"), "no guard debris in the prompt:\n{text:?}");
         assert!(text.contains("plain> "), "the prompt renders:\n{text:?}");
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         assert_eq!(blocks.len(), 2, "{blocks:#?}");
         assert_eq!(blocks[0].command, "echo sub-1");
         assert_eq!(blocks[1].command, "echo sub-2");
@@ -2340,7 +2391,7 @@ mod tests {
         let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
         let raw = drive_live_zsh(&home, dir.path(), nonce, &refs);
         assert_no_b_markers(&raw, nonce);
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         assert_eq!(blocks.len(), 4, "{blocks:#?}");
         assert_eq!(blocks[0].command, "echo 'sq'; echo \"dq\"");
         assert_eq!(blocks[0].output, vec!["sq".to_string(), "dq".to_string()]);
@@ -2403,7 +2454,7 @@ mod tests {
             &dir.path().join(BASH_RC_NAME),
             "ls / | head -1\nll / | head -1\n",
         );
-        let blocks = live_blocks(out.as_bytes(), "bashalias01");
+        let blocks = session_blocks(out.as_bytes(), "bashalias01");
         assert!(
             blocks.iter().any(|b| b.command == "ls / | head -1"),
             "the typed line survives the `ls` alias, not the expansion: {:?}",
@@ -2462,7 +2513,7 @@ mod tests {
             out.contains("\x1b]133;D;0;k=bashsemi01\x07"),
             "the D marker arrives:\n{out:?}"
         );
-        let blocks = live_blocks(out.as_bytes(), "bashsemi01");
+        let blocks = session_blocks(out.as_bytes(), "bashsemi01");
         assert!(
             blocks.iter().any(|b| b.command == "echo BASH-SEMICOLON-DONE"),
             "the block carries the typed command: {blocks:#?}"
@@ -2601,7 +2652,7 @@ mod tests {
         for len in c_marker_lens(&raw, nonce) {
             assert!(len < 8192, "a C marker past the scanner's bound: {len} bytes");
         }
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         assert_eq!(blocks.len(), 2, "{blocks:#?}");
         for (i, full) in [cjk.as_str(), emoji.as_str()].iter().enumerate() {
             let bytes = full.as_bytes();
@@ -2612,9 +2663,9 @@ mod tests {
             // boundary (so a split tail's replacement character may fall
             // back off again — either way the command is never empty).
             let mut expect =
-                String::from_utf8_lossy(&bytes[..crate::parser::MAX_CMD_LEN]).into_owned();
-            if expect.len() > crate::parser::MAX_CMD_LEN {
-                let mut end = crate::parser::MAX_CMD_LEN;
+                String::from_utf8_lossy(&bytes[..crate::marks::MAX_CMD_LEN]).into_owned();
+            if expect.len() > crate::marks::MAX_CMD_LEN {
+                let mut end = crate::marks::MAX_CMD_LEN;
                 while !expect.is_char_boundary(end) {
                     end -= 1;
                 }
@@ -2672,7 +2723,7 @@ mod tests {
             &[("HISTCONTROL", "ignoreboth")],
         );
         assert_eq!(count_c_markers(&raw, "dupsnonce12"), 4, "one C per typed command");
-        let blocks = live_blocks(&raw, "dupsnonce12");
+        let blocks = session_blocks(&raw, "dupsnonce12");
         let cmds: Vec<_> = blocks.iter().map(|b| b.command.as_str()).collect();
         assert_eq!(
             cmds,
@@ -2703,7 +2754,7 @@ mod tests {
         let nonce = "kshlive0001";
         let (home, dir, _) = scratch_home(&[], nonce, "unset ZDOTDIR", "ksharrays");
         let raw = run_zsh_piped(&home, dir.path(), "setopt ksh_arrays\necho hello | cat\n");
-        let blocks = live_blocks(&raw, nonce);
+        let blocks = session_blocks(&raw, nonce);
         let cmds: Vec<_> = blocks.iter().map(|b| b.command.as_str()).collect();
         assert_eq!(cmds, ["setopt ksh_arrays", "echo hello | cat"], "{blocks:#?}");
         std::fs::remove_dir_all(&home).ok();
@@ -2873,31 +2924,32 @@ mod tests {
         let mut pty = Pty::new();
         pty.spawn_config(&config).expect("the shell spawns");
         assert_eq!(pty.nonce(), config.nonce(), "the session carries the config nonce");
-        let mut parser = BlockParser::new();
+        let mut blocks = Vec::new();
         let prompt_end = format!("\x1b]133;A;k={}\x07", config.nonce());
         let deadline = Instant::now() + TEST_TIMEOUT;
         let mut raw: Vec<u8> = Vec::new();
         let mut sent = false;
         let mut done = false;
         while Instant::now() < deadline && !done {
+            let before = raw.len();
             for event in pty.poll() {
                 if let TermEvent::Output(bytes) = event {
-                    parser.feed(&bytes);
                     raw.extend_from_slice(&bytes);
                 }
+            }
+            if raw.len() > before {
+                blocks = session_blocks(&raw, config.nonce());
             }
             if !sent && raw.windows(prompt_end.len()).any(|w| w == prompt_end.as_bytes()) {
                 pty.write(b"echo hi $AUI_L3_PROBE\n");
                 sent = true;
             }
             done = sent
-                && parser
-                    .blocks()
+                && blocks
                     .iter()
                     .any(|b| b.command == "echo hi $AUI_L3_PROBE" && b.state == BlockState::Done);
             std::thread::sleep(Duration::from_millis(10));
         }
-        let blocks = parser.blocks();
         assert!(done, "timed out with blocks {blocks:#?}");
         let hi = blocks
             .iter()

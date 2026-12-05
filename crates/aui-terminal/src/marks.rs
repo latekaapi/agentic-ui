@@ -34,7 +34,7 @@
 
 #![warn(missing_docs)]
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Introducer byte shared by every escape sequence the scanner skips over.
 const ESC: u8 = 0x1b;
@@ -47,7 +47,7 @@ const OSC_INTRO: u8 = b']';
 /// How many trailing bytes an incomplete sequence may hold across chunks.
 ///
 /// Follows from the shell-side payload cap, not from the pty read size: the
-/// snippets cap `_aui_raw` at [`MAX_CMD_LEN`](crate::parser::MAX_CMD_LEN)
+/// snippets cap `_aui_raw` at [`MAX_CMD_LEN`]
 /// (4096) bytes before encoding — in bytes, not characters, via `LC_ALL=C`
 /// in the preexec's local scope, so CJK and emoji input cannot push past it
 /// either — so a `C` marker carries at most 5,464 base64 characters plus its
@@ -58,7 +58,7 @@ const OSC_INTRO: u8 = b']';
 /// about shell behaviour. Anything past it is flushed through as plain text
 /// rather than held forever — a defence against an unterminated OSC, not a
 /// routine occurrence.
-const MAX_PENDING: usize = crate::parser::MAX_CMD_LEN * 2;
+const MAX_PENDING: usize = MAX_CMD_LEN * 2;
 
 /// Which of the four shell-integration markers a [`Mark`] records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -508,7 +508,7 @@ fn parse_133(raw: &[u8], nonce: &str) -> Option<(MarkKind, Option<i32>, Option<S
             .iter()
             .find_map(|p| p.strip_prefix(b"enc="))
             .and_then(|e| std::str::from_utf8(e).ok());
-        crate::parser::decode_command(cmd, enc)
+        decode_command(cmd, enc)
     });
     Some((kind, exit, command.flatten()))
 }
@@ -590,9 +590,8 @@ fn close(open: &Open, line: i32, at: Instant, exit: i32, command_text: &dyn Fn(i
 /// whose `C` marker carried a command payload (see [`Mark::command`]) reads
 /// it from there instead. A prompt abandoned without a `C` (no command ran)
 /// produces no block. A `D` with no `C` reports the command with an empty
-/// output, mirroring `BlockParser`; an `A` that arrives while a block is
-/// still running closes it as exit 0, exactly as the prompt-first fallback
-/// in `BlockParser` does.
+/// output; an `A` that arrives while a block is still running closes it as
+/// exit 0 (the shell is back at a prompt, so the command ended).
 ///
 /// A nonced `B` from an OSC 133 emitter that is not ours is still honoured
 /// for the fallback scrape — but our own snippets no longer emit one (see
@@ -680,9 +679,171 @@ pub fn assemble_blocks(
     blocks
 }
 
+/// Finished blocks print one decimal (`6.2 s`).
+const FINISHED_DECIMALS: usize = 1;
+
+/// Whole seconds, then minutes, then hours: `12 s`, `4m 09s`, `1h 02m`.
+fn whole_elapsed(elapsed: Duration) -> String {
+    let secs = elapsed.as_secs();
+    match secs {
+        0..=59 => format!("{secs} s"),
+        60..=3599 => format!("{}m {:02}s", secs / 60, secs % 60),
+        _ => format!("{}h {:02}m", secs / 3600, secs % 3600 / 60),
+    }
+}
+
+/// The duration label of a finished block: `6.2 s`, or `3.2 s · exit 1`; a
+/// minute or more reads as the live block's does.
+pub(crate) fn finished_label(elapsed: Duration, exit: i32) -> String {
+    let secs = if elapsed.as_secs() >= 60 {
+        whole_elapsed(elapsed)
+    } else {
+        format!("{:.*} s", FINISHED_DECIMALS, elapsed.as_secs_f64())
+    };
+    if exit == 0 {
+        secs
+    } else {
+        format!("{secs} · exit {exit}")
+    }
+}
+
+/// The duration label of the live block: `12 s`, and for a server left
+/// running `4m`, then `1h 02m`: it moves once a minute, so it can stay true
+/// without drawing every second ([`live_label_holds`]).
+pub(crate) fn live_label(elapsed: Duration) -> String {
+    match elapsed.as_secs() {
+        secs @ 60..=3599 => format!("{}m", secs / 60),
+        _ => whole_elapsed(elapsed),
+    }
+}
+
+/// How long [`live_label`] reads as it does at `elapsed`.
+pub(crate) fn live_label_holds(elapsed: Duration) -> Duration {
+    let step = if elapsed.as_secs() < 60 { 1_000 } else { 60_000 };
+    Duration::from_millis(step - (elapsed.as_millis() as u64 % step))
+}
+
+/// The most command text a decoded `C` payload may contribute to a block:
+/// 4 KB, truncating at a character boundary. Generous for a command line,
+/// and a bound so a hostile emitter cannot grow blocks without limit. The
+/// shell snippets cap the payload at this same length before encoding (see
+/// `pty.rs`), so markers are bounded by construction; this is the
+/// decode-side backstop for emitters that are not ours.
+pub(crate) const MAX_CMD_LEN: usize = 4096;
+
+/// Decodes the command payload of a `C` marker: `cmd` is the raw `cmd=`
+/// value, `enc` the raw `enc=` value. Our own snippets emit `enc=b64` with a
+/// base64 command line (so newlines, `;`, BEL and UTF-8 pass through
+/// untouched), or `enc=raw` with a sanitised literal when `base64` is not on
+/// `PATH`. Either encoding carries no `;` by construction, so splitting the
+/// marker body on `;` never cuts a value in half.
+///
+/// A missing `cmd=` is "no command text", not an error: returns `None` and
+/// the block falls back to the grid scrape. An `enc=b64` value that is not
+/// valid base64 is rejected the same way — never panicked over. Anything
+/// longer than [`MAX_CMD_LEN`] bytes is truncated to the first
+/// [`MAX_CMD_LEN`] bytes at a character boundary.
+pub(crate) fn decode_command(cmd: Option<&str>, enc: Option<&str>) -> Option<String> {
+    let raw = cmd?;
+    // An EMPTY payload is absent, not an empty command: it decodes to `None`
+    // so the block falls back to the grid scrape (see `block_command`) rather
+    // than reporting an empty command line.
+    if raw.is_empty() {
+        return None;
+    }
+    let bytes = match enc {
+        Some("b64") => decode_base64(raw)?,
+        // `raw`, missing, or unknown: a literal. Lenient on purpose — the
+        // text is still better than the scrape when it is present.
+        _ => raw.as_bytes().to_vec(),
+    };
+    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+    if text.len() > MAX_CMD_LEN {
+        let mut end = MAX_CMD_LEN;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        text.truncate(end);
+    }
+    Some(text)
+}
+
+/// Decodes standard-alphabet base64 (what the `base64` CLI emits) without
+/// trusting the input: any whitespace, control, non-alphabet byte, or
+/// misplaced padding returns `None` rather than panicking.
+fn decode_base64(s: &str) -> Option<Vec<u8>> {
+    if s.is_empty() {
+        return Some(Vec::new());
+    }
+    if !s.len().is_multiple_of(4) {
+        return None;
+    }
+    let bytes = s.as_bytes();
+    let val = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    // Padding (`=`, at most two) may only close the final quantum: once it
+    // starts, only more padding may follow.
+    let mut pad = 0usize;
+    for &c in bytes {
+        if c == b'=' {
+            pad += 1;
+        } else if pad > 0 || val(c).is_none() {
+            return None;
+        }
+    }
+    if pad > 2 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
+    // Exact: the length check above leaves no remainder.
+    for quad in bytes.as_chunks::<4>().0 {
+        let mut n: u32 = 0;
+        for &c in quad {
+            n <<= 6;
+            if c != b'=' {
+                n |= u32::from(val(c)?);
+            }
+        }
+        out.push((n >> 16) as u8);
+        if quad[2] != b'=' {
+            out.push((n >> 8) as u8);
+        }
+        if quad[3] != b'=' {
+            out.push(n as u8);
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A server left running for an hour read "3369 s".
+    #[test]
+    fn a_long_run_reads_in_minutes_and_hours() {
+        let label = |secs| live_label(Duration::from_secs(secs));
+        assert_eq!([label(12), label(59), label(249), label(3369), label(3720)], ["12 s", "59 s", "4m", "56m", "1h 02m"]);
+        assert_eq!(finished_label(Duration::from_millis(6200), 0), "6.2 s");
+        assert_eq!(finished_label(Duration::from_secs(134), 1), "2m 14s \u{b7} exit 1");
+    }
+
+    /// The clock draws again exactly when the words change.
+    #[test]
+    fn a_live_label_holds_until_its_words_change() {
+        for ms in [0, 400, 59_999, 60_000, 61_500, 3_599_000, 3_661_000] {
+            let at = Duration::from_millis(ms);
+            let next = at + live_label_holds(at);
+            assert_ne!(live_label(at), live_label(next), "{ms}");
+            assert_eq!(live_label(at), live_label(next - Duration::from_millis(1)), "{ms}");
+        }
+    }
 
     /// A scanner pinned to a fixed nonce.
     fn scanner() -> MarkScanner {
@@ -1055,9 +1216,9 @@ mod tests {
         let long = "x".repeat(5000);
         let b64 = "eHh4".repeat(1666) + "eHg=";
         assert_eq!(b64.len(), 6668);
-        let decoded = crate::parser::decode_command(Some(&b64), Some("b64")).expect("decodes");
-        assert_eq!(decoded.len(), crate::parser::MAX_CMD_LEN);
-        assert_eq!(decoded, long[..crate::parser::MAX_CMD_LEN]);
+        let decoded = decode_command(Some(&b64), Some("b64")).expect("decodes");
+        assert_eq!(decoded.len(), MAX_CMD_LEN);
+        assert_eq!(decoded, long[..MAX_CMD_LEN]);
     }
 
     /// An EMPTY `cmd=` is absent, not an empty command: it decodes to `None`
@@ -1065,10 +1226,10 @@ mod tests {
     /// empty command line.
     #[test]
     fn an_empty_cmd_payload_is_absent_not_empty() {
-        assert_eq!(crate::parser::decode_command(Some(""), Some("b64")), None);
-        assert_eq!(crate::parser::decode_command(Some(""), Some("raw")), None);
-        assert_eq!(crate::parser::decode_command(Some(""), None), None);
-        assert_eq!(crate::parser::decode_command(None, Some("b64")), None);
+        assert_eq!(decode_command(Some(""), Some("b64")), None);
+        assert_eq!(decode_command(Some(""), Some("raw")), None);
+        assert_eq!(decode_command(Some(""), None), None);
+        assert_eq!(decode_command(None, Some("b64")), None);
     }
 
     /// A multi-KB `C` marker split across chunks is held whole and reported

@@ -15,7 +15,7 @@
 //! [`crate::shell::resize_handle`] documents.
 //!
 //! ```ignore
-//! terminal_dock("dock", terminal_tabs("tabs", tabs, active), Some(block_terminal("term", blocks)))
+//! terminal_dock("dock", terminal_tabs("tabs", tabs, active), Some(terminal_body))
 //!     .hint("Muse can type here")
 //!     .on_action(|action, _, _| match action {
 //!         TerminalDockAction::Maximize => { /* toggle the host height */ }
@@ -73,9 +73,7 @@ pub struct TermTab {
     pub id: SharedString,
     /// The tab title.
     pub title: SharedString,
-    /// Which agent owns the tab, if any. Drawn as the provider mark — the same
-    /// treatment as `TermBlock::agent`, reused here rather than inventing a
-    /// second author type.
+    /// Which agent owns the tab, if any. Drawn as the provider mark.
     pub agent: Option<Provider>,
     /// A command is running: draws the accent busy dot.
     pub busy: bool,
@@ -131,12 +129,11 @@ pub struct TerminalTabs {
     on_action: Option<TabsHandler>,
 }
 
-/// A strip over `tabs` with `active` selected. It looks and moves like the
-/// shell strip ([`crate::shell::tab_strip`]): same tab anatomy, same 2 px ink
-/// indicator sliding under the active tab on the swap spring, and tabs keep
-/// their natural width — a strip short of room clips at its edge. An
-/// out-of-range `active` selects nothing. Seat it in the dock header (or any
-/// fixed-height row); it fills the row's height the way the shell strip does.
+/// A strip over `tabs` with `active` selected: a 2 px ink indicator slides
+/// under the active tab on the swap spring, and tabs keep their natural
+/// width — a strip short of room clips at its edge. An out-of-range
+/// `active` selects nothing. Seat it in the dock header (or any
+/// fixed-height row); it fills the row's height.
 /// The dock header cell owns the bottom hairline, so the strip draws none.
 pub fn terminal_tabs(id: impl Into<ElementId>, tabs: Vec<TermTab>, active: usize) -> TerminalTabs {
     TerminalTabs { id: id.into(), tabs, active, on_action: None }

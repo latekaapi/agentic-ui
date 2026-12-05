@@ -15,8 +15,6 @@
 //! cargo run -p aui-gallery -- --list
 //! ```
 
-mod assistant;
-mod browse;
 mod cards;
 mod gallery;
 mod idle;

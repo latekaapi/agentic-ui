@@ -28,9 +28,8 @@
 //! The screen is stateless: `model` is plain data, `state` the
 //! caller-owned [`ListState`] sized with [`screen_item_count`]. Rows hover
 //! plainly with the one model ([`crate::interact::paint`]). Sync the list
-//! state like
-//! [`virtual_sidebar_view`](crate::nav::virtual_sidebar_view): after a
-//! regroup `state.reset(count)`, after an insert/remove `state.splice`.
+//! state with the rows: after a regroup `state.reset(count)`, after an
+//! insert/remove `state.splice`.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

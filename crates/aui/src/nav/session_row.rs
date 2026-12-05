@@ -1,8 +1,8 @@
-//! `.wt` — the worktree / session row in every state — and `.sr`, the
-//! compact one-line row used by the project and date groupings.
+//! `.wt` — the worktree / session row in every state.
 //!
-//! Inline rename keeps the 30 px row: pass [`dense_field`] (or the same chain
-//! by hand) to [`CompactSessionRow::editor`]. The composer-grade field is what
+//! Inline rename in the sidebar keeps its 30 px row: the host builds the
+//! field with [`dense_field`] (or the same chain by hand). The composer-grade
+//! field is what
 //! blows the row up — its 10 px / 8 px paddings and border need ~36 px in a
 //! 30 px row — so the rename field is borderless and chromeless at the
 //! row-title size with a fixed single-line height, and the 1 px focus border
@@ -26,7 +26,7 @@
 use aui_icons::{icon, provider_mark, IconName};
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
 use gpui::{
-    div, prelude::*, px, relative, AnyElement, App, Bounds, Div, ElementId, Entity, IntoElement, Pixels, SharedString,
+    div, prelude::*, px, AnyElement, App, Div, ElementId, Entity, IntoElement, SharedString,
     Window,
 };
 use gpui_kit::base::input::TextareaState;
@@ -36,7 +36,6 @@ use gpui_kit::base::{h_flex, v_flex};
 use crate::interact::paint::{PaintHover, PaintStates, StatePaint};
 use crate::data::{icon_button, spinner, status_dot, tag, ButtonSize};
 use crate::nav::{ActivityKind, Byline, MetaItem, RowStatusKind, SessionSummary};
-use crate::nav::{LEADING_BOX, NAV_GUTTER, NAV_LABEL_X};
 use crate::util::indexed_child;
 
 /// `.wt{grid-template-columns:14px 1fr auto;gap:2px 8px;padding:9px 10px;margin:2px 8px}`.
@@ -45,9 +44,6 @@ use crate::util::indexed_child;
 /// [`SessionRow::collapse_margins`].
 const DOT_COL: f32 = 14.0;
 const COL_GAP: f32 = 8.0;
-/// The label gap after the leading box: `NAV_LABEL_X - NAV_GUTTER -
-/// LEADING_BOX`, so the dot in the box puts the title at `NAV_LABEL_X`.
-const SR_LEAD_GAP: f32 = NAV_LABEL_X - NAV_GUTTER - LEADING_BOX;
 const ROW_GAP: f32 = 2.0;
 const PAD_Y: f32 = 9.0;
 const PAD_X: f32 = 10.0;
@@ -83,20 +79,6 @@ const UNREAD_R: f32 = 2.0;
 const CHILD_INDENT: f32 = 22.0;
 const CHILD_PAD: f32 = 6.0;
 const CHILD_ROW_PAD_LEFT: f32 = 8.0;
-/// `.sr{min-height:30px;padding:4px 10px;margin:0 8px;font-size:12.5px}`.
-/// The ground keeps its 8 px inset while the dot cell is the leading box,
-/// so the title starts at `NAV_LABEL_X`.
-const SR_PAD_Y: f32 = 4.0;
-const SR_PAD_RIGHT: f32 = 10.0;
-const SR_MARGIN_X: f32 = 8.0;
-/// The trailing slot's share of the title line: capped at 35% with an
-/// ellipsis, so the title keeps the other ~65% on a narrow sidebar instead
-/// of being starved by "Needs approval".
-const SR_TRAILING_MAX: f32 = 0.35;
-/// `.sr.child{margin-left:30px;padding-left:10px}` with the rail at `left:-1px; top/bottom 2px`.
-const SR_CHILD_INDENT: f32 = 30.0;
-const SR_CHILD_PAD: f32 = 10.0;
-const SR_RAIL_INSET: f32 = 2.0;
 
 /// The hover actions on a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,7 +167,7 @@ impl RowAction {
 /// vertical padding, so the field gets 20 px inside a 22 px bordered wrapper.
 pub const DENSE_FIELD_H: f32 = 20.0;
 
-/// The dense single-line field for [`CompactSessionRow::editor`]: the row-title
+/// The dense single-line field for an inline sidebar rename: the row-title
 /// size, no appearance and no border, fixed to one line. Wrap it in the 22 px
 /// bordered box from the module docs so the focus ring lives on the wrapper
 /// and the row keeps its 30 px while a rename is open.
@@ -284,35 +266,6 @@ fn action_tray(
 
 type SelectHandler = std::rc::Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type ActionHandler = std::rc::Rc<dyn Fn(&SharedString, RowAction, &mut Window, &mut App)>;
-/// Hover enter/leave with the session id: the hover card's arm.
-pub(crate) type HoverHandler = std::rc::Rc<dyn Fn(&SharedString, bool, &mut Window, &mut App)>;
-/// Hover enter/leave with the session id and the row's own window bounds,
-/// measured in prepaint: the hover card's arm and seat. The bounds travel
-/// with the report, so the caller seats the card from the row instead of the
-/// pointer. See [`CompactSessionRow::on_hover_bounds`].
-pub(crate) type HoverBoundsHandler =
-    std::rc::Rc<dyn Fn(&SharedString, bool, Bounds<Pixels>, &mut Window, &mut App)>;
-/// The row's last prepaint bounds, shared between its bounds wrapper and its
-/// hover report (see [`CompactSessionRow::on_hover_bounds`]).
-type RowBoundsCell = std::rc::Rc<std::cell::RefCell<Option<Bounds<Pixels>>>>;
-/// Wrap a finished row for [`CompactSessionRow::on_hover_bounds`]: a plain
-/// full-width column reporting its first child's bounds into `cell` — the
-/// same shape the selected-row bounds intent wears, so the row stretches
-/// inside it exactly as it stretches in the group. No cell, no wrapper, and
-/// rows without the handler build exactly as before.
-fn wrap_hover_bounds(row: impl IntoElement, cell: &Option<RowBoundsCell>) -> AnyElement {
-    match cell.clone() {
-        Some(capture) => div()
-            .w_full()
-            .on_children_prepainted(move |bounds, _, _| {
-                *capture.borrow_mut() = bounds.first().copied();
-            })
-            .child(row)
-            .into_any_element(),
-        None => row.into_any_element(),
-    }
-}
-
 /// The full session row. Build with [`session_row`].
 #[derive(IntoElement)]
 pub struct SessionRow {
@@ -609,30 +562,6 @@ pub fn project_branch_text(summary: &SessionSummary) -> Option<SharedString> {
     }
 }
 
-/// How many lines a [`CompactSessionRow`] draws: the status verb line is
-/// gone (hover holds the whole picture), so state travels on the leading
-/// glyph and the trailing slot instead.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum RowDensity {
-    /// Status glyph · title · trailing age/state: one line.
-    One,
-    /// Line 1 as [`RowDensity::One`]; line 2 is the context/byline line.
-    /// The default for new callers.
-    #[default]
-    Two,
-}
-
-impl RowDensity {
-    /// Lines every row draws in this density: one count, so one height —
-    /// whatever the caller passes.
-    pub fn lines(self) -> u8 {
-        match self {
-            RowDensity::One => 1,
-            RowDensity::Two => 2,
-        }
-    }
-}
-
 /// What the compact row's trailing slot draws: the caller's relative time,
 /// or the state verb when the session waits on the person or has failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -681,88 +610,6 @@ impl RowTrailing {
             RowTrailing::Age => palette.fg_muted,
             RowTrailing::NeedsApproval => palette.warning,
             RowTrailing::Failed => palette.danger,
-        }
-    }
-}
-
-/// The compact row's title ink: full ink when selected, fg-muted otherwise.
-pub fn compact_row_title_ink(selected: bool, palette: &aui_tokens::Palette) -> gpui::Hsla {
-    if selected { palette.ink } else { palette.fg_muted }
-}
-
-/// The compact row's context (second) line: always exactly one line —
-/// attention, byline, `project · branch`, legacy meta, or empty space —
-/// truncating with an ellipsis at the row's width, never wrapping.
-fn context_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary, cx: &App) -> AnyElement {
-    if let Some(text) = &s.attention {
-        let shown = if text.trim().is_empty() { SharedString::from(" ") } else { text.clone() };
-        return meta_line(p, TextRole::Caption, Vec::new(), cx)
-            .text_color(p.fg_muted)
-            .child(div().min_w(px(0.0)).truncate().child(shown))
-            .into_any_element();
-    }
-    match &s.byline {
-        Some(Byline::Placeholder(text)) => {
-            let shown = if text.is_empty() { SharedString::from(" ") } else { text.clone() };
-            meta_line(p, TextRole::Caption, Vec::new(), cx)
-                .text_color(SecondLineKind::Placeholder.ink(p))
-                .child(div().min_w(px(0.0)).truncate().child(shown))
-                .into_any_element()
-        }
-        Some(Byline::Preview(text)) => {
-            let shown = if text.is_empty() { SharedString::from(" ") } else { text.clone() };
-            meta_line(p, TextRole::Caption, Vec::new(), cx)
-                .text_color(SecondLineKind::Preview.ink(p))
-                .child(div().min_w(px(0.0)).truncate().child(shown))
-                .into_any_element()
-        }
-        Some(Byline::TwoLines { ask, result }) => {
-            let line = meta_line(p, TextRole::Caption, Vec::new(), cx).text_color(SecondLineKind::Byline.ink(p));
-            match (ask.is_empty(), result.is_empty()) {
-                (true, true) => line.child(div().child(" ")),
-                (true, false) => line.child(div().min_w(px(0.0)).truncate().child(result.clone())),
-                (false, true) => line.child(div().min_w(px(0.0)).truncate().text_color(p.fg_muted).child(ask.clone())),
-                // One line, not two `flex_1` halves: each side hugs its
-                // content, so a short ask no longer leaves half the row
-                // empty before the separator. When the row runs out of
-                // room both shrink in proportion to their content with an
-                // ellipsis (`min_w(0)` lets each shrink past its content —
-                // the same shape as the attention and preview lines above).
-                (false, false) => line
-                    .child(div().min_w(px(0.0)).truncate().text_color(p.fg_muted).child(ask.clone()))
-                    .child(div().flex_none().child("·"))
-                    .child(div().min_w(px(0.0)).truncate().child(result.clone())),
-            }
-            .into_any_element()
-        }
-        None => {
-            if let Some(text) = project_branch_text(s) {
-                return meta_line(p, TextRole::Caption, Vec::new(), cx)
-                    .text_color(p.fg_muted)
-                    .child(div().min_w(px(0.0)).truncate().child(text))
-                    .into_any_element();
-            }
-            if !has_non_project_legacy(s) {
-                return meta_line(p, TextRole::Caption, Vec::new(), cx).child(div().child(" ")).into_any_element();
-            }
-            let mut items = Vec::new();
-            if let Some(activity) = &s.activity {
-                let color = match activity.kind {
-                    ActivityKind::Working | ActivityKind::Plain => p.fg_muted,
-                    ActivityKind::Waiting => p.warning,
-                    ActivityKind::Failed => p.danger,
-                };
-                if activity.kind == ActivityKind::Working {
-                    items.push(spinner((id.clone(), "context-spinner")).size(px(ACTIVITY_SPINNER)).into_any_element());
-                }
-                items.push(div().min_w(px(0.0)).truncate().text_color(color).child(activity.text.clone()).into_any_element());
-            }
-            let mut meta = meta_items(p, s, BRANCH_MAX);
-            meta.append(&mut items);
-            if s.pinned {
-                meta.insert(0, pin_mark(p));
-            }
-            meta_line(p, TextRole::Caption, meta, cx).into_any_element()
         }
     }
 }
@@ -870,281 +717,6 @@ impl RenderOnce for SessionRow {
             children = children.child(r);
         }
         v_flex().mx(px(self.margin_x)).child(row.mx(px(0.0))).child(children).into_any_element()
-    }
-}
-
-/// The compact row (`.sr`). Build with [`compact_session_row`].
-#[derive(IntoElement)]
-pub struct CompactSessionRow {
-    id: ElementId,
-    session: SessionSummary,
-    selected: bool,
-    density: RowDensity,
-    nested: bool,
-    actions: Vec<RowAction>,
-    editor: Option<AnyElement>,
-    pulse_phase: Option<f32>,
-    on_select: Option<SelectHandler>,
-    on_action: Option<ActionHandler>,
-    on_hover: Option<HoverHandler>,
-    on_hover_bounds: Option<HoverBoundsHandler>,
-}
-
-/// A compact row for `session`; children nest beneath with a hairline rail.
-pub fn compact_session_row(id: impl Into<ElementId>, session: SessionSummary) -> CompactSessionRow {
-    CompactSessionRow {
-        id: id.into(),
-        density: session.density.unwrap_or(RowDensity::Two),
-        session,
-        selected: false,
-        nested: false,
-        actions: Vec::new(),
-        editor: None,
-        pulse_phase: None,
-        on_select: None,
-        on_action: None,
-        on_hover: None,
-        on_hover_bounds: None,
-    }
-}
-
-impl CompactSessionRow {
-    /// Selected: surface-3 ground and ink text.
-    pub fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
-        self
-    }
-
-    /// Row density: [`RowDensity::One`] draws status glyph · title ·
-    /// trailing age/state on one line; [`RowDensity::Two`] (the default)
-    /// adds the context/byline line under it.
-    pub fn density(mut self, density: RowDensity) -> Self {
-        self.density = density;
-        self
-    }
-
-    /// The hover action tray, off by default on a compact row.
-    ///
-    /// The full row's tray is four fixed affordances; a compact row is used in
-    /// so many groupings that it takes the caller's list or draws nothing.
-    pub fn actions(mut self, actions: Vec<RowAction>) -> Self {
-        self.actions = actions;
-        self
-    }
-
-    /// Samples the status dot's pulse ring at `phase` instead of mounting
-    /// the looping animation: no frame is requested, so the ring only moves
-    /// when the caller re-renders (a view on its own timer). Unset: the dot
-    /// loops as before.
-    pub fn pulse_phase(mut self, phase: f32) -> Self {
-        self.pulse_phase = Some(phase);
-        self
-    }
-
-    /// Replace the name with a field the caller owns: an inline rename.
-    ///
-    /// The same slot pattern the composer uses. The row is stateless, so the
-    /// text, the focus and what Enter and Escape mean all live with whoever
-    /// passed the element in — and a row that is being renamed does not open
-    /// the session when it is clicked.
-    pub fn editor(mut self, editor: impl IntoElement) -> Self {
-        self.editor = Some(editor.into_any_element());
-        self
-    }
-
-    /// Row click.
-    pub fn on_select(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
-        self.on_select = Some(std::rc::Rc::new(f));
-        self
-    }
-
-    /// Hover-action click.
-    pub fn on_action(mut self, f: impl Fn(&SharedString, RowAction, &mut Window, &mut App) + 'static) -> Self {
-        self.on_action = Some(std::rc::Rc::new(f));
-        self
-    }
-
-    /// Hover enter/leave with the session id. Shares the row's single
-    /// `on_hover` slot with the interaction state (a second handler would
-    /// replace the tracking), so the caller learns about the pointer even
-    /// when nothing re-renders.
-    pub fn on_hover(mut self, f: impl Fn(&SharedString, bool, &mut Window, &mut App) + 'static) -> Self {
-        self.on_hover = Some(std::rc::Rc::new(f));
-        self
-    }
-
-    /// Hover enter/leave with the session id and the row's own window bounds,
-    /// measured in prepaint. Supersedes [`Self::on_hover`]: when set, the row
-    /// reports through this alone, so a hover card seats from the row's rect
-    /// instead of the pointer. Rows without this handler build exactly as
-    /// before — no wrapper, no extra prepaint.
-    pub fn on_hover_bounds(
-        mut self,
-        f: impl Fn(&SharedString, bool, Bounds<Pixels>, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_hover_bounds = Some(std::rc::Rc::new(f));
-        self
-    }
-}
-
-impl RenderOnce for CompactSessionRow {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let p = cx.aui().colors;
-        let id = self.id.clone();
-        let s = self.session;
-        let density = self.density;
-        // The active row holds the selected overlay with a full-ink title;
-        // hover is the one model's overlay.
-        let text = compact_row_title_ink(self.selected, &p);
-        let label = s.name.clone();
-
-        // State travels on the leading glyph (pulsing when running, the
-        // state colour for needs-approval/failed) and the trailing slot:
-        // the age, or "Needs approval" / "Failed" in the state colour.
-        let trailing_kind = row_trailing_kind(&s);
-        let trailing = trailing_kind.text(&s);
-        let trailing_ink = trailing_kind.ink(&p);
-
-        let editing = self.editor.is_some();
-        let mut lines = v_flex().flex_1().min_w(px(0.0)).gap(px(ROW_GAP));
-        let title: AnyElement = match self.editor {
-            Some(editor) => div().flex_1().min_w(px(0.0)).child(editor).into_any_element(),
-            None => div()
-                .flex_1()
-                .min_w(px(0.0))
-                .medium()
-                .truncate()
-                .debug_selector(|| "compact-title".into())
-                .child(s.name.clone())
-                .into_any_element(),
-        };
-        lines = lines.child(
-            h_flex()
-                .w_full()
-                .gap(px(COL_GAP))
-                .child(title)
-                .child(
-                    div()
-                        .flex_none()
-                        .min_w(px(0.0))
-                        .max_w(relative(SR_TRAILING_MAX))
-                        .truncate()
-                        .mono(TextRole::Caption, cx)
-                        .font_weight(gpui::FontWeight::MEDIUM)
-                        .text_color(trailing_ink)
-                        .debug_selector(|| "compact-trailing".into())
-                        .child(trailing),
-                ),
-        );
-        // Two density adds the context line under the title line; One stops
-        // here. The context line keeps its line when empty, so every row in
-        // a density is the same height in every state.
-        if density == RowDensity::Two {
-            lines = lines.child(context_line(&p, &id, &s, cx));
-        }
-
-        // No `w_full`: at full width the 8 px margins overflow the column and
-        // the shell clips them, leaving ~0 px on the right. As a flex item the
-        // row stretches to the column minus its margins, so both gutters stay 8.
-        let row_base = h_flex()
-            .id(id.clone())
-            .relative()
-            .flex_1()
-            .min_w(px(0.0))
-            .role(gpui::Role::Button)
-            .aria_label(label)
-            .min_h(cx.aui().metrics.row)
-            .items_center()
-            .gap(px(if self.nested { COL_GAP } else { SR_LEAD_GAP }))
-            .py(px(SR_PAD_Y))
-            .pl(px(if self.nested { SR_CHILD_PAD } else { 0.0 }))
-            .pr(px(SR_PAD_RIGHT))
-            .ml(px(if self.nested { SR_CHILD_INDENT } else { SR_MARGIN_X }))
-            .mr(px(SR_MARGIN_X))
-            .rounded(px(scale::R_MD))
-            .paint_states(StatePaint::new().selected(self.selected).pressable(false), &p)
-            .hover_group()
-            .ui(TextRole::Caption, cx)
-            .text_color(text)
-            .cursor_pointer();
-        // The bounds-carrying hover report: the row's own rect travels with the
-        // enter/leave, so the caller seats a hover card from the row instead
-        // of the pointer. The cell is filled by the full-width wrapper
-        // [`wrap_hover_bounds`] applies to the finished row below — a hover
-        // needs a paint, and the paint's prepaint fills it first, so the
-        // bounds are always there when the report fires.
-        let hover_bounds = self.on_hover_bounds.clone();
-        let bounds_cell: Option<RowBoundsCell> =
-            hover_bounds.as_ref().map(|_| std::rc::Rc::new(std::cell::RefCell::new(None)));
-        let mut row = match (hover_bounds, self.on_hover.clone()) {
-            (Some(report), _) => {
-                let key = s.id.clone();
-                let cell = bounds_cell.clone().expect("cell made with the bounds report");
-                row_base.on_hover(move |hovered, w, cx| {
-                    if let Some(bounds) = *cell.borrow() {
-                        report(&key, *hovered, bounds, w, cx);
-                    }
-                })
-            }
-            (None, Some(report)) => {
-                let key = s.id.clone();
-                row_base.on_hover(move |hovered, w, cx| report(&key, *hovered, w, cx))
-            }
-            (None, None) => row_base,
-        };
-        row = row.child(
-                div()
-                    .flex_none()
-                    .w(px(if self.nested { COL_GAP } else { LEADING_BOX }))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child({
-                        let mut dot = status_dot((id.clone(), "dot"), s.state).pulse(s.pulse);
-                        if let Some(phase) = self.pulse_phase {
-                            dot = dot.phase(phase);
-                        }
-                        dot
-                    }),
-            )
-            .child(lines);
-        if self.nested {
-            row = row.child(div().absolute().left(px(-1.0)).top(px(SR_RAIL_INSET)).bottom(px(SR_RAIL_INSET)).w(px(1.0)).bg(p.line));
-        }
-        if !self.actions.is_empty() && !editing {
-            row = row.child(action_tray(&id, &s.id, &self.actions, s.pinned, &self.on_action, cx));
-        }
-        // A row being renamed is not a row waiting to be opened: a click on the
-        // field it is holding would otherwise close the field it just opened.
-        if let (Some(on_select), false) = (self.on_select.clone(), editing) {
-            let key = s.id.clone();
-            // On press, not release, as Zed does: the session swaps a click's
-            // 60-120 ms earlier (perf audit 2026-10-16).
-            row = row.on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| on_select(&key, w, cx));
-        }
-        if s.children.is_empty() {
-            return wrap_hover_bounds(row, &bounds_cell).into_any_element();
-        }
-        let mut col = v_flex().w_full().child(row);
-        for (i, child) in s.children.into_iter().enumerate() {
-            let child_id: ElementId = indexed_child(&id, "child-", i);
-            let mut r = compact_session_row(child_id, child).density(density).actions(self.actions.clone());
-            r.nested = true;
-            if let Some(h) = self.on_select.clone() {
-                r = r.on_select(move |k, w, cx| h(k, w, cx));
-            }
-            if let Some(h) = self.on_action.clone() {
-                r = r.on_action(move |k, a, w, cx| h(k, a, w, cx));
-            }
-            if let Some(h) = self.on_hover.clone() {
-                r = r.on_hover(move |k, hovered, w, cx| h(k, hovered, w, cx));
-            }
-            if let Some(h) = self.on_hover_bounds.clone() {
-                r = r.on_hover_bounds(move |k, hovered, bounds, w, cx| h(k, hovered, bounds, w, cx));
-            }
-            col = col.child(r);
-        }
-        wrap_hover_bounds(col, &bounds_cell).into_any_element()
     }
 }
 
@@ -1329,111 +901,6 @@ mod tests {
         ]
     }
 
-    /// A host view rendering one compact row: rows carry interaction state
-    /// (which reads the current view), so layout tests draw through an
-    /// entity — the same shape an app uses — instead of a bare element.
-    struct RowProbe {
-        summary: SessionSummary,
-        density: RowDensity,
-        selected: bool,
-        width: f32,
-    }
-
-    impl gpui::Render for RowProbe {
-        fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
-            gpui::div().w(gpui::px(self.width)).debug_selector(|| "probe".into()).child(
-                compact_session_row("probe-row", self.summary.clone()).density(self.density).selected(self.selected),
-            )
-        }
-    }
-
-    /// Draws one compact row at `width` px through the real render path, in
-    /// a host view.
-    fn draw_compact_row(
-        cx: &mut gpui::VisualTestContext,
-        summary: SessionSummary,
-        density: RowDensity,
-        selected: bool,
-        width: f32,
-    ) {
-        cx.draw(
-            gpui::point(gpui::px(0.0), gpui::px(0.0)),
-            gpui::size(gpui::px(width + 100.0), gpui::px(400.0)),
-            |_, cx| cx.new(|_| RowProbe { summary, density, selected, width }).into_any_element(),
-        );
-    }
-
-    /// Draws one compact row at `width` px through the real render path and
-    /// returns the laid-out row height: the probe wrapper hugs the row, so
-    /// its height is the row's height.
-    fn compact_row_laid_out_height(
-        cx: &mut gpui::VisualTestContext,
-        summary: SessionSummary,
-        density: RowDensity,
-        width: f32,
-    ) -> f32 {
-        draw_compact_row(cx, summary, density, false, width);
-        cx.debug_bounds("probe").map(|bounds| f32::from(bounds.size.height)).expect("the probe row is painted")
-    }
-
-    /// One-density rows share one laid-out height in every state: all seven
-    /// summaries drawn at a 260 px sidebar width measure the same — the
-    /// status verb line is gone, so each row is its title line.
-    #[gpui::test]
-    fn one_density_rows_share_one_laid_out_height_in_every_state(cx: &mut gpui::TestAppContext) {
-        cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
-        let cx = cx.add_empty_window();
-        let heights: Vec<f32> =
-            all_states().into_iter().map(|s| compact_row_laid_out_height(cx, s, RowDensity::One, 260.0)).collect();
-        assert_eq!(heights.len(), 7, "every state draws");
-        for height in &heights {
-            assert!((height - heights[0]).abs() < 0.5, "One-density laid-out heights differ: {heights:?}");
-        }
-    }
-
-    /// Two-density rows share one laid-out height in every state: all seven
-    /// summaries drawn at a 260 px sidebar width measure the same — title
-    /// plus the one context line, blank space included.
-    #[gpui::test]
-    fn two_density_rows_share_one_laid_out_height_in_every_state(cx: &mut gpui::TestAppContext) {
-        cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
-        let cx = cx.add_empty_window();
-        let heights: Vec<f32> =
-            all_states().into_iter().map(|s| compact_row_laid_out_height(cx, s, RowDensity::Two, 260.0)).collect();
-        assert_eq!(heights.len(), 7, "every state draws");
-        for height in &heights {
-            assert!((height - heights[0]).abs() < 0.5, "Two-density laid-out heights differ: {heights:?}");
-        }
-    }
-
-    /// On a narrow sidebar the trailing state text caps at
-    /// [`SR_TRAILING_MAX`] of the title line with an ellipsis: a 200 px
-    /// waiting row lays "Needs approval" out within the cap while the title
-    /// keeps the rest of the line.
-    #[gpui::test]
-    fn trailing_state_text_caps_so_the_title_keeps_a_narrow_row(cx: &mut gpui::TestAppContext) {
-        cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
-        let cx = cx.add_empty_window();
-        let waiting = SessionSummary::new(
-            "w",
-            "a long session title that needs room to read",
-            aui_tokens::AgentState::Waiting,
-            "3h",
-        );
-        draw_compact_row(cx, waiting, RowDensity::One, false, 200.0);
-        let row = cx.debug_bounds("probe").expect("the probe row is painted");
-        let title = cx.debug_bounds("compact-title").expect("the title is painted");
-        let trailing = cx.debug_bounds("compact-trailing").expect("the trailing slot is painted");
-        let row_w = f32::from(row.size.width);
-        let trailing_w = f32::from(trailing.size.width);
-        let title_w = f32::from(title.size.width);
-        assert!(
-            trailing_w <= row_w * SR_TRAILING_MAX + 1.0,
-            "trailing {trailing_w} exceeds the {SR_TRAILING_MAX} cap of row {row_w}"
-        );
-        assert!(title_w >= trailing_w, "the title {title_w} keeps at least as much as the trailing slot {trailing_w}");
-    }
-
     /// The trailing slot carries the age, or the state verb in the state
     /// colour: "Needs approval" when waiting, "Failed" when failed.
     /// Failure wins when both apply; the age reads muted.
@@ -1470,44 +937,9 @@ mod tests {
         }
     }
 
-    /// The selected row holds the selected overlay — a step above the hover
-    /// overlay — with a full-ink title: both rows go through the
-    /// real render path in a window (so the test proves the path wires the
-    /// states, not just the helpers), and the fills the path resolves for
-    /// the two states differ, in both themes.
-    #[gpui::test]
-    fn selected_row_renders_a_fill_above_the_hover_fill(cx: &mut gpui::TestAppContext) {
-        cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
-        let cx = cx.add_empty_window();
-        // Both states through the render path: each paints, at the same row
-        // height — selection changes the fill, never the layout.
-        let plain_h = compact_row_laid_out_height(cx, summary("sel"), RowDensity::Two, 260.0);
-        draw_compact_row(cx, summary("sel"), RowDensity::Two, true, 260.0);
-        let selected_h =
-            cx.debug_bounds("probe").map(|bounds| f32::from(bounds.size.height)).expect("the selected row is painted");
-        assert!((selected_h - plain_h).abs() < 0.5, "selection keeps the laid-out height: {plain_h} vs {selected_h}");
-        // The fills the render path resolves for selected vs rest differ.
-        for theme in [ThemeKind::Dark, ThemeKind::Light] {
-            let p: Palette = Palette::for_kind(theme);
-            // The one model: the selected rest fill is not the hover fill.
-            let (selected, _, _) = crate::interact::StatePaint::new().selected(true).fills(&p);
-            let (_, hover, _) = crate::interact::StatePaint::new().fills(&p);
-            assert_ne!(selected, Some(hover), "active differs from hover in {theme:?}");
-            assert_eq!(compact_row_title_ink(true, &p), p.ink, "selected title ink in {theme:?}");
-            assert_eq!(compact_row_title_ink(false, &p), p.fg_muted, "resting title ink in {theme:?}");
-        }
-    }
-
-    /// New callers get Two density without opting in.
-    #[test]
-    fn new_compact_rows_default_to_two_density() {
-        assert_eq!(RowDensity::default(), RowDensity::Two);
-    }
-
     /// The context line keeps its line in every state — title plus context,
     /// each truncating, none wrapping — including the empty states that hold
-    /// their line as blank space. (Laid-out heights for both densities are
-    /// covered by the `*_share_one_laid_out_height_in_every_state` tests.)
+    /// their line as blank space.
     #[test]
     fn context_line_truncates_and_never_wraps_in_every_state() {
         for s in &all_states() {

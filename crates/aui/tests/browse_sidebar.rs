@@ -2,7 +2,7 @@
 //! pure helpers map correctly.
 //!
 //! Draws the sidebar's rows — the address line, pin grid, tab / folder /
-//! task-folder rows, footer and nav cluster — with every handler wired, then
+//! task-folder rows and nav cluster — with every handler wired, then
 //! asserts the AX probe recorded no unlabelled control and the expected
 //! names are present. `split_address` and the face → status-word mapping
 //! are plain unit tests.
@@ -10,7 +10,7 @@
 use std::rc::Rc;
 
 use aui::browse::{
-    address_line, browse_footer, browse_nav_cluster, folder_row, pin_grid, split_address, tab_row, task_face,
+    address_line, browse_nav_cluster, folder_row, pin_grid, split_address, tab_row, task_face,
     task_folder_row, Address, Pin, TabRowData, TaskFace,
 };
 use aui::data::{arm_ax_probe, take_ax_labels};
@@ -127,10 +127,6 @@ fn rows(window: &mut Window, cx: &mut gpui::App) -> AnyElement {
             .on_open_chat(|_, _, _| {})
             .into_any_element(),
             task_face(TaskFace::Typing).into_any_element(),
-            browse_footer("t-footer", "Education")
-                .on_space(|_, _, _| {})
-                .on_downloads(|_, _, _| {})
-                .into_any_element(),
             browse_nav_cluster("t-nav")
                 .can_go_back(true)
                 .can_go_forward(false)
@@ -172,15 +168,12 @@ fn every_browse_row_has_an_accessibility_label(cx: &mut TestAppContext) {
         "paused, Backfill job",
         "Task folder: Fix ledger chart, done · 1 tab",
         "done · 1 tab, Fix ledger chart",
-        "Space, Education",
-        "Downloads",
         "Back",
         "Forward",
         "Reload",
     ] {
         assert!(labels.iter().any(|l| l == want), "missing label {want:?}; got {labels:?}");
-    }    // Extensions do not run: no footer button offers them (rule 13).
-    assert!(!labels.iter().any(|l| l == "Extensions"), "no dead Extensions button: {labels:?}");
+    }
 }
 
 /// The address splitter: host, path, locality and port.

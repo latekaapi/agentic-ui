@@ -1,47 +1,23 @@
-//! Workbench: the block terminal, terminal tabs and dock, and TUI pane,
-//! browser with annotator, diff review, git and PR forms, file tree and
-//! document panes, sources and citations (cards 50–55, spec §5).
+//! Workbench: the right pane's parts — terminal tabs and dock, the page's
+//! nav row and annotator, changes and diffs, the file tree, code and
+//! markdown views, and the pane's own chrome.
 
 mod browser;
 mod changes;
-mod citations;
 mod code_view;
-mod diff_review;
-mod docs;
-mod file_card;
 mod files;
-mod git;
 mod line_select;
 mod output_view;
 mod page;
 mod pane;
-mod pdf;
-mod sheet;
-mod terminal;
 mod terminal_dock;
-mod tui;
 
-pub use terminal::{block_terminal, BlockState, BlockTerminal, TermBlock, TermPrompt, TerminalAction};
+pub use browser::{note_field, note_popover, Annotation, AnnotatorAction, BrowserAction, NoteAction, NotePopover};
 pub use terminal_dock::{terminal_dock, terminal_tabs, TermTab, TerminalDock, TerminalDockAction, TerminalTabs, TerminalTabsAction};
-pub use tui::{tui_pane, TuiPane};
-pub use browser::{
-    agent_action_pill, annotation_pin, annotations_panel, browser_nav, element_outline, note_field, note_popover, AgentActionPill, Annotation, AnnotationPin,
-    AnnotationsPanel, AnnotatorAction, BrowserAction, BrowserNav, ElementOutline, NoteAction, NotePopover,
-};
-pub use diff_review::{diff_review, DiffHighlight, DiffReview, DiffReviewAction, DiffScope, DiffView, ReviewFile, ReviewNote};
 /// The segmented control moved to [`crate::data`]; re-exported here because
 /// the app imports it from this path.
 pub use crate::data::{segmented, Segmented};
-pub use git::{git_changes, pr_check, pr_form, GitAction, GitChanges, PrAction, PrCheck, PrDescription, PrForm};
-pub use file_card::{file_card, FileCard};
 pub use files::{file_tree, FileNode, FileTree, FileTreeAction, FileTreeMenu, GitBadge};
-pub use docs::{
-    artifact_strip, doc_pane, doc_saved_hint, doc_tabs, doc_toolbar, pane_status, pane_status_row, Artifact, ArtifactKind, ArtifactStrip,
-    DocBlock, DocCell, DocImage, DocPage, DocPane, DocRun, DocTable, DocTabs, DocToolbar, DocToolbarAction, FormatMark, PaneStatusItem,
-    PaneStatusRow, cell_span_width, clamp_heading_level, collapsed_margin, doc_select_all, doc_selected_text, doc_span_selected_text,
-    flush_paper_layout, heading_text_role, table_layout, TABLE_MIN_COL_W,
-};
-pub use citations::{cited_answer, citation, source_hover_card, sources_card, Citation, CitedAnswer, Source, SourceHoverCard, SourceTier, SourcesCard, ANSWER_MARGIN};
 pub use changes::{
     ahead_behind, base_and_head, base_picker, branch_label, draft_checkbox, form_field, well_input, change_letter, change_row, diff_fold, changes_caption, commit_foot, commit_frame, commit_message_view,
     diff_body, diff_quote, diff_rows, hook_failed_note, hunk_new_start, hunk_old_range, pr_card, primary_action, split_path, text_action, unchanged_between, ChangeRow,
@@ -59,5 +35,3 @@ pub use pane::{
     state_block, strip_moving, strip_position, strip_visible, filter_bar, field_border, PaneControls, PaneStrip, PaneTab, PaneTabs, PushedRow, StateBlock,
     STRIP_GAP, STRIP_SLIDE,
 };
-pub use pdf::{pdf_pane, PdfAction, PdfControls, PdfPage, PdfPane, PdfRun};
-pub use sheet::{sheet_pane, SheetCell, SheetPane};

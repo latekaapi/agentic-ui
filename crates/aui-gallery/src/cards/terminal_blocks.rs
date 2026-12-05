@@ -4,8 +4,8 @@
 //! nonce-checked OSC 133 marks: four commands, one still running, one failed
 //! with a non-zero exit, one tagged [`BlockAuthor::Agent`]. The card shows the
 //! [`terminal_grid`] element with its overlay chrome (status glyph, duration,
-//! exit) over the grid. The frame and tab strip are card 50's
-//! (`super::terminal_live`), exactly like the other terminal cards.
+//! exit) over the grid, inside the terminal dock and its tab strip the way
+//! the host mounts them.
 //!
 //! The nonce is a fixed card literal: every scripted marker carries
 //! `k=<NONCE>` where `NONCE` is the session's own nonce, because a marker
@@ -17,10 +17,17 @@ use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::Mutex;
 
+use aui::workbench::{terminal_dock, terminal_tabs, TermTab};
+use aui_icons::Provider;
 use aui_terminal::{terminal_grid, BlockAuthor, TermEvent, TerminalBackend, TerminalSession};
 use gpui::*;
 
-use super::terminal_live::{frame, strip, TERM_FRAME_H};
+/// The dock's width: the gallery adds 20, the card pulls in by 8.
+const DOCK_W: f32 = 980.0 - 24.0;
+/// `.term{height:690px}` in the 980×720 card.
+const DOCK_H: f32 = 690.0;
+/// The card pulls in by 8 px against the gallery's 20 px card ground.
+const DOCK_INSET: f32 = -8.0;
 
 /// The card's session nonce. Every scripted marker carries `k=<NONCE>`.
 const NONCE: &str = "l6blocks01";
@@ -126,14 +133,23 @@ fn session(window: &mut Window, cx: &mut App) -> Entity<TerminalSession> {
     })
 }
 
-/// Builds the card content: card 50's frame and strip around the live grid.
+/// Builds the card content: the dock and its tabs around the live grid.
 pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     let state = session(window, cx);
-    let tabs = strip("terminal-blocks-tabs", 0, window, cx);
+    let tabs = vec![
+        TermTab::new("shell", "shell"),
+        TermTab::new("pi", "pi").agent(Provider::Pi).busy(true),
+    ];
+    let header = terminal_tabs("terminal-blocks-tabs", tabs, 0).on_action(|action, _, _| {
+        let _ = action;
+    });
     let grid = terminal_grid(&state).on_intent(|intent, _, _| {
         // The gallery has nothing to open, copy or stop; the card exists to
         // show that the wiring reaches a host.
         let _ = intent;
     });
-    frame(TERM_FRAME_H, tabs, div().w_full().flex_1().min_h(px(0.0)).child(grid), cx)
+    let dock = terminal_dock("terminal-blocks-dock", header, Some(grid)).on_action(|action, _, _| {
+        let _ = action;
+    });
+    div().w(px(DOCK_W)).h(px(DOCK_H)).flex_none().m(px(DOCK_INSET)).child(dock).into_any_element()
 }

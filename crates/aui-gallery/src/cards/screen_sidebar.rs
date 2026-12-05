@@ -21,13 +21,15 @@ use std::rc::Rc;
 use aui::interact::{surface, Shape};
 use aui::nav::{sidebar_list_state, Grouping};
 use aui::screens::sidebar::{
-    sample_model, screen_item_count, sidebar_screen, BrowseEditing, BrowseMenu, BrowseMenuTarget, BrowseNaming, EditingState, LastSession, MenuOffers, Mode,
+    screen_item_count, sidebar_screen, BrowseEditing, BrowseMenu, BrowseMenuTarget, BrowseNaming, EditingState, LastSession, MenuOffers, Mode,
     MoveTarget, RowMenuOffers, SidebarModel, SIDEBAR_WIDTH,
 };
 use aui_icons::{icon, IconName};
 use aui_tokens::{scale, ActiveAui, AuiStyled, Density, TextRole};
 use gpui::{div, prelude::*, px, AnyElement, App, IntoElement, Window};
 use gpui_kit::base::{h_flex, v_flex};
+
+use super::sidebar_sample::sample_model;
 
 const SIDEBAR_W: f32 = SIDEBAR_WIDTH;
 const COLUMN_H: f32 = 720.0;

@@ -4,7 +4,7 @@
 //!
 //! ```ignore
 //! drag_region(("app", "header-drag")).child(
-//!     centre_header("hd-centre", "checkout-flow-v2") /* … */
+//!     h_flex().child("checkout-flow-v2") /* … */
 //! )
 //! ```
 //!

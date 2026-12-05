@@ -1,9 +1,9 @@
 //! The byte-stream contract every terminal source implements.
 //!
 //! A backend is a pull source: the UI owns a timer, calls [`TerminalBackend::poll`]
-//! on it every frame or so, feeds whatever came back into a
-//! [`BlockParser`](crate::parser::BlockParser) and re-renders. Nothing here
-//! blocks, and nothing here knows about gpui.
+//! on it (the grid's reader thread does), feeds whatever came back into the
+//! emulator and re-renders. Nothing here blocks, and nothing here knows
+//! about gpui.
 
 use std::path::Path;
 
