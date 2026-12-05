@@ -234,7 +234,7 @@ impl CodeView {
     }
 
     /// A press or drag over the lines: the new range (see
-    /// [`super::line_select`]). Without it the lines do not select.
+    /// `super::line_select`). Without it the lines do not select.
     pub fn on_select_lines(mut self, f: impl Fn(Range<usize>, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(std::rc::Rc::new(f));
         self
@@ -501,7 +501,7 @@ pub struct DocumentHost {
 }
 
 /// [`markdown_view`] that selects (harness docs/90 10.1, F-039): a drag,
-/// double or triple click over its text reports [`SpanEvent`]s for the
+/// double or triple click over its text reports [`SpanEvent`](crate::transcript::SpanEvent)s for the
 /// host's [`SpanSession`](crate::transcript::SpanSession), and `selection`
 /// paints. The host turns a held span into its words with
 /// [`document_selected_text`](crate::transcript::document_selected_text)

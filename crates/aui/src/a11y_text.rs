@@ -8,7 +8,7 @@
 //! [`a11y_text_input`]) expose the role, label and live value and attach that
 //! table to the node, and the composer wraps its text area in
 //! [`a11y_text_field`]. Tests drive [`apply_a11y_text_action`] directly:
-//! gpui's test harness cannot dispatch an [`accesskit::ActionRequest`] to a
+//! gpui's test harness cannot dispatch an `accesskit::ActionRequest` to a
 //! window (`Window::handle_a11y_action` is `pub(crate)`, and listeners only
 //! register while a11y is active).
 

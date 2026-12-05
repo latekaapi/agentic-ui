@@ -118,9 +118,9 @@ pub(crate) fn clamp_detail_title(title: &str) -> String {
 /// [`session_detail`]; every field is optional, and only set fields draw.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionDetailData {
-    /// Full title, clamped to [`SESSION_DETAIL_TITLE_LINES`] lines and
-    /// [`SESSION_DETAIL_TITLE_CHARS`] characters (see
-    /// [`clamp_detail_title`]).
+    /// Full title, clamped to `SESSION_DETAIL_TITLE_LINES` lines and
+    /// `SESSION_DETAIL_TITLE_CHARS` characters (see
+    /// `clamp_detail_title`).
     pub title: Option<SharedString>,
     /// The user's last message, quoted and muted, up to two lines.
     pub ask: Option<SharedString>,
@@ -188,7 +188,7 @@ pub struct SessionDetail {
 }
 
 impl SessionDetail {
-    /// The full title, clamped to three lines (see [`clamp_detail_title`]).
+    /// The full title, clamped to three lines (see `clamp_detail_title`).
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self

@@ -310,7 +310,7 @@ pub(crate) struct LinkRange {
     pub(crate) target: LinkTarget,
 }
 
-/// What [`Markdown::on_link`] receives.
+/// What `Markdown::on_link` receives.
 pub type LinkHandler = std::rc::Rc<dyn Fn(LinkTarget, &mut Window, &mut App)>;
 
 /// Inline fragments: styled spans, plus images, which cannot ride inside a
@@ -1195,7 +1195,7 @@ fn front_matter_end(source: &str) -> usize {
 /// Streaming turns must pass `false` (or use [`parse_markdown`]): partial
 /// JSON is not valid JSON, so gating on `settled` keeps a streaming message
 /// from flipping between paragraph and code block on every chunk. Hosts mark
-/// a view settled with [`Markdown::settled`]; the transcript entry wires it
+/// a view settled with `Markdown::settled`; the transcript entry wires it
 /// automatically — [`AssistantTurn`](super::AssistantTurn) passes
 /// `!streaming`, [`UserTurn`](super::UserTurn) passes `true` — so plain hosts
 /// get it for free.
@@ -1203,7 +1203,7 @@ fn front_matter_end(source: &str) -> usize {
 /// Selection and copy stay consistent with what is drawn: the code cell's
 /// content IS the pretty-printed text, and every selection/copy lookup below
 /// (`selected_text`, span text, select-all, fences) resolves through the same
-/// settled-aware blocks via [`blocks_for`], so offsets address the drawn
+/// settled-aware blocks via `blocks_for`, so offsets address the drawn
 /// code, never the raw source.
 pub fn parse_markdown_settled(source: &str, settled: bool) -> Vec<Block> {
     if settled {
@@ -2762,8 +2762,8 @@ pub(crate) fn message_select_all_settled(source: &str, settled: bool) -> Option<
     )
 }
 
-/// [`message_selected_text`] for a document view
-/// ([`Markdown::commonmark_breaks`], the file preview's
+/// `message_selected_text` for a document view
+/// (`Markdown::commonmark_breaks`, the file preview's
 /// [`markdown_view`](crate::workbench::markdown_view)): reads the blocks it
 /// paints, where a soft break is a space.
 pub fn document_selected_text(source: &str, selection: &MessageSelection) -> Option<String> {

@@ -53,7 +53,7 @@ impl Surface {
 
 /// The one floating panel — every dropdown, popover, hover card and
 /// picker: the `overlay` fill, a 1 px `line-strong` edge, the container
-/// radius (10), the one float shadow and [`PANEL_PAD`] inside (docs/83 §7).
+/// radius (10), the one float shadow and `PANEL_PAD` inside (docs/83 §7).
 /// Returns a plain `Div` so a host can size it.
 pub fn menu_panel(child: impl IntoElement, cx: &App) -> Div {
     let p = cx.aui().colors;

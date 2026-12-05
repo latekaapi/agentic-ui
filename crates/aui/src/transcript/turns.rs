@@ -98,7 +98,7 @@ pub enum UserTurnAction {
     /// Copy the text.
     Copy,
     /// Branch from here: a new session holding the conversation through
-    /// this message's answer. Not in [`UserTurnAction::ALL`]: an app adds
+    /// this message's answer. Not in `UserTurnAction::ALL`: an app adds
     /// it where its provider forks.
     Branch,
 }
@@ -280,7 +280,7 @@ impl UserTurn {
         self
     }
 
-    /// The rail's buttons, in draw order; defaults to [`UserTurnAction::ALL`].
+    /// The rail's buttons, in draw order; defaults to `UserTurnAction::ALL`.
     pub fn actions(mut self, actions: &[UserTurnAction]) -> Self {
         self.actions = actions.to_vec();
         self
@@ -342,7 +342,7 @@ impl UserTurn {
     }
 
     /// The span's tint at `strength` (0–1): see
-    /// [`Markdown::selection_strength`](super::markdown::Markdown::selection_strength).
+    /// `Markdown::selection_strength`.
     pub fn span_strength(mut self, strength: f32) -> Self {
         self.span_strength = strength;
         self
@@ -388,7 +388,7 @@ pub(crate) fn turn_selected_text_settled(
 }
 
 /// Copies the selected text across `selection`'s cells in document order
-/// without re-rendering; see [`message_selected_text`]. The app puts this on
+/// without re-rendering; see `message_selected_text`. The app puts this on
 /// the clipboard on ⌘C when it holds a span; the keybinding stays with the
 /// app.
 pub fn turn_span_selected_text(
@@ -583,7 +583,7 @@ pub fn quote_meta(lang: &str, location: Option<&str>) -> String {
 }
 
 /// The faint line under a sent quote: "from the reply above", with the
-/// language for a code quote; "from <location>" for lines quoted from a
+/// language for a code quote; `from <location>` for lines quoted from a
 /// file or a diff.
 pub fn quote_source_line(code: Option<&str>, location: Option<&str>) -> String {
     let from = location.map_or_else(|| "from the reply above".to_string(), |at| format!("from {at}"));
@@ -1034,7 +1034,7 @@ impl AssistantTurn {
     }
 
     /// The span's tint at `strength` (0–1): see
-    /// [`Markdown::selection_strength`](super::markdown::Markdown::selection_strength).
+    /// `Markdown::selection_strength`.
     pub fn span_strength(mut self, strength: f32) -> Self {
         self.span_strength = strength;
         self

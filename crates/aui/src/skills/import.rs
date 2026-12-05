@@ -153,7 +153,7 @@ pub fn default_primary_label(selected: usize) -> String {
 /// What the import preview asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportPreviewIntent {
-    /// A row's checkbox was pressed; the argument is [`ImportRow::id`].
+    /// A row's checkbox was pressed; the argument is `ImportRow::id`.
     ToggleRow(SharedString),
     /// The secondary button was pressed.
     Cancel,

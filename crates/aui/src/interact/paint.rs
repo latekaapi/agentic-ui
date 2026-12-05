@@ -25,7 +25,7 @@
 //! inherit it, hovered or not.
 //!
 //! A list the keyboard also drives (menus, pickers) turns the pointer's
-//! refinement off with [`StatePaint::pointer`]`(false)` and paints its one
+//! refinement off with `StatePaint::pointer``(false)` and paints its one
 //! lit row with [`StatePaint::highlighted`], so the pointer and the arrows
 //! never light two rows at once.
 //!
@@ -345,7 +345,7 @@ pub trait PaintHover: InteractiveElement + Styled + Sized {
         self.group(HOVER_GROUP)
     }
 
-    /// A child that shows while its [`HOVER_GROUP`] ancestor is hovered (or
+    /// A child that shows while its `HOVER_GROUP` ancestor is hovered (or
     /// always, when `shown`): hidden → visible as a style refinement — the
     /// trailing `×`, a row's action tray. Hidden paints nothing and takes
     /// no clicks, but keeps its layout box, so nothing reflows.
@@ -357,7 +357,7 @@ pub trait PaintHover: InteractiveElement + Styled + Sized {
     }
 
     /// The opposite of [`Self::reveal_on_hover`]: shown at rest, hidden while
-    /// the [`HOVER_GROUP`] ancestor is hovered (a row's age under its
+    /// the `HOVER_GROUP` ancestor is hovered (a row's age under its
     /// actions). `keep` holds it shown regardless.
     fn hide_on_hover(self, keep: bool) -> Self {
         if keep {
@@ -367,12 +367,12 @@ pub trait PaintHover: InteractiveElement + Styled + Sized {
     }
 
     /// A child at `rest` opacity that comes up to full while its
-    /// [`HOVER_GROUP`] ancestor is hovered (a block's header actions).
+    /// `HOVER_GROUP` ancestor is hovered (a block's header actions).
     fn dim_until_hover(self, rest: f32) -> Self {
         self.opacity(rest).group_hover(HOVER_GROUP, |s| s.opacity(1.0))
     }
 
-    /// A child whose ink lifts while its [`HOVER_GROUP`] ancestor is
+    /// A child whose ink lifts while its `HOVER_GROUP` ancestor is
     /// hovered: `rest`, then `lit` (a glyph that has its own colour).
     fn ink_on_hover(self, rest: Hsla, lit: Hsla) -> Self {
         self.text_color(rest).group_hover(HOVER_GROUP, move |s| s.text_color(lit))

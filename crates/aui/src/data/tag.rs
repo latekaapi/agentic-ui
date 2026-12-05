@@ -3,7 +3,7 @@
 use aui_tokens::{ActiveAui, AuiStyled, TextRole};
 use gpui::{div, prelude::*, App, Hsla, IntoElement, SharedString, Window};
 
-/// A tag. Build with [`tag`].
+/// A tag. Build with `tag`.
 #[derive(IntoElement)]
 pub struct Tag {
     text: SharedString,

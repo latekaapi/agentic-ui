@@ -9,7 +9,7 @@
 //! The switch, the tri-state checkbox and the segmented control are the
 //! library's form controls ([`crate::data`]), re-exported here because the
 //! app imports them from this path. The mode chip is the data
-//! [`crate::data::chip`] with the chip + menu pattern.
+//! `crate::data::chip` with the chip + menu pattern.
 
 mod catalog;
 mod controls;

@@ -65,7 +65,7 @@ pub fn row(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Row {
 }
 
 /// The flat list row (docs/83 §2.5, §4): 32 tall (`Metrics::control`), 10 px
-/// inner padding ([`ROW_PAD_X`]), radius 8 ([`R_ITEM`]), an optional leading
+/// inner padding (`ROW_PAD_X`), radius 8 ([`R_ITEM`]), an optional leading
 /// element and a trailing slot; hover / press / selected from the one model.
 /// Its accessible name is its title; with a click handler it is a button,
 /// otherwise a list item.

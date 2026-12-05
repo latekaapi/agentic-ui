@@ -3,7 +3,7 @@
 //! Components never read raw keystrokes. They declare a [`key_context`] on the
 //! element that owns a piece of keyboard behaviour and handle the actions
 //! below with `on_action`; the application binds the keys once, through
-//! [`bind`], which [`crate::init`] already calls.
+//! `bind`, which [`crate::init`] already calls.
 //!
 //! | keys | action | context |
 //! |---|---|---|
@@ -56,7 +56,7 @@ actions!(
 ///
 /// A provider mints its own approval choices, so there is no fixed `y`/`a`/`n`
 /// to bind: the keys are the digits, and the payload is the **zero-based** index
-/// of the choice in the order the server sent them. [`bind`] binds `1`–`9` in
+/// of the choice in the order the server sent them. `bind` binds `1`–`9` in
 /// [`APPROVAL_CONTEXT`]; a card with fewer choices than that simply ignores the
 /// indices it has no choice for.
 ///

@@ -8,7 +8,7 @@ use gpui::SharedString;
 /// One section of the dialog: a rail row and its page.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SettingsSection {
-    /// Stable identity, reported by [`SettingsDialog::on_select_section`].
+    /// Stable identity of the selected section.
     pub id: SharedString,
     /// The rail label.
     pub label: SharedString,
@@ -22,7 +22,7 @@ pub enum SettingsRow {
     /// A labelled switch: the label in ink, the optional detail in fg-muted
     /// mono 11 under it, the switch at the right.
     Switch {
-        /// Stable identity, reported by [`SettingsDialog::on_switch`].
+        /// Stable identity of the switch.
         id: SharedString,
         /// The row label.
         label: SharedString,
@@ -66,17 +66,14 @@ pub enum SettingsRow {
     },
 }
 
-/// What a shortcut row asks for, reported through
-/// [`SettingsDialog::on_shortcut`]. The first argument to the handler is the
-/// row's [`SettingsRow::Shortcut`] `id`; the host owns all state and stores
-/// the edit.
+/// Edit requested by a [`SettingsRow::Shortcut`]. The host stores the edit
+/// against the row’s `id`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShortcutEdit {
     /// The row was pressed. The host should set `recording` on that row.
     Record,
-    /// A keystroke was captured while recording, as gpui spells it (see
-    /// [`SettingsDialog::on_shortcut`]): the host should store it as the
-    /// row's binding and clear `recording`.
+    /// A keystroke captured while recording, as gpui spells it. The host
+    /// stores it as the binding and clears `recording`.
     Set(SharedString),
     /// The clear affordance was pressed: unbind the action.
     Clear,

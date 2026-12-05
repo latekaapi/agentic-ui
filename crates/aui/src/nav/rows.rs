@@ -88,7 +88,7 @@ use crate::nav::{Grouping, SessionSummary};
 pub(crate) const SIDEBAR_OVERDRAW: f32 = 120.0;
 
 /// Build the caller-owned [`ListState`] for a sidebar of `item_count` rows:
-/// top-aligned, with the [`SIDEBAR_OVERDRAW`] runway.
+/// top-aligned, with the `SIDEBAR_OVERDRAW` runway.
 pub fn sidebar_list_state(item_count: usize) -> ListState {
     ListState::new(item_count, ListAlignment::Top, px(SIDEBAR_OVERDRAW))
 }

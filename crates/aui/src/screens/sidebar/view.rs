@@ -305,7 +305,7 @@ impl SidebarScreen {
         self
     }
 
-    /// Like [`Self::rename_input`], for a host whose rename state is a
+    /// Like `Self::rename_input`, for a host whose rename state is a
     /// one-row textarea.
     pub fn rename_textarea(mut self, input: &Entity<TextareaState>) -> Self {
         self.rename_input = Some(RenameInput::Textarea(input.clone()));

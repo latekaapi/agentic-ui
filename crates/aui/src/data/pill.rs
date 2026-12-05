@@ -45,7 +45,7 @@ impl PillVariant {
     }
 }
 
-/// A pill. Build with [`pill`].
+/// A pill. Build with `pill`.
 #[derive(IntoElement)]
 pub struct Pill {
     label: SharedString,

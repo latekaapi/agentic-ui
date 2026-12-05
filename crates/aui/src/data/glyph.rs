@@ -27,7 +27,7 @@ pub(crate) enum GlyphKind {
     Err,
 }
 
-/// A status glyph. Build with [`glyph_ok`] / [`glyph_err`].
+/// A status glyph. Build with `glyph_ok` / `glyph_err`.
 #[derive(IntoElement)]
 pub struct Glyph {
     kind: GlyphKind,

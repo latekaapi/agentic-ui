@@ -107,7 +107,7 @@ pub fn output_view(id: impl Into<ElementId>, lines: Arc<Vec<String>>) -> OutputV
 }
 
 impl OutputView {
-    /// The output was capped at [`OUTPUT_LINE_CAP`]; `total` is how many
+    /// The output was capped at `OUTPUT_LINE_CAP`; `total` is how many
     /// lines it had.
     pub fn capped(mut self, total: Option<usize>) -> Self {
         self.capped = total;
@@ -342,7 +342,7 @@ pub fn image_view(
     div().id(id).relative().size_full().role(gpui::Role::Image).aria_label(facts).child(measure).child(body)
 }
 
-/// Image not available: the image glyph, "Image not available", "<name>
+/// Image not available: the image glyph, "Image not available", "&lt;name&gt;
 /// could not be read."
 pub fn image_missing(id: impl Into<ElementId>, name: &str, cx: &App) -> super::pane::StateBlock {
     let p = cx.aui().colors;

@@ -86,7 +86,7 @@ pub fn handoff_picker(
 }
 
 /// The picker's height for this many rows, so a host can size its window
-/// exactly. The footnote is three lines at [`HANDOFF_W`].
+/// exactly. The footnote is three lines at `HANDOFF_W`.
 pub fn handoff_height(sessions: usize, projects: usize) -> f32 {
     let section = |n: usize| if n == 0 { 0.0 } else { CAPS_H + n as f32 * ITEM_H };
     let empty = if sessions + projects == 0 { ITEM_H } else { 0.0 };

@@ -29,7 +29,7 @@ use gpui_kit::base::{h_flex, v_flex};
 
 use crate::data::{button, icon_button, spinner, ButtonSize};
 
-/// The setup sheet's width; the Muse sheet's is [`SIGN_IN_W`].
+/// The setup sheet's width; the Muse sheet's is `SIGN_IN_W`.
 pub const SETUP_W: f32 = 560.0;
 /// The narrower sign-in sheet (Muse).
 pub(crate) const SIGN_IN_W: f32 = 460.0;
@@ -81,7 +81,7 @@ pub fn sheet_scrim(id: impl Into<ElementId>, sheet: impl IntoElement, on_dismiss
 
 /// The sheet frame: a header (the provider mark when it has one, the
 /// title, ✕), the caller's body and a right-aligned action row. Build with
-/// [`sheet_frame`] or [`dialog_sheet`].
+/// `sheet_frame` or [`dialog_sheet`].
 #[derive(IntoElement)]
 pub struct SheetFrame {
     id: ElementId,
@@ -115,7 +115,7 @@ pub fn dialog_sheet(id: impl Into<ElementId>, title: impl Into<SharedString>) ->
 }
 
 impl SheetFrame {
-    /// Overrides the width ([`SIGN_IN_W`] for the Muse sheet).
+    /// Overrides the width (`SIGN_IN_W` for the Muse sheet).
     pub fn width(mut self, width: f32) -> Self {
         self.width = width;
         self

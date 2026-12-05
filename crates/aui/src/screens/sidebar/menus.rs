@@ -333,7 +333,7 @@ pub(crate) fn session_menu(
 }
 
 /// A session's one menu — the row's `⋯`, a right-click on the row, and the
-/// session header's `⋯` (docs/82 8.9): the rows of [`session_menu_rows`],
+/// session header's `⋯` (docs/82 8.9): the rows of `session_menu_rows`,
 /// with the Move to project submenu on `side` while the pointer rests on
 /// that row — the projects it can be listed under, the current one
 /// checked, under a line saying its folder stays where it is. The header's

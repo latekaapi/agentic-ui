@@ -297,7 +297,7 @@ pub fn unchanged_between(diff: &Diff, i: usize) -> Range<u32> {
 /// runs between hunks fold into a 24 px "N unchanged lines" row that expands
 /// in place from `gap_lines` (the host reads the file).
 ///
-/// Lines select (docs/82 7.1, [`super::line_select`]): the index space is
+/// Lines select (docs/82 7.1, `super::line_select`): the index space is
 /// [`diff_rows`] — every drawn line in order, hunk headers and the folded
 /// "N unchanged lines" rows left out, an opened gap's lines counted.
 #[derive(IntoElement)]
@@ -681,7 +681,7 @@ pub fn ahead_behind(ahead: u32, behind: u32) -> Option<SharedString> {
 }
 
 /// The commit box's frame: the composer's box (docs/83 §6, through
-/// [`crate::composer::composer_box`]: `overlay`, 1 px `line-strong`,
+/// `crate::composer::composer_box`: `overlay`, 1 px `line-strong`,
 /// `accent-ring` while focused, radius 10), padding 8, gap 6.
 pub fn commit_frame(focused: bool, cx: &App) -> gpui::Div {
     crate::composer::composer_box(super::pane::field_border(focused, cx), cx).p(px(8.0)).gap(px(6.0))
@@ -910,7 +910,7 @@ pub fn base_and_head(picker: impl IntoElement, head: &str, cx: &App) -> gpui::Di
         )
 }
 
-/// A Well input frame (32 tall at least, r 6, a [`super::pane::field_border`]),
+/// A Well input frame (32 tall at least, r 6, a `super::pane::field_border`),
 /// padding 5 / 10, 14.3 / 22 — around a host's input.
 pub fn well_input(child: impl IntoElement, min_h: f32, focused: bool, cx: &App) -> gpui::Div {
     let p = cx.aui().colors;
