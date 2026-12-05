@@ -30,7 +30,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     let typed = field("shell-line-typed", "!git log --oneline -5", window, cx);
     let after = field("shell-line-after", "why did the last commit touch so many files?", window, cx);
-    let label = |text: &'static str| div().ui(TextRole::Caption).text_color(p.fg_muted).child(text);
+    let label = |text: &'static str| div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(text);
     let ran = tool_card(
         "shell-line-card",
         "$",

@@ -151,14 +151,14 @@ impl Row {
     /// over it and is semibold only while selected, so selecting a row
     /// never reflows its neighbours (ladder rows only).
     ///
-    /// The weight is applied AFTER the role: `role_in` sets the role's own
+    /// The weight is applied AFTER the role: `text_role` sets the role's own
     /// weight last, so the order matters (a `semibold()` before it is
     /// silently overwritten). Public so the tests can inspect the style.
     #[doc(hidden)]
     pub fn title(&self, hidden: bool, cx: &App) -> gpui::Div {
         div()
             .when(hidden, |d| d.opacity(0.0))
-            .role_in(TextRole::Body, cx)
+            .text_role(TextRole::Body, cx)
             .when(hidden || self.selected, |d| d.semibold())
             .text_color(cx.aui().colors.fg)
             .truncate()
@@ -174,7 +174,7 @@ impl RenderOnce for Row {
         let height = self.height(cx);
         let clickable = self.on_click.is_some() && !self.disabled;
         let byline = |text: &SharedString| {
-            div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).truncate().child(text.clone())
+            div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).truncate().child(text.clone())
         };
 
         // Width reservation for the selected semibold title of a ladder row
@@ -207,7 +207,7 @@ impl RenderOnce for Row {
             if let Some(leading) = self.leading {
                 el = el.child(div().flex_none().flex().items_center().child(leading));
             }
-            let title = div().role_in(TextRole::Body, cx).truncate().child(self.label.clone());
+            let title = div().text_role(TextRole::Body, cx).truncate().child(self.label.clone());
             let text = match self.byline.as_ref() {
                 Some(second) => div().flex_1().min_w(px(0.0)).child(title).child(byline(second)),
                 None => div().flex_1().min_w(px(0.0)).child(title),

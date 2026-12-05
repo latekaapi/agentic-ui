@@ -102,13 +102,13 @@ impl RenderOnce for ErrorCard {
         let id = self.id.clone();
         // Raised, radius 8; the danger ring only while a retry is on offer —
         // a failure in the past needs nothing from the person.
-        let mut lines = v_flex().flex_1().min_w(px(0.0)).ui(TextRole::Caption).text_color(p.fg_muted);
-        lines = lines.child(div().w_full().ui(TextRole::Caption).semibold().text_color(p.ink).child(self.title.clone()));
+        let mut lines = v_flex().flex_1().min_w(px(0.0)).ui(TextRole::Caption, cx).text_color(p.fg_muted);
+        lines = lines.child(div().w_full().ui(TextRole::Caption, cx).semibold().text_color(p.ink).child(self.title.clone()));
         for line in self.detail.lines().filter(|l| !l.trim().is_empty()) {
             lines = lines.child(div().w_full().child(line.to_owned()));
         }
         if let Some(code) = self.code.clone() {
-            lines = lines.child(div().w_full().mono(TextRole::Caption).child(code));
+            lines = lines.child(div().w_full().mono(TextRole::Caption, cx).child(code));
         }
         if let Some((label, on_click)) = self.link {
             record_ax_label(&label);
@@ -133,7 +133,7 @@ impl RenderOnce for ErrorCard {
             .child(icon(IconName::X).size(px(ERR_GLYPH)).color(p.danger).lit(true))
             .child(lines);
         if let Some(on_retry) = self.on_retry {
-            row = row.child(control((id, "retry"), self.retry, ControlKind::Secondary, &p).on_click(move |e, window, cx| on_retry(e, window, cx)));
+            row = row.child(control((id, "retry"), self.retry, ControlKind::Secondary, &p, cx).on_click(move |e, window, cx| on_retry(e, window, cx)));
         }
         row
     }
@@ -206,37 +206,37 @@ impl RenderOnce for StatusRow {
         let id = self.id.clone();
         // 28 px, caption muted: the spinner, the label, ` · ` + the key cap
         // and its words, then the trailing notes faint (docs/41 §2.8).
-        let mut row = h_flex().id(id.clone()).flex_none().h(px(STATUS_H)).gap(px(STATUS_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).whitespace_nowrap();
+        let mut row = h_flex().id(id.clone()).flex_none().h(px(STATUS_H)).gap(px(STATUS_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).whitespace_nowrap();
         match self.lead {
             StatusLead::None => {}
             StatusLead::Spinner => row = row.child(spinner((id.clone(), "spinner")).size(px(STATUS_SPINNER)).fluid(cx)),
             StatusLead::Braille => {
                 let phase = looping((id.clone(), "braille"), Loop::linear(BRAILLE_PERIOD).resting(BRAILLE_RESTING).stepped(BRAILLE_FRAMES.len() as u32), window, cx);
                 let frame = BRAILLE_FRAMES[((phase * BRAILLE_FRAMES.len() as f32) as usize).min(BRAILLE_FRAMES.len() - 1)];
-                row = row.child(div().flex_none().mono(TextRole::Caption).text_color(p.fg_muted).child(frame));
+                row = row.child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(frame));
             }
         }
         row = if self.shimmer {
-            row.child(shimmer_text((id.clone(), "label"), self.label.clone(), cx).duration(SHIMMER).role_size(TextRole::Caption))
+            row.child(shimmer_text((id.clone(), "label"), self.label.clone(), cx).duration(SHIMMER).role_size(TextRole::Caption, cx))
         } else {
             row.child(div().flex_none().child(self.label.clone()))
         };
         if let Some((key, text)) = self.key {
-            row = row.child(div().flex_none().child("·")).child(key_cap(&p, key)).child(div().flex_none().child(text));
+            row = row.child(div().flex_none().child("·")).child(key_cap(&p, key, cx)).child(div().flex_none().child(text));
         }
         if let Some(note) = self.note {
             row = row.child(div().flex_none().text_color(p.ink_4).child(note));
         }
         if let Some(elapsed) = self.elapsed {
-            row = row.child(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(elapsed));
+            row = row.child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.ink_4).child(elapsed));
         }
         row
     }
 }
 
 /// `esc` in the `.key` cap: faint mono on white 7 %, radius 4, 1 / 6.
-fn key_cap(p: &aui_tokens::Palette, key: SharedString) -> impl IntoElement {
-    div().flex_none().px(px(6.0)).py(px(1.0)).rounded(px(4.0)).bg(p.line).mono(TextRole::Micro).text_color(p.ink_4).child(key)
+fn key_cap(p: &aui_tokens::Palette, key: SharedString, cx: &App) -> impl IntoElement {
+    div().flex_none().px(px(6.0)).py(px(1.0)).rounded(px(4.0)).bg(p.line).mono(TextRole::Micro, cx).text_color(p.ink_4).child(key)
 }
 
 /// The live row a scheduled retry draws while the provider waits out its
@@ -269,12 +269,12 @@ impl RenderOnce for RetryRow {
             .flex_none()
             .h(px(STATUS_H))
             .gap(px(STATUS_GAP))
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .whitespace_nowrap()
             .child(spinner((self.id.clone(), "spinner")).size(px(STATUS_SPINNER)).fluid(cx))
             .child(div().flex_none().child(format!("Attempt {}/{}", self.attempt, self.max)))
-            .child(div().flex_none().mono(TextRole::Caption).child(format!("retrying in {seconds} s")));
+            .child(div().flex_none().mono(TextRole::Caption, cx).child(format!("retrying in {seconds} s")));
         if !self.reason.is_empty() {
             row = row.child(div().flex_none().text_color(p.ink_4).child(format!("· {}", self.reason)));
         }
@@ -345,7 +345,7 @@ impl RenderOnce for NeedsYouBanner {
             .bg(crate::util::raised_lit(&p, p.surface_2))
             .border_1()
             .border_color(p.line)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.ink)
             .child(icon(IconName::Alert).size(px(NEED_GLYPH)).color(p.warning))
             .child(
@@ -360,7 +360,7 @@ impl RenderOnce for NeedsYouBanner {
             );
         if let Some(on_jump) = self.on_jump {
             row = row.child(
-                control_with((id, "jump"), None, self.action.clone(), ControlKind::Text, &p)
+                control_with((id, "jump"), None, self.action.clone(), ControlKind::Text, &p, cx)
                     .h(px(24.0))
                     .child(icon(IconName::ChevronDown).size(px(11.0)))
                     .on_click(move |e, window, cx| on_jump(e, window, cx)),
@@ -416,7 +416,7 @@ impl RenderOnce for JumpPill {
             .border_1()
             .border_color(p.line_strong)
             .shadow(p.floating_shadow())
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.ink)
             .whitespace_nowrap()
             .child(icon(IconName::ArrowDown).size(px(JUMP_GLYPH)))
@@ -430,7 +430,7 @@ impl RenderOnce for JumpPill {
                     .rounded_full()
                     .bg(p.selected_overlay())
                     .font_family(scale::FONT_MONO)
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .line_height(gpui::relative(1.0))
                     .child(count.to_string()),
             );

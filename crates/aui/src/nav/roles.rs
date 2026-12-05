@@ -201,7 +201,7 @@ impl RenderOnce for ProjectRow {
             .pr(px(ROW_PAD_RIGHT))
             .rounded(px(scale::R_SM))
             .paint_states(StatePaint::new(), &p)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .medium()
             .text_color(p.fg_muted)
             .cursor_pointer()
@@ -211,7 +211,7 @@ impl RenderOnce for ProjectRow {
             .child(
                 div()
                     .flex_none()
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(p.fg_muted)
                     .child(SharedString::from(self.count.to_string())),
@@ -269,7 +269,7 @@ impl RenderOnce for RoleSessionRow {
             .pr(px(ROW_PAD_RIGHT))
             .rounded(px(scale::R_SM))
             .paint_states(StatePaint::new().selected(self.active).ink(rest_text, p.ink), &p)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .cursor_pointer()
             .child(div().absolute().left(px(RAIL_LEFT)).top_0().bottom_0().w(px(RAIL_W)).bg(p.line))
             .child(icon(s.kind.icon()).color(p.fg_muted))
@@ -278,7 +278,7 @@ impl RenderOnce for RoleSessionRow {
             .child(
                 div()
                     .flex_none()
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(p.fg_muted)
                     .child(s.elapsed.clone()),
@@ -429,7 +429,7 @@ fn group_label(label: &'static str, count: usize, cx: &App) -> impl IntoElement 
         .gap(px(GROUP_GAP))
         .pl(px(GROUP_PAD_LEFT))
         .pr(px(GROUP_PAD_RIGHT))
-        .child(div().flex_none().text_role(TextRole::Caption).text_color(p.fg_muted).child(label))
+        .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(label))
         .child(div().flex_1().h(px(RULE_H)).bg(p.line))
         .child(tag(count.to_string()))
 }
@@ -449,7 +449,7 @@ impl RenderOnce for RoleSection {
             .gap(px(ROLE_GAP))
             .pl(px(ROLE_PAD_LEFT))
             .pr(px(ROLE_PAD_RIGHT))
-            .ui(TextRole::Body)
+            .ui(TextRole::Body, cx)
             .semibold()
             .text_color(if open { p.ink } else { p.fg_muted })
             .cursor_pointer()

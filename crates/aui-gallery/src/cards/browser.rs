@@ -73,7 +73,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .w_full()
                 .min_h(px(0.0))
                 .items_stretch()
-                .child(page())
+                .child(page(cx))
                 .child(
                     annotations_panel("card51-panel", annotations())
                         .selected(Some(1))

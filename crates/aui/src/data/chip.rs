@@ -146,7 +146,7 @@ impl RenderOnce for Chip {
                 .gap(px(TEXT_CONTROL_GAP))
                 .rounded(px(scale::R_8))
                 .paint_states(StatePaint::new().ink(rest_ink, p.ink).pressable(false), &p)
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .line_height(gpui::relative(1.0))
                 .whitespace_nowrap()
                 .cursor_pointer()
@@ -187,7 +187,7 @@ impl RenderOnce for Chip {
             .border_1()
             .paint_states(StatePaint::new().on(p.surface_1).tint(false).ink(rest_text, lit_text).edge(rest_edge, p.line_strong), &p)
             .font_family(scale::FONT_UI)
-            .role_size(TextRole::Caption)
+            .role_size(TextRole::Caption, cx)
             .line_height(gpui::relative(1.0))
             .medium()
             .whitespace_nowrap()
@@ -197,7 +197,7 @@ impl RenderOnce for Chip {
         }
         el = el.child(self.label);
         if let Some(detail) = self.detail {
-            el = el.child(div().role_size(TextRole::Micro).text_color(p.fg_muted).child(detail));
+            el = el.child(div().role_size(TextRole::Micro, cx).text_color(p.fg_muted).child(detail));
         }
         if self.chevron {
             el = el.child(icon(IconName::ChevronDown).size(px(CHEVRON)));

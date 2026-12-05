@@ -207,21 +207,21 @@ pub fn handoff_confirm_destination(to: WireProvider, to_model: &str) -> SharedSt
 
 /// The `Carried` list the card and the confirm dialog share: one row per
 /// item, the label in ink, the muted detail after it.
-fn carried_list(p: &Palette, carried: &[HandoffItem]) -> AnyElement {
+fn carried_list(p: &Palette, carried: &[HandoffItem], cx: &App) -> AnyElement {
     let mut list =
-        v_flex().w_full().gap(px(2.0)).child(div().text_role(TextRole::Caption).text_color(p.fg_muted).child("Carried"));
+        v_flex().w_full().gap(px(2.0)).child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Carried"));
     if carried.is_empty() {
-        list = list.child(div().ui(TextRole::Caption).text_color(p.fg_muted).child("Nothing carried over."));
+        list = list.child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child("Nothing carried over."));
     }
     for item in carried {
         list = list.child(
             h_flex()
                 .w_full()
                 .gap(px(scale::SP_2))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .child(div().flex_none().text_color(p.ink).child(item.label.clone()))
                 .children(item.detail.clone().map(|d| {
-                    div().min_w(px(0.0)).truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(format!("· {d}"))
+                    div().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("· {d}"))
                 })),
         );
     }
@@ -230,22 +230,22 @@ fn carried_list(p: &Palette, carried: &[HandoffItem]) -> AnyElement {
 
 /// The `Not carried` list the card and the confirm dialog share: the same
 /// rows in fg-muted, never hidden behind a fold.
-fn lost_list(p: &Palette, lost: &[HandoffItem]) -> AnyElement {
+fn lost_list(p: &Palette, lost: &[HandoffItem], cx: &App) -> AnyElement {
     let mut list =
-        v_flex().w_full().gap(px(2.0)).child(div().text_role(TextRole::Caption).text_color(p.fg_muted).child("Not carried"));
+        v_flex().w_full().gap(px(2.0)).child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Not carried"));
     if lost.is_empty() {
-        list = list.child(div().ui(TextRole::Caption).text_color(p.fg_muted).child("Nothing left behind."));
+        list = list.child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child("Nothing left behind."));
     }
     for item in lost {
         list = list.child(
             h_flex()
                 .w_full()
                 .gap(px(scale::SP_2))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(div().flex_none().child(item.label.clone()))
                 .children(item.detail.clone().map(|d| {
-                    div().min_w(px(0.0)).truncate().ui(TextRole::Caption).child(format!("· {d}"))
+                    div().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).child(format!("· {d}"))
                 })),
         );
     }
@@ -372,7 +372,7 @@ fn settled(state: &HandoffState) -> bool {
 /// `Progress` with every row naming its own state. The current step
 /// spins and shows the host's elapsed counter; a failed step shows its
 /// reason in the danger tone.
-fn step_list(id: &ElementId, p: &Palette, steps: &[HandoffStep], halted: bool) -> AnyElement {
+fn step_list(id: &ElementId, p: &Palette, steps: &[HandoffStep], halted: bool, cx: &App) -> AnyElement {
     let mut list = v_flex()
         .id((id.clone(), "steps"))
         .w_full()
@@ -414,7 +414,7 @@ fn step_list(id: &ElementId, p: &Palette, steps: &[HandoffStep], halted: bool) -
             .w_full()
             .items_center()
             .gap(px(scale::SP_2))
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(if failed { p.danger } else if dimmed { p.fg_muted } else { p.ink })
             .role(gpui::Role::ListItem)
             .aria_label(label)
@@ -425,7 +425,7 @@ fn step_list(id: &ElementId, p: &Palette, steps: &[HandoffStep], halted: bool) -
                 div()
                     .min_w(px(0.0))
                     .truncate()
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .text_color(if failed { p.danger } else { p.fg_muted })
                     .child(detail.clone()),
             );
@@ -475,8 +475,8 @@ impl RenderOnce for HandoffCard {
                 v_flex()
                     .flex_1()
                     .min_w(px(0.0))
-                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Body).semibold().text_color(p.ink).child(title))
-                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Micro).text_color(p.fg_muted).child(source)),
+                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(title))
+                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Micro, cx).text_color(p.fg_muted).child(source)),
             )
             .child(div().flex_none().child(pill(pill_label).variant(pill_variant)));
 
@@ -496,7 +496,7 @@ impl RenderOnce for HandoffCard {
         };
         let failed = matches!(&self.state, HandoffState::Refused { .. } | HandoffState::Failed { .. });
         body = body.child(
-            div().w_full().ui(TextRole::Caption).text_color(if failed { p.danger } else { p.fg_muted }).child(state_line),
+            div().w_full().ui(TextRole::Caption, cx).text_color(if failed { p.danger } else { p.fg_muted }).child(state_line),
         );
 
         // The progress steps while the move is live; settled cards collapse
@@ -507,6 +507,7 @@ impl RenderOnce for HandoffCard {
                 &p,
                 &self.steps,
                 matches!(&self.state, HandoffState::Refused { .. } | HandoffState::Failed { .. }),
+                cx,
             ));
         }
 
@@ -514,8 +515,8 @@ impl RenderOnce for HandoffCard {
         // dialog: the same rows, the lost ones in fg-muted, never hidden
         // behind a fold.
         body = body
-            .child(div().w_full().mt(px(SECTION_GAP_TOP)).child(carried_list(&p, &self.carried)))
-            .child(div().w_full().child(lost_list(&p, &self.lost)));
+            .child(div().w_full().mt(px(SECTION_GAP_TOP)).child(carried_list(&p, &self.carried, cx)))
+            .child(div().w_full().child(lost_list(&p, &self.lost, cx)));
 
         if let Some(tokens) = self.pack_tokens {
             body = body.child(pack_line(tokens));
@@ -590,7 +591,7 @@ pub fn handoff_confirm(
     let lost = lost.to_vec();
     dialog(id, SharedString::from(format!("Continue in {to_name}?")))
         .width(HANDOFF_CONFIRM_WIDTH)
-        .rich_body(move |p| {
+        .rich_body(move |p, cx| {
             v_flex()
                 .w_full()
                 .gap(px(BODY_GAP))
@@ -604,19 +605,19 @@ pub fn handoff_confirm(
                             div()
                                 .flex_1()
                                 .min_w(px(0.0))
-                                .ui(TextRole::Caption)
+                                .ui(TextRole::Caption, cx)
                                 .semibold()
                                 .text_color(p.ink)
                                 .child(handoff_confirm_destination(to, &to_model)),
                         ),
                 )
-                .child(carried_list(p, &carried))
-                .child(lost_list(p, &lost))
+                .child(carried_list(p, &carried, cx))
+                .child(lost_list(p, &lost, cx))
                 .children(pack_tokens.map(pack_line))
                 .child(
                     div()
                         .w_full()
-                        .ui(TextRole::Caption)
+                        .ui(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child(HANDOFF_FRESH_NOTE),
                 )

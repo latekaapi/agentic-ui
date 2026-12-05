@@ -18,7 +18,7 @@
 use aui::workbench::{agent_action_pill, annotation_pin, element_outline, note_popover};
 use aui_tokens::TextRole;
 use aui_tokens::{light, AuiStyled, Palette};
-use gpui::{div, prelude::*, px, Div, FontWeight, IntoElement, SharedString};
+use gpui::{div, prelude::*, px, App, Div, FontWeight, IntoElement, SharedString};
 use gpui_kit::base::{h_flex, v_flex};
 
 /// `.page{padding:30px 36px}`.
@@ -116,8 +116,8 @@ pub fn fake_elements() -> Vec<FakeElement> {
 ///
 /// This is card 51's frozen picture: the hovered paragraph, the selected
 /// Starter card, three pins, the open note and the agent-action pill.
-pub fn page() -> impl IntoElement {
-    page_body()
+pub fn page(cx: &App) -> impl IntoElement {
+    page_body(cx)
         // The hovered element and its tag label.
         .child(
             div()
@@ -159,7 +159,7 @@ pub fn page() -> impl IntoElement {
 /// The document on its own: the headline, the lead and the three plan cards,
 /// with no annotator overlays. The caller positions overlays against it in the
 /// same coordinates [`fake_elements`] reports.
-pub fn page_body() -> Div {
+pub fn page_body(cx: &App) -> Div {
     let w = light();
     div()
         .relative()
@@ -170,13 +170,13 @@ pub fn page_body() -> Div {
         .px(px(PAGE_PAD_X))
         .bg(w.surface_1)
         .text_color(w.ink)
-        .ui(TextRole::Body)
-        .child(div().mb(px(H1_GAP)).ui(TextRole::H1).font_weight(FontWeight::BOLD).child("Simple pricing"))
+        .ui(TextRole::Body, cx)
+        .child(div().mb(px(H1_GAP)).ui(TextRole::H1, cx).font_weight(FontWeight::BOLD).child("Simple pricing"))
         .child(
             div()
                 .mb(px(LEAD_GAP))
                 .max_w(px(LEAD_MEASURE))
-                .ui(TextRole::Body)
+                .ui(TextRole::Body, cx)
                 .text_color(w.fg_muted)
                 .child("Start free, upgrade when your team needs it. All plans include unlimited worktrees."),
         )
@@ -184,14 +184,14 @@ pub fn page_body() -> Div {
             h_flex()
                 .items_start()
                 .gap(px(CARDS_GAP))
-                .child(plan_card(w, "Starter", "$0 / month", "3 agents, local only", "Try free", true))
-                .child(plan_card(w, "Team", "$24 / seat", "SSH + cloud VMs", "Choose", false))
-                .child(plan_card(w, "Enterprise", "Custom", "SSO, audit, support", "Contact", false)),
+                .child(plan_card(w, "Starter", "$0 / month", "3 agents, local only", "Try free", true, cx))
+                .child(plan_card(w, "Team", "$24 / seat", "SSH + cloud VMs", "Choose", false, cx))
+                .child(plan_card(w, "Enterprise", "Custom", "SSO, audit, support", "Contact", false, cx)),
         )
 }
 
 /// `.pc`: one pricing card of the sample page.
-fn plan_card(w: Palette, title: &'static str, price: &'static str, detail: &'static str, cta: &'static str, primary: bool) -> impl IntoElement {
+fn plan_card(w: Palette, title: &'static str, price: &'static str, detail: &'static str, cta: &'static str, primary: bool, cx: &App) -> impl IntoElement {
     let (cta_bg, cta_ink) = if primary { (w.accent, w.bg) } else { (w.surface_2, w.ink) };
     v_flex()
         .flex_none()
@@ -200,8 +200,8 @@ fn plan_card(w: Palette, title: &'static str, price: &'static str, detail: &'sta
         .rounded(px(CARD_RADIUS))
         .border_1()
         .border_color(w.line)
-        .ui(TextRole::Caption)
-        .child(div().mb(px(CARD_TITLE_GAP)).ui(TextRole::Subtitle).font_weight(FontWeight::BOLD).child(title))
+        .ui(TextRole::Caption, cx)
+        .child(div().mb(px(CARD_TITLE_GAP)).ui(TextRole::Subtitle, cx).font_weight(FontWeight::BOLD).child(title))
         .child(div().child(price))
         .child(div().child(detail))
         // The CTA is an inline-block: it hugs its label on its own line.

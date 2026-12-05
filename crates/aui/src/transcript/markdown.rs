@@ -1806,11 +1806,12 @@ fn render_blocks(
     palette: &aui_tokens::Palette,
     sel: &SelCtx,
     fence: &mut FenceCtx,
+    cx: &App,
 ) -> Vec<gpui::AnyElement> {
     let mut out = Vec::new();
     let count = blocks.len();
     for (index, block) in blocks.iter().enumerate() {
-        let child = render_block(id, index, block, style, palette, sel, fence);
+        let child = render_block(id, index, block, style, palette, sel, fence, cx);
         if index + 1 == count {
             out.push(child);
         } else {
@@ -1847,6 +1848,7 @@ fn block_gap(block: &Block, next: &Block, style: &ProseStyle) -> f32 {
 
 /// Renders one block. `index` keys element ids within the turn; selection
 /// keys scope under `sel.prefix`, so quoted cells never collide.
+#[allow(clippy::too_many_arguments)]
 fn render_block(
     id: &ElementId,
     index: usize,
@@ -1855,6 +1857,7 @@ fn render_block(
     palette: &aui_tokens::Palette,
     sel: &SelCtx,
     fence: &mut FenceCtx,
+    cx: &App,
 ) -> gpui::AnyElement {
     match block {
         Block::Paragraph(spans) => inline_element(
@@ -1890,7 +1893,7 @@ fn render_block(
                 .into_any_element();
             div()
                 .w_full()
-                .ui(role)
+                .ui(role, cx)
                 .text_color(style.ink)
                 .child(body)
                 .into_any_element()
@@ -1978,8 +1981,8 @@ fn render_block(
             rows,
             align,
         } => {
-            let widths = column_widths(header, rows, f32::from(style.role.size()));
-            let floors = column_floors(header, rows, f32::from(style.role.size()));
+            let widths = column_widths(header, rows, f32::from(style.role.size(cx)));
+            let floors = column_floors(header, rows, f32::from(style.role.size(cx)));
             let width_of = |n: usize| (widths.get(n).copied().unwrap_or(TABLE_MIN_COL), floors.get(n).copied().unwrap_or(TABLE_MIN_COL));
             // As wide as its columns need, so a row's ground and lines reach
             // its end where the table scrolls.
@@ -2049,7 +2052,7 @@ fn render_block(
                 .border_color(palette.overlay_ink(QUOTE_RULE_ALPHA))
                 .py(px(QUOTE_PAD_Y))
                 .pl(px(QUOTE_INDENT))
-                .children(render_blocks(&nested, inner, &dimmed, palette, &quoted, fence))
+                .children(render_blocks(&nested, inner, &dimmed, palette, &quoted, fence, cx))
                 .into_any_element()
         }
         Block::Rule => div()
@@ -2057,7 +2060,7 @@ fn render_block(
             .h(px(1.0))
             .bg(palette.line)
             .into_any_element(),
-        Block::Image { alt, url } => image_block(block_id(id, index, "img"), alt, url, sel.image_root.as_deref(), palette),
+        Block::Image { alt, url } => image_block(block_id(id, index, "img"), alt, url, sel.image_root.as_deref(), palette, cx),
     }
 }
 
@@ -2111,10 +2114,13 @@ fn percent_decoded(text: &str) -> String {
 /// whose size is not known covers the width) with its caption inside in caption
 /// muted. A picture that cannot be loaded keeps the place: the file glyph,
 /// the alt text, the path in faint mono — never a broken image.
-fn image_block(id: ElementId, alt: &str, url: &str, root: Option<&str>, palette: &aui_tokens::Palette) -> gpui::AnyElement {
+fn image_block(id: ElementId, alt: &str, url: &str, root: Option<&str>, palette: &aui_tokens::Palette, cx: &App) -> gpui::AnyElement {
     let frame = || {
         crate::util::flat_block(v_flex().w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), palette, palette.surface_2).overflow_hidden()
     };
+    // The fallback outlives this render, so it carries the resolved roles
+    // rather than the `App`.
+    let (body, micro) = (TextRole::Body.spec(cx), TextRole::Micro.spec(cx));
     let missing = {
         let (alt, url) = (alt.to_owned(), url.to_owned());
         let p = *palette;
@@ -2127,8 +2133,8 @@ fn image_block(id: ElementId, alt: &str, url: &str, root: Option<&str>, palette:
                     v_flex()
                         .flex_1()
                         .min_w(px(0.0))
-                        .child(div().w_full().truncate().ui(TextRole::Body).text_color(p.ink).child(if alt.is_empty() { "Image".to_owned() } else { alt.clone() }))
-                        .child(div().w_full().truncate().mono(TextRole::Micro).text_color(p.ink_4).child(format!("{url} · not available"))),
+                        .child(div().w_full().truncate().font_family(scale::FONT_UI).text_size(px(body.size)).line_height(px(body.line_height)).text_color(p.ink).child(if alt.is_empty() { "Image".to_owned() } else { alt.clone() }))
+                        .child(div().w_full().truncate().font_family(scale::FONT_MONO).text_size(px(micro.size)).line_height(px(micro.line_height)).text_color(p.ink_4).child(format!("{url} · not available"))),
                 )
                 .into_any_element()
         }
@@ -2155,7 +2161,7 @@ fn image_block(id: ElementId, alt: &str, url: &str, root: Option<&str>, palette:
                 .w_full()
                 .px(px(IMAGE_CAPTION_PAD_X))
                 .py(px(IMAGE_CAPTION_PAD_Y))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(palette.fg_muted)
                 .child(alt.to_owned()),
         );
@@ -2930,7 +2936,7 @@ impl RenderOnce for Markdown {
         v_flex()
             .id(self.id.clone())
             .w_full()
-            .ui(self.style.role)
+            .ui(self.style.role, cx)
             .text_color(self.style.ink)
             .children(render_blocks(
                 &self.id,
@@ -2939,6 +2945,7 @@ impl RenderOnce for Markdown {
                 &palette,
                 &sel,
                 &mut fence,
+                cx,
             ))
     }
 }

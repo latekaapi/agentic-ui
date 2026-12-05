@@ -161,11 +161,11 @@ fn pane(cx: &App) -> AnyElement {
         .gap(metrics.gap)
         .border_b_1()
         .border_color(p.line)
-        .text_role(TextRole::Body)
+        .text_role(TextRole::Body, cx)
         .child(div().text_color(p.fg).child("Design v2 tokens"))
         .child(icon(IconName::ChevronDown).size(metrics.icon).color(p.fg_muted))
         .child(
-            surface(2, div().px(px(scale::SP_2) + px(scale::SP_1)).role_in(TextRole::Caption, cx).text_color(p.fg_muted).child("harness"))
+            surface(2, div().px(px(scale::SP_2) + px(scale::SP_1)).text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("harness"))
                 .shape(Shape::Item),
         )
         .child(div().flex_1())
@@ -180,7 +180,7 @@ fn pane(cx: &App) -> AnyElement {
             .flex()
             .items_center()
             .px(metrics.ctl_px)
-            .text_role(TextRole::Body)
+            .text_role(TextRole::Body, cx)
             .text_color(p.fg_muted)
             .child("Type / for commands"),
     )
@@ -392,8 +392,8 @@ pub(crate) fn site_page_content(cx: &App) -> gpui::Div {
                 .p(metrics.inset)
                 .border_1()
                 .border_color(light.line)
-                .child(div().role_in(TextRole::Caption, cx).text_color(light.fg_muted).child(label))
-                .child(div().mt(px(scale::SP_2)).role_in(TextRole::Display, cx).text_color(light.fg).child(value)),
+                .child(div().text_role(TextRole::Caption, cx).text_color(light.fg_muted).child(label))
+                .child(div().mt(px(scale::SP_2)).text_role(TextRole::Display, cx).text_color(light.fg).child(value)),
         )
     };
     v_flex()
@@ -409,8 +409,8 @@ pub(crate) fn site_page_content(cx: &App) -> gpui::Div {
                 .gap(px(scale::SP_6))
                 .border_b_1()
                 .border_color(light.line)
-                .role_in(TextRole::Body, cx)
-                .child(div().role_in(TextRole::Subtitle, cx).semibold().child("UDISE+ · PGI"))
+                .text_role(TextRole::Body, cx)
+                .child(div().text_role(TextRole::Subtitle, cx).semibold().child("UDISE+ · PGI"))
                 .child(div().text_color(light.fg_muted).child("Home"))
                 .child(div().text_color(light.fg_muted).child("State scores"))
                 .child(div().text_color(light.fg_muted).child("Report cards"))
@@ -421,8 +421,8 @@ pub(crate) fn site_page_content(cx: &App) -> gpui::Div {
                 .p(px(scale::SP_7 + scale::SP_3))
                 .gap(px(scale::SP_6))
                 .max_w(px(scale::SP_7 * 32.0))
-                .child(div().role_in(TextRole::Caption, cx).text_color(light.fg_muted).child("Performance Grading Index · 2023-24"))
-                .child(div().role_in(TextRole::Display, cx).child("State scores 2023-24"))
+                .child(div().text_role(TextRole::Caption, cx).text_color(light.fg_muted).child("Performance Grading Index · 2023-24"))
+                .child(div().text_role(TextRole::Display, cx).child("State scores 2023-24"))
                 .child(h_flex().gap(metrics.inset).child(stat("States graded", "36")).child(stat("Highest band", "Prachesta-2")).child(stat("Updated", "29 Sept 2026")))
                 .child(v_flex().gap(px(scale::SP_3)).child(line(0.92)).child(line(0.84)).child(line(0.88)).child(line(0.6))),
         )
@@ -488,8 +488,8 @@ pub fn build_newtab(_window: &mut Window, cx: &mut App) -> AnyElement {
         .px(metrics.ctl_px + px(scale::SP_1))
         .gap(metrics.gap + px(scale::SP_1))
         .child(icon(IconName::Search).size(metrics.icon + px(scale::SP_1)).color(p.fg_muted))
-        .child(div().flex_1().role_in(TextRole::Subtitle, cx).text_color(p.fg_muted).child("Search or type a URL"))
-        .child(div().role_in(TextRole::Micro, cx).text_color(p.fg_muted).child("⌘L"));
+        .child(div().flex_1().text_role(TextRole::Subtitle, cx).text_color(p.fg_muted).child("Search or type a URL"))
+        .child(div().text_role(TextRole::Micro, cx).text_color(p.fg_muted).child("⌘L"));
     let tile = |initial: &'static str, label: &'static str| {
         v_flex()
             .w(px(scale::SP_7 * 2.25))
@@ -503,14 +503,14 @@ pub fn build_newtab(_window: &mut Window, cx: &mut App) -> AnyElement {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .role_in(TextRole::Title, cx)
+                        .text_role(TextRole::Title, cx)
                         .medium()
                         .text_color(p.fg_muted)
                         .child(initial),
                 )
                 .shape(Shape::Container),
             )
-            .child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(label))
+            .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(label))
     };
     let content = v_flex()
         .size_full()
@@ -528,7 +528,7 @@ pub fn build_newtab(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(tile("G", "GitHub"))
                 .child(tile("L", "Linear")),
         )
-        .child(div().role_in(TextRole::Caption, cx).text_color(p.ink_4).child("Ask Claude to open a site, or ⌘⇧L to browse with it"));
+        .child(div().text_role(TextRole::Caption, cx).text_color(p.ink_4).child("Ask Claude to open a site, or ⌘⇧L to browse with it"));
     let page = div()
         .flex_1()
         .min_w(px(0.0))

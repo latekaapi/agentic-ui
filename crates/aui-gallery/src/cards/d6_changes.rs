@@ -75,7 +75,7 @@ struct Live {
 
 fn screen(label: &str, body: AnyElement, foot: Option<AnyElement>, row: AnyElement, h: f32, cx: &App) -> Div {
     let p = cx.aui().colors;
-    v_flex().gap(px(6.0)).child(div().role_size(TextRole::Caption).text_color(p.fg_muted).child(label.to_string())).child(
+    v_flex().gap(px(6.0)).child(div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(label.to_string())).child(
         div()
             .relative()
             .w(px(W))
@@ -141,7 +141,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         let fold = diff_fold(
             ("d6-chg-fold", i),
             open,
-            move || {
+            move |_| {
                 let mut body = diff_body(("d6-diff", i), right_diff()).on_gap(move |_, _, cx| {
                     l2.update(cx, |s, cx| {
                         s.gap = !s.gap;

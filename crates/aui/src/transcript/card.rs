@@ -152,7 +152,7 @@ impl RenderOnce for TranscriptCard {
             .pl(px(HEADER_PAD_LEFT))
             .pr(px(HEADER_PAD_RIGHT))
             .paint_states(paint, &p)
-            .text_role(TextRole::Body)
+            .text_role(TextRole::Body, cx)
             .text_color(p.ink)
             .cursor_pointer()
             .children(self.header);

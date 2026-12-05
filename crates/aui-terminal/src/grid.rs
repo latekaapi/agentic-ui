@@ -1589,12 +1589,12 @@ const UNDERLINE_W: f32 = 1.0;
 const STRIKE_W: f32 = 1.0;
 /// The grid's text size, in px: `TextRole::Mono` (docs/83 §2.4 "code and
 /// terminals").
-fn term_px() -> f32 {
-    TextRole::Mono.spec().size
+fn term_px(cx: &gpui::App) -> f32 {
+    TextRole::Mono.spec(cx).size
 }
 /// The grid's line height: `TextRole::Mono`'s whole-pixel line.
-fn term_lh() -> f32 {
-    TextRole::Mono.spec().line_height
+fn term_lh(cx: &gpui::App) -> f32 {
+    TextRole::Mono.spec(cx).line_height
 }
 /// Bar-cursor and underline-cursor thickness, in px.
 const CURSOR_BAR_W: f32 = 2.0;
@@ -2300,11 +2300,11 @@ impl gpui::RenderOnce for TerminalGrid {
         let font = term_font();
         let font_id = text_system.resolve_font(&font);
         let advance =
-            text_system.ch_advance(font_id, px(term_px())).map(f32::from).unwrap_or(0.0);
-        let line_height = term_lh();
+            text_system.ch_advance(font_id, px(term_px(cx))).map(f32::from).unwrap_or(0.0);
+        let line_height = term_lh(cx);
         // The cursor's ink box, from the same face and size: ascent +
         // descent, centred in the row by `cursor_rect`.
-        let glyph_h = cursor_glyph_height(text_system, font_id);
+        let glyph_h = cursor_glyph_height(text_system, font_id, term_px(cx), line_height);
         // The cached grid (D20): blink frames share it instead of rebuilding
         // the whole snapshot at refresh rate.
         let snapshot = self.session.read(cx).snapshot_cached(&palette);
@@ -2335,14 +2335,14 @@ impl gpui::RenderOnce for TerminalGrid {
             }
         }
         // Layer 2: batched same-style text runs, one line per row. Painted
-        // in [`term_font`] at `px(term_px())` (V5) — the same face and size
+        // in [`term_font`] at `px(term_px(cx))` (V5) — the same face and size
         // the advance above was measured from, so a cell's advance and its
         // painted glyphs never drift apart across the column.
         let mut lines = gpui::div()
             .w_full()
             .font_family(aui_tokens::scale::FONT_MONO)
-            .text_size(px(term_px()))
-            .line_height(px(term_lh()));
+            .text_size(px(term_px(cx)))
+            .line_height(px(term_lh(cx)));
         for row in &snapshot.rows {
             let text = if row.text.is_empty() { " ".to_string() } else { row.text.clone() };
             lines = lines.child(
@@ -2443,6 +2443,7 @@ impl gpui::RenderOnce for TerminalGrid {
                     &palette,
                     self.show_actions,
                     on_intent.clone(),
+                    cx,
                 ));
             }
         }
@@ -2581,6 +2582,7 @@ fn block_chrome_el(
     palette: &aui_tokens::Palette,
     show_actions: bool,
     on_intent: Option<IntentHandler>,
+    cx: &gpui::App,
 ) -> impl gpui::IntoElement {
     use aui_tokens::scale;
     use gpui::{div, prelude::*, px};
@@ -2613,14 +2615,14 @@ fn block_chrome_el(
         .flex()
         .items_center()
         .justify_center()
-        .mono(TextRole::Micro)
+        .mono(TextRole::Micro, cx)
         .text_color(status)
         .child(chrome.glyph.to_string());
     let mut meta = div()
         .flex()
         .flex_row()
         .items_center()
-        .mono(TextRole::Micro)
+        .mono(TextRole::Micro, cx)
         .text_color(palette.fg_muted)
         .bg(palette.surface_2)
         .rounded(px(scale::R_SM))
@@ -2639,7 +2641,7 @@ fn block_chrome_el(
                 .ml(px(scale::SP_1))
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .mono(TextRole::Micro)
+                .mono(TextRole::Micro, cx)
                 .text_color(palette.ink)
                 .child(
                     gpui::StyledText::new(chrome.command.clone())
@@ -2844,12 +2846,13 @@ fn cursor_rect(
 }
 
 /// The cursor's ink height for the terminal face: `ascent + descent` at
-/// [`term_px`], so the block hugs the glyphs instead of the row's leading.
-fn cursor_glyph_height(text_system: &gpui::TextSystem, font_id: gpui::FontId) -> f32 {
-    let ascent = text_system.ascent(font_id, gpui::px(term_px()));
-    let descent = text_system.descent(font_id, gpui::px(term_px()));
+/// `size` (the caller's [`term_px`]), so the block hugs the glyphs instead
+/// of the row's leading; `line_height` when the face reports none.
+fn cursor_glyph_height(text_system: &gpui::TextSystem, font_id: gpui::FontId, size: f32, line_height: f32) -> f32 {
+    let ascent = text_system.ascent(font_id, gpui::px(size));
+    let descent = text_system.descent(font_id, gpui::px(size));
     let h: f32 = (ascent + descent).into();
-    if h > 0.0 { h } else { term_lh() }
+    if h > 0.0 { h } else { line_height }
 }
 
 /// Whole columns for a measured content width, however small the pane is

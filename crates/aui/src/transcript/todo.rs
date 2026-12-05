@@ -119,7 +119,7 @@ impl RenderOnce for TodoList {
             .header_height(px(HEADER_H))
             .header(icon(IconName::List).size(px(HEADER_GLYPH)).color(p.fg_muted))
             .header(div().semibold().child(self.title.clone()))
-            .header(div().mono(TextRole::Micro).text_color(p.ink_4).child(format!("{done} / {total}")))
+            .header(div().mono(TextRole::Micro, cx).text_color(p.ink_4).child(format!("{done} / {total}")))
             .header(div().flex_1());
 
         // The 3 px bar under the header: a 7 % track, the muted fill.
@@ -145,13 +145,13 @@ impl RenderOnce for TodoList {
                 h_flex()
                     .w_full()
                     .items_center()
-                    .h(aui_tokens::Metrics::active().control)
+                    .h(cx.aui().metrics.control)
                     .flex_none()
                     .gap(px(ROW_GAP))
                     .px(px(ROW_PAD_X))
                     .border_t_1()
                     .border_color(p.line)
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .child(todo_mark((id.clone(), SharedString::from(format!("mark-{index}"))).into(), item.state, &p, window, cx))
                     .child(
                         div()
@@ -174,7 +174,7 @@ impl RenderOnce for TodoList {
                             underline: None,
                             strikethrough: (item.state == TodoState::Done).then_some(StrikethroughStyle { thickness: px(STRIKE_THICKNESS), color: Some(p.ink_4) }),
                         };
-                        div().flex_none().mono(TextRole::Caption).child(StyledText::new(elapsed).with_runs(vec![run]))
+                        div().flex_none().mono(TextRole::Caption, cx).child(StyledText::new(elapsed).with_runs(vec![run]))
                     })),
             );
         }

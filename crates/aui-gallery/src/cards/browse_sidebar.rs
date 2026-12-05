@@ -62,7 +62,7 @@ fn header_row(p: Palette) -> impl IntoElement {
 }
 
 /// The `+ New tab` row in the nav-row style, with the `⌘T` hint.
-fn new_tab_row(p: Palette) -> impl IntoElement {
+fn new_tab_row(p: Palette, cx: &App) -> impl IntoElement {
     record_ax_label("New tab");
     h_flex()
         .id("browse-new-tab")
@@ -74,7 +74,7 @@ fn new_tab_row(p: Palette) -> impl IntoElement {
         .pr(px(8.0))
         .mx(px(8.0))
         .rounded(px(scale::R_SM))
-        .ui(TextRole::Body)
+        .ui(TextRole::Body, cx)
         .text_color(p.fg_muted)
         .cursor_pointer()
         .role(gpui::Role::Button)
@@ -125,7 +125,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
             )
             .on_click(|_, _, _| {}),
         )
-        .child(new_tab_row(p))
+        .child(new_tab_row(p, cx))
         .child(pin_grid("browse-pins", sample_pins()).on_select(|_, _, _| {}))
         .child(
             tab_row("browse-tab-1", TabRowData::new("PGI 2.0 · state scores 2023-24", "P").active().position(1))

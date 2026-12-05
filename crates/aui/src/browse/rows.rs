@@ -35,7 +35,7 @@ type KeyHandler = std::rc::Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 /// letter, clipped to the square, showing only the first character (no
 /// grapheme segmenter is available here, so a multi-char mark is cut after
 /// its first `char`).
-fn letter_tile(letter: SharedString, p: &aui_tokens::Palette) -> impl IntoElement {
+fn letter_tile(letter: SharedString, p: &aui_tokens::Palette, cx: &App) -> impl IntoElement {
     let first: SharedString =
         letter.chars().next().map(|c| c.to_string()).unwrap_or_default().into();
     div()
@@ -47,7 +47,7 @@ fn letter_tile(letter: SharedString, p: &aui_tokens::Palette) -> impl IntoElemen
         .rounded(px(4.0))
         .bg(p.surface_2)
         .text_color(p.fg_muted)
-        .ui(TextRole::Micro)
+        .ui(TextRole::Micro, cx)
         .medium()
         .overflow_hidden()
         .child(first)
@@ -101,7 +101,7 @@ impl RenderOnce for PinGrid {
                 .border_color(p.line)
                 .paint_states(StatePaint::new(), &p)
                 .text_color(p.fg_muted)
-                .ui(TextRole::Body)
+                .ui(TextRole::Body, cx)
                 .medium()
                 .cursor_pointer()
                 .role(gpui::Role::Button)
@@ -159,7 +159,7 @@ impl RenderOnce for TabRow {
         record_ax_label(&label);
         let mut row = h_flex()
             .id(id.clone())
-            .h(aui_tokens::Metrics::active().control)
+            .h(cx.aui().metrics.control)
             .flex_none()
             .items_center()
             .gap(px(ROW_GAP))
@@ -169,12 +169,12 @@ impl RenderOnce for TabRow {
             .rounded(px(scale::R_SM))
             .paint_states(StatePaint::new().selected(self.data.active), &p)
             .hover_group()
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(if self.data.active { p.ink } else { p.fg_muted })
             .cursor_pointer()
             .role(gpui::Role::Button)
             .aria_label(label)
-            .child(letter_tile(self.data.letter.clone(), &p))
+            .child(letter_tile(self.data.letter.clone(), &p, cx))
             .child(div().flex_1().min_w(px(0.0)).truncate().child(self.data.title.clone()));
         if let Some(port) = self.data.port {
             row = row.child(tag(SharedString::from(format!(":{port}"))));
@@ -235,7 +235,7 @@ impl RenderOnce for FolderRow {
         record_ax_label(&label);
         let mut row = h_flex()
             .id(id.clone())
-            .h(aui_tokens::Metrics::active().control)
+            .h(cx.aui().metrics.control)
             .flex_none()
             .items_center()
             .gap(px(ROW_GAP))
@@ -244,7 +244,7 @@ impl RenderOnce for FolderRow {
             .pr(px(ROW_PAD_RIGHT))
             .rounded(px(scale::R_SM))
             .paint_states(StatePaint::new(), &p)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .medium()
             .text_color(p.ink)
             .cursor_pointer()
@@ -341,7 +341,7 @@ impl RenderOnce for TaskFolderRow {
                     .flex_1()
                     .min_w(px(0.0))
                     .truncate()
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .medium()
                     .text_color(p.ink)
                     .child(self.name.clone()),
@@ -353,7 +353,7 @@ impl RenderOnce for TaskFolderRow {
         let mut status = div()
             .id((id, "chat"))
             .flex_none()
-            .ui(TextRole::Micro)
+            .ui(TextRole::Micro, cx)
             .text_color(status_ink)
             .whitespace_nowrap()
             .cursor_pointer()
@@ -368,7 +368,7 @@ impl RenderOnce for TaskFolderRow {
         }
         h_flex()
             .id(row_id)
-            .h(aui_tokens::Metrics::active().control)
+            .h(cx.aui().metrics.control)
             .flex_none()
             .items_center()
             .gap(px(ROW_GAP))

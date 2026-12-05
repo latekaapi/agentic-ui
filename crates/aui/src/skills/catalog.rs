@@ -127,7 +127,7 @@ impl RenderOnce for CatalogRow {
         let m = self.model;
         let mut reach = h_flex().min_w_0().flex_wrap().gap(px(scale::SP_4)).items_center();
         for provider in &m.providers {
-            let cell = h_flex().gap(px(scale::SP_2)).items_center().child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(provider.name.clone()));
+            let cell = h_flex().gap(px(scale::SP_2)).items_center().child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(provider.name.clone()));
             let cell = match &provider.reach {
                 CatalogReach::Loads { on } => {
                     let on = *on;
@@ -145,7 +145,7 @@ impl RenderOnce for CatalogRow {
                             }),
                     )
                 }
-                CatalogReach::Pasted => cell.child(div().role_in(TextRole::Caption, cx).text_color(p.ink_4).child("pasted")),
+                CatalogReach::Pasted => cell.child(div().text_role(TextRole::Caption, cx).text_color(p.ink_4).child("pasted")),
                 CatalogReach::NotSeen { reason } => {
                     let label = format!("{} not seen by {}. {}", m.name, provider.name, reason);
                     record_ax_label(&label);
@@ -154,12 +154,12 @@ impl RenderOnce for CatalogRow {
                             .id(ElementId::Name(SharedString::from(format!("catalog-{}-{}-not-seen", m.id, provider.id))))
                             .role(gpui::Role::Label)
                             .aria_label(label)
-                            .role_in(TextRole::Caption, cx)
+                            .text_role(TextRole::Caption, cx)
                             .text_color(p.ink_4)
                             .child("not seen"),
                     )
                 }
-                CatalogReach::BuiltIn => cell.child(div().role_in(TextRole::Caption, cx).text_color(p.ink_4).child("built in")),
+                CatalogReach::BuiltIn => cell.child(div().text_role(TextRole::Caption, cx).text_color(p.ink_4).child("built in")),
             };
             reach = reach.child(cell);
         }
@@ -173,7 +173,7 @@ impl RenderOnce for CatalogRow {
                 .aria_label(label)
                 .flex_none()
                 .cursor_pointer()
-                .role_in(TextRole::Micro, cx)
+                .text_role(TextRole::Micro, cx)
                 .underline()
                 .paint_states(StatePaint::new().tint(false).ink(p.ink_4, p.ink), &p)
                 .on_click(move |_, w, cx| handler(skill.clone(), w, cx))
@@ -191,9 +191,9 @@ impl RenderOnce for CatalogRow {
                     .flex_1()
                     .min_w(px(WORDS_MIN))
                     .gap(px(scale::SP_1))
-                    .child(h_flex().gap(px(scale::SP_2)).items_center().child(div().role_in(TextRole::Body, cx).text_color(p.ink).child(m.name.clone())).child(div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(m.place.clone())).children(remove))
-                    .when(!m.description.is_empty(), |d| d.child(div().truncate().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(m.description.clone())))
-                    .children(not_seen_reasons(&m.providers).into_iter().map(|reason| div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(reason))),
+                    .child(h_flex().gap(px(scale::SP_2)).items_center().child(div().text_role(TextRole::Body, cx).text_color(p.ink).child(m.name.clone())).child(div().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(m.place.clone())).children(remove))
+                    .when(!m.description.is_empty(), |d| d.child(div().truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(m.description.clone())))
+                    .children(not_seen_reasons(&m.providers).into_iter().map(|reason| div().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(reason))),
             )
             .child(reach)
     }

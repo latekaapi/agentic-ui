@@ -58,7 +58,7 @@ fn panel(label: &'static str, view: AnyElement, bar: Option<AnyElement>, state: 
     let p = cx.aui().colors;
     v_flex()
         .gap(px(6.0))
-        .child(div().role_size(TextRole::Caption).text_color(p.fg_muted).child(label))
+        .child(div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(label))
         .child(
             div()
                 .relative()
@@ -148,7 +148,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         quote_of: None,
     }]);
 
-    let label = |t: &'static str| div().role_size(TextRole::Caption).text_color(p.fg_muted).child(t);
+    let label = |t: &'static str| div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(t);
     v_flex()
         .gap(px(20.0))
         .child(
@@ -247,7 +247,7 @@ pub fn build_md_comment(window: &mut Window, cx: &mut App) -> AnyElement {
         path: None,
         quote_of: None,
     }]);
-    let label = |t: &'static str| div().role_size(TextRole::Caption).text_color(p.fg_muted).child(t);
+    let label = |t: &'static str| div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(t);
     v_flex()
         .gap(px(16.0))
         .child(label("Rendered preview · words selected, Comment open"))

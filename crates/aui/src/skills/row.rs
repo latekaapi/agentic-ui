@@ -206,7 +206,7 @@ impl RenderOnce for SkillRow {
                 .min_w(px(0.0))
                 .max_w_full()
                 .truncate()
-                .text_role(TextRole::Body)
+                .text_role(TextRole::Body, cx)
                 .text_color(p.ink)
                 .child(model.name.clone()),
         );
@@ -232,7 +232,7 @@ impl RenderOnce for SkillRow {
                     .flex_none()
                     .w_full()
                     .truncate()
-                    .text_role(TextRole::Caption)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(model.description.clone()),
             );
@@ -253,7 +253,7 @@ impl RenderOnce for SkillRow {
                     .w(px(TOK_W))
                     .flex()
                     .justify_end()
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .text_color(p.ink_4)
                     .child(model.tokens.clone()),
             );

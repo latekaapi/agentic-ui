@@ -49,12 +49,12 @@ impl RenderOnce for ScopeSectionHeader {
             .mt(px(SECT_TOP))
             .px(px(SECT_PAD_X))
             .pb(px(SECT_BOTTOM))
-            .child(div().flex_none().text_role(TextRole::Caption).text_color(p.fg_muted).child(self.label));
+            .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(self.label));
         if let Some(hint) = self.hint_mono {
-            row = row.child(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(hint));
+            row = row.child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.ink_4).child(hint));
         }
         row.child(div().flex_1())
-            .child(div().flex_none().text_role(TextRole::Caption).text_color(p.ink_4).child(self.count))
+            .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(self.count))
     }
 }
 
@@ -164,7 +164,7 @@ impl RenderOnce for CostMeter {
         }
         let mut legend = h_flex().w_full().items_center().gap(px(LEGEND_GAP));
         for seg in &self.segments {
-            legend = legend.child(div().flex_none().text_role(TextRole::Caption).text_color(p.fg_muted).child(seg.label.clone()));
+            legend = legend.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(seg.label.clone()));
         }
         v_flex()
             .w_full()
@@ -176,8 +176,8 @@ impl RenderOnce for CostMeter {
                     .w_full()
                     .items_baseline()
                     .gap(px(8.0))
-                    .child(div().flex_none().text_role(TextRole::Title).text_color(p.ink).child(self.total_label))
-                    .child(div().flex_none().text_role(TextRole::Body).text_color(p.fg_muted).child(self.caption)),
+                    .child(div().flex_none().text_role(TextRole::Title, cx).text_color(p.ink).child(self.total_label))
+                    .child(div().flex_none().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(self.caption)),
             )
             .child(bar)
             .child(legend)
@@ -397,7 +397,7 @@ impl RenderOnce for SkillDetail {
         let id = self.id.clone();
 
         let mut head = h_flex().w_full().items_center().gap(px(10.0)).child(
-            div().flex_none().text_role(TextRole::Title).text_color(p.ink).child(self.name.clone()),
+            div().flex_none().text_role(TextRole::Title, cx).text_color(p.ink).child(self.name.clone()),
         );
         if let Some(scope) = self.scope {
             head = head.child(crate::data::chip((id.clone(), "scope"), scope));
@@ -413,7 +413,7 @@ impl RenderOnce for SkillDetail {
                     .flex_none()
                     .w_full()
                     .truncate()
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .mt(px(6.0))
                     .child(path),
@@ -431,7 +431,7 @@ impl RenderOnce for SkillDetail {
             div()
                 .flex_none()
                 .w_full()
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .mt(px(8.0))
                 .child(self.state.hint()),
@@ -455,8 +455,8 @@ impl RenderOnce for SkillDetail {
             .children(self.stats.into_iter().map(|(key, value)| {
                 v_flex()
                     .min_w(px(0.0))
-                    .child(div().flex_none().text_role(TextRole::Caption).text_color(p.fg_muted).child(key))
-                    .child(div().flex_none().text_role(TextRole::Body).text_color(p.ink).mt(px(2.0)).child(value))
+                    .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(key))
+                    .child(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).mt(px(2.0)).child(value))
             }));
             body = body.child(grid);
         }
@@ -467,7 +467,7 @@ impl RenderOnce for SkillDetail {
                 .child(
                     div()
                         .flex_none()
-                        .text_role(TextRole::Caption)
+                        .text_role(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .mt(px(SECTION_TOP))
                         .child(section.title),
@@ -488,7 +488,7 @@ impl RenderOnce for SkillDetail {
             .border_t_1()
             .border_color(p.line);
         if let Some(hint) = self.hint {
-            foot = foot.child(div().flex_none().text_role(TextRole::Caption).text_color(p.fg_muted).child(hint));
+            foot = foot.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(hint));
         }
         let mut buttons = h_flex().flex_none().items_center().gap(px(FOOT_GAP)).ml_auto();
         if let Some(label) = self.overflow_label {

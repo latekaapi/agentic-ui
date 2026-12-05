@@ -136,9 +136,9 @@ impl RenderOnce for GoalPill {
             .chevron(false)
             .hover_tint(false)
             .header(div().size(px(scale::SP_2)).flex_none().rounded_full().bg(m.state.color(&p)))
-            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body).text_color(p.ink).child(m.condition.clone()))
-            .header(div().flex_none().role_in(TextRole::Caption, cx).text_color(m.state.color(&p)).child(m.state.word()))
-            .header(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(goal_meta(m)));
+            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.ink).child(m.condition.clone()))
+            .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(m.state.color(&p)).child(m.state.word()))
+            .header(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(goal_meta(m)));
         if running {
             header = header.header(act("pause", "Pause", GoalAction::Pause, format!("Pause the goal {}", m.condition)));
         }
@@ -150,7 +150,7 @@ impl RenderOnce for GoalPill {
         }
         let mut body = v_flex().w_full().px(px(scale::SP_3)).py(px(scale::SP_2)).gap(px(scale::SP_1));
         if let Some(check) = &m.check {
-            body = body.child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(check.clone()));
+            body = body.child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(check.clone()));
         }
         for line in &m.criteria {
             let color = match line.state {
@@ -164,8 +164,8 @@ impl RenderOnce for GoalPill {
                     .gap(px(scale::SP_2))
                     .items_center()
                     .child(div().size(px(scale::SP_2)).flex_none().rounded_full().bg(color))
-                    .child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
-                    .child(div().flex_none().role_in(TextRole::Caption, cx).text_color(color).child(line.state.word())),
+                    .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
+                    .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(color).child(line.state.word())),
             );
         }
         if show_body {
@@ -236,7 +236,7 @@ impl RenderOnce for GoalOffer {
             .rounded(px(scale::SP_2))
             .border_1()
             .border_color(p.line)
-            .child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Caption, cx).text_color(p.fg).child(question))
+            .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(question))
             .child(
                 button(ElementId::from((self.id.clone(), SharedString::from("accept"))), "Keep going")
                     .sm()

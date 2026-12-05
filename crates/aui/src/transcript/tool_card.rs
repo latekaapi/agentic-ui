@@ -327,12 +327,12 @@ impl RenderOnce for ToolCard {
             .flat(self.flat)
             .header(glyph)
             .header(div().whitespace_nowrap().child(self.verb.clone()))
-            .header(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).text_color(p.fg_muted).child(one_line(&self.target)))
+            .header(div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(one_line(&self.target)))
             .header(div().flex_1());
 
         // The right cluster, gap 8: the result, then the duration, in faint
         // mono; `exit N` in danger.
-        let mut right = h_flex().flex_none().gap(px(scale::SP_3)).mono(TextRole::Micro).text_color(p.ink_4);
+        let mut right = h_flex().flex_none().gap(px(scale::SP_3)).mono(TextRole::Micro, cx).text_color(p.ink_4);
         let mut show_duration = true;
         let chips = |right: gpui::Div, added: String, removed: String| {
             record_chip(&added);
@@ -389,12 +389,12 @@ impl RenderOnce for ToolCard {
             // A command that printed nothing has a header alone (F-198): an
             // empty Well read as something that failed to draw.
             ToolBody::Shell { output_lines, .. } if output_lines.is_empty() => None,
-            ToolBody::Shell { output_lines, .. } => Some(well_body(&p, &id, output_lines, true, unfolded, self.select.as_ref(), emit.clone()).into_any_element()),
-            ToolBody::Read { output_lines, .. } if !output_lines.is_empty() => Some(well_body(&p, &id, output_lines, false, unfolded, self.select.as_ref(), emit.clone()).into_any_element()),
+            ToolBody::Shell { output_lines, .. } => Some(well_body(&p, &id, output_lines, true, unfolded, self.select.as_ref(), emit.clone(), cx).into_any_element()),
+            ToolBody::Read { output_lines, .. } if !output_lines.is_empty() => Some(well_body(&p, &id, output_lines, false, unfolded, self.select.as_ref(), emit.clone(), cx).into_any_element()),
             ToolBody::Read { .. } | ToolBody::None => None,
-            ToolBody::Edit { diff } => Some(diff_body(&p, diff, unfolded, emit.clone()).into_any_element()),
-            ToolBody::Search { hits } => Some(search_body(&p, hits, unfolded, emit.clone()).into_any_element()),
-            ToolBody::Web { results, hidden } => Some(web_body(&p, &id, results, *hidden, self.on_link.clone()).into_any_element()),
+            ToolBody::Edit { diff } => Some(diff_body(&p, diff, unfolded, emit.clone(), cx).into_any_element()),
+            ToolBody::Search { hits } => Some(search_body(&p, hits, unfolded, emit.clone(), cx).into_any_element()),
+            ToolBody::Web { results, hidden } => Some(web_body(&p, &id, results, *hidden, self.on_link.clone(), cx).into_any_element()),
             ToolBody::Browser { caption, screenshot, .. } => {
                 // The click ring pulses only while the call is still in
                 // flight; a finished capture is a settled placeholder and
@@ -402,8 +402,8 @@ impl RenderOnce for ToolCard {
                 let live = matches!(self.status, ToolStatus::Pending | ToolStatus::Running);
                 Some(browser_body(&p, &id, screenshot.as_deref(), caption.as_deref(), live, self.on_link.clone(), window, cx).into_any_element())
             }
-            ToolBody::SubAgent { turns } => Some(sub_agent_body(&p, &id, turns).into_any_element()),
-            ToolBody::Mcp { params, result_json } => Some(mcp_body(&p, params, result_json, unfolded, emit.clone()).into_any_element()),
+            ToolBody::SubAgent { turns } => Some(sub_agent_body(&p, &id, turns, cx).into_any_element()),
+            ToolBody::Mcp { params, result_json } => Some(mcp_body(&p, params, result_json, unfolded, emit.clone(), cx).into_any_element()),
         };
         // A card with nothing under its header has nothing to open: no
         // chevron, no click.
@@ -447,7 +447,7 @@ fn sub_agent_line(turn: &Turn) -> (String, String) {
 
 /// The "N more lines" row under a long body: 24 px on the body's own
 /// ground, caption muted, an 11 px chevron; it expands the body in place.
-fn more_row(p: &Palette, label: String, emit: impl Fn(ToolCardIntent) -> IntentClick) -> impl IntoElement {
+fn more_row(p: &Palette, label: String, emit: impl Fn(ToolCardIntent) -> IntentClick, cx: &App) -> impl IntoElement {
     let unfold = emit(ToolCardIntent::Unfold);
     let name = format!("Show {label}");
     record_ax_label(&name);
@@ -457,7 +457,7 @@ fn more_row(p: &Palette, label: String, emit: impl Fn(ToolCardIntent) -> IntentC
         .h(px(MORE_H))
         .px(px(OUT_PAD_X))
         .gap(px(MORE_GAP))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), p)
         .cursor_pointer()
         .role(gpui::Role::Button)
@@ -553,7 +553,8 @@ fn out_line(p: &Palette, id: &ElementId, index: usize, line: &str, ansi: bool, l
 
 /// Output lines on the Well: the [`SHELL_FOLD`] tail unless `unfolded`,
 /// then the "N more lines" row.
-fn well_body(p: &Palette, id: &ElementId, lines: &[String], ansi: bool, unfolded: bool, select: Option<&OutSelect>, emit: impl Fn(ToolCardIntent) -> IntentClick) -> impl IntoElement {
+#[allow(clippy::too_many_arguments)]
+fn well_body(p: &Palette, id: &ElementId, lines: &[String], ansi: bool, unfolded: bool, select: Option<&OutSelect>, emit: impl Fn(ToolCardIntent) -> IntentClick, cx: &App) -> impl IntoElement {
     let skip = if unfolded { 0 } else { lines.len() - shell_visible_lines(lines).len() };
     // Each line's start over the whole output (folded lines included), so
     // a selection keeps its offsets when the body unfolds.
@@ -564,20 +565,20 @@ fn well_body(p: &Palette, id: &ElementId, lines: &[String], ansi: bool, unfolded
         starts.push((start, drawn));
         start += drawn + 1;
     }
-    let mut out = v_flex().w_full().py(px(OUT_PAD_Y)).px(px(OUT_PAD_X)).mono(TextRole::Micro).line_height(relative(OUT_LH)).text_color(p.ink);
+    let mut out = v_flex().w_full().py(px(OUT_PAD_Y)).px(px(OUT_PAD_X)).mono(TextRole::Micro, cx).line_height(relative(OUT_LH)).text_color(p.ink);
     for (index, line) in lines.iter().enumerate().skip(skip) {
         let (line_start, line_len) = starts[index];
         out = out.child(out_line(p, id, index, line, ansi, line_start, line_len, select));
     }
     let mut body = v_flex().w_full().bg(p.well).child(out);
     if !unfolded && lines.len() > SHELL_FOLD {
-        body = body.child(more_row(p, format!("{} more lines", lines.len() - SHELL_FOLD), emit));
+        body = body.child(more_row(p, format!("{} more lines", lines.len() - SHELL_FOLD), emit, cx));
     }
     body
 }
 
-fn diff_body(p: &Palette, diff: &aui_protocol::Diff, unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick) -> impl IntoElement {
-    let mut body = v_flex().w_full().py(px(DIFF_PAD_Y)).mono(TextRole::Micro).line_height(relative(DIFF_LH)).text_color(p.ink);
+fn diff_body(p: &Palette, diff: &aui_protocol::Diff, unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick, cx: &App) -> impl IntoElement {
+    let mut body = v_flex().w_full().py(px(DIFF_PAD_Y)).mono(TextRole::Micro, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
     let hunks = if unfolded { &diff.hunks[..] } else { &diff.hunks[..diff.hunks.len().min(1)] };
     for hunk in hunks {
         for line in &hunk.lines {
@@ -601,14 +602,14 @@ fn diff_body(p: &Palette, diff: &aui_protocol::Diff, unfolded: bool, emit: impl 
     let more_hunks = diff.hunks.len().saturating_sub(1);
     let mut col = v_flex().w_full().child(body);
     if !unfolded && more_hunks > 0 {
-        col = col.child(more_row(p, if more_hunks == 1 { "1 more hunk".to_owned() } else { format!("{more_hunks} more hunks") }, emit));
+        col = col.child(more_row(p, if more_hunks == 1 { "1 more hunk".to_owned() } else { format!("{more_hunks} more hunks") }, emit, cx));
     }
     col
 }
 
-fn search_body(p: &Palette, hits: &[aui_protocol::SearchHit], unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick) -> impl IntoElement {
+fn search_body(p: &Palette, hits: &[aui_protocol::SearchHit], unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick, cx: &App) -> impl IntoElement {
     let (shown, hidden) = if unfolded { (hits, 0) } else { search_visible_hits(hits) };
-    let mut body = v_flex().w_full().py(px(HITS_PAD_Y)).px(px(HITS_PAD_X)).mono(TextRole::Micro).line_height(relative(HITS_LH)).text_color(p.ink);
+    let mut body = v_flex().w_full().py(px(HITS_PAD_Y)).px(px(HITS_PAD_X)).mono(TextRole::Micro, cx).line_height(relative(HITS_LH)).text_color(p.ink);
     for hit in shown {
         // `path:line snippet` as one line: the path muted, the match in the
         // foreground. The snippet is char-capped first, so a huge match
@@ -624,13 +625,13 @@ fn search_body(p: &Palette, hits: &[aui_protocol::SearchHit], unfolded: bool, em
     }
     let mut col = v_flex().w_full().child(body);
     if hidden > 0 {
-        col = col.child(more_row(p, format!("{hidden} more hits"), emit));
+        col = col.child(more_row(p, format!("{hidden} more hits"), emit, cx));
     }
     col
 }
 
-fn web_body(p: &Palette, id: &ElementId, results: &[aui_protocol::WebResult], hidden: usize, on_link: Option<LinkHandler>) -> impl IntoElement {
-    let mut body = v_flex().w_full().py(px(WEB_PAD_Y)).px(px(WEB_PAD_X)).gap(px(WEB_GAP)).ui(TextRole::Body).text_color(p.ink);
+fn web_body(p: &Palette, id: &ElementId, results: &[aui_protocol::WebResult], hidden: usize, on_link: Option<LinkHandler>, cx: &App) -> impl IntoElement {
+    let mut body = v_flex().w_full().py(px(WEB_PAD_Y)).px(px(WEB_PAD_X)).gap(px(WEB_GAP)).ui(TextRole::Body, cx).text_color(p.ink);
     for (index, r) in results.iter().enumerate() {
         let mut title = div().id((id.clone(), SharedString::from(format!("web-{index}")))).min_w(px(0.0)).truncate().child(r.title.clone());
         if let Some(open) = on_link.clone() {
@@ -699,7 +700,6 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
     let phase = if live {
         looping((id.clone(), "click-ring"), Loop::eased(RING_PERIOD, Easing::OUT).resting(RING_REST), window, cx)
     } else {
-        let _ = (window, cx);
         RING_REST
     };
     let ring = if live { RING * (0.6 + 0.4 * phase) } else { RING };
@@ -755,7 +755,7 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
                     .px(px(SHOT_LABEL_PAD_X))
                     .rounded(px(scale::R_XS))
                     .bg(p.media_scrim)
-                    .ui(TextRole::Micro)
+                    .ui(TextRole::Micro, cx)
                     .text_color(p.media_ink)
                     .child(caption.to_string())
             })),
@@ -766,8 +766,8 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
 /// said, in caption. Nothing nests: no bubbles, no inner cards.
 /// What a sub-agent wrote, as it wrote it: its answer is markdown like any
 /// other, at the card's own size.
-fn sub_agent_body(p: &Palette, id: &ElementId, turns: &[Turn]) -> impl IntoElement {
-    let mut body = v_flex().w_full().py(px(SUB_PAD_Y)).px(px(SUB_PAD_X)).gap(px(scale::SP_2)).ui(TextRole::Caption).text_color(p.ink);
+fn sub_agent_body(p: &Palette, id: &ElementId, turns: &[Turn], cx: &App) -> impl IntoElement {
+    let mut body = v_flex().w_full().py(px(SUB_PAD_Y)).px(px(SUB_PAD_X)).gap(px(scale::SP_2)).ui(TextRole::Caption, cx).text_color(p.ink);
     let style = ProseStyle { ink: p.ink, code_ink: p.ink, code_bg: p.surface_3, role: TextRole::Caption, paragraph_gap: scale::SP_2 };
     for (index, turn) in turns.iter().enumerate() {
         let (who, text) = sub_agent_line(turn);
@@ -785,24 +785,24 @@ fn sub_agent_body(p: &Palette, id: &ElementId, turns: &[Turn]) -> impl IntoEleme
     body
 }
 
-fn mcp_body(p: &Palette, params: &[(String, String)], result_json: &str, unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick) -> impl IntoElement {
-    let mut body = v_flex().w_full().py(px(HITS_PAD_Y)).px(px(HITS_PAD_X)).ui(TextRole::Caption).line_height(relative(HITS_LH)).text_color(p.ink);
+fn mcp_body(p: &Palette, params: &[(String, String)], result_json: &str, unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick, cx: &App) -> impl IntoElement {
+    let mut body = v_flex().w_full().py(px(HITS_PAD_Y)).px(px(HITS_PAD_X)).ui(TextRole::Caption, cx).line_height(relative(HITS_LH)).text_color(p.ink);
     for (k, v) in params {
         body = body.child(
             h_flex()
                 .w_full()
                 .items_start()
                 .child(div().flex_none().w(px(MCP_KEY_W)).truncate().text_color(p.fg_muted).child(k.clone()))
-                .child(div().flex_1().min_w(px(0.0)).mono(TextRole::Micro).child(v.clone())),
+                .child(div().flex_1().min_w(px(0.0)).mono(TextRole::Micro, cx).child(v.clone())),
         );
     }
     let (shown, remainder) = if unfolded { (result_json.to_owned(), Remainder::default()) } else { mcp_visible_text(result_json) };
     if !shown.trim().is_empty() {
-        body = body.child(div().w_full().pt(px(if params.is_empty() { 0.0 } else { scale::SP_2 })).mono(TextRole::Micro).text_color(p.fg_muted).child(shown));
+        body = body.child(div().w_full().pt(px(if params.is_empty() { 0.0 } else { scale::SP_2 })).mono(TextRole::Micro, cx).text_color(p.fg_muted).child(shown));
     }
     let mut col = v_flex().w_full().child(body);
     if let Some(cut) = remainder.label() {
-        col = col.child(more_row(p, cut, emit));
+        col = col.child(more_row(p, cut, emit, cx));
     }
     col
 }

@@ -197,13 +197,13 @@ fn nav(id: &'static str) -> impl IntoElement {
 /// `.ttl` above a `.side` panel. `overlay` is the column's open view menu,
 /// already lifted onto [`popover_layer`]; it is absolutely positioned inside
 /// the panel and so leaves the panel's own layout untouched.
-fn column(p: &Palette, title: &'static str, body: AnyElement, overlay: Option<AnyElement>) -> Div {
-    sized_column(p, title, body, overlay, COLUMN, PANEL_H)
+fn column(p: &Palette, title: &'static str, body: AnyElement, overlay: Option<AnyElement>, cx: &App) -> Div {
+    sized_column(p, title, body, overlay, COLUMN, PANEL_H, cx)
 }
 
 /// [`column()`] at a chosen panel width and height — what the width states
 /// below the card's main row are built from.
-fn sized_column(p: &Palette, title: &'static str, body: AnyElement, overlay: Option<AnyElement>, width: f32, height: f32) -> Div {
+fn sized_column(p: &Palette, title: &'static str, body: AnyElement, overlay: Option<AnyElement>, width: f32, height: f32, cx: &App) -> Div {
     let mut panel = v_flex()
         .relative()
         .w_full()
@@ -221,7 +221,7 @@ fn sized_column(p: &Palette, title: &'static str, body: AnyElement, overlay: Opt
     v_flex()
         .flex_none()
         .w(px(width))
-        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child(title))
+        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(title))
         .child(panel)
 }
 
@@ -233,10 +233,10 @@ fn sized_column(p: &Palette, title: &'static str, body: AnyElement, overlay: Opt
 /// `SIDEBAR_MAX_WIDTH` on purpose: the component must not assume a bound the
 /// shell happens to impose. The open `acme-web` group is current and running,
 /// so its row shows the current mark beside the state bar.
-fn width_state(p: &Palette, title: &'static str, id: &'static str, width: f32) -> Div {
+fn width_state(p: &Palette, title: &'static str, id: &'static str, width: f32, cx: &App) -> Div {
     let view = sidebar_view(id, Grouping::Project(project_groups())).caption("Projects").selected("checkout");
     let body = v_flex().w_full().child(view).into_any_element();
-    sized_column(p, title, body, None, width, WIDTH_STATE_H)
+    sized_column(p, title, body, None, width, WIDTH_STATE_H, cx)
 }
 
 /// The six states in Two density: title with trailing age or state verb,
@@ -273,19 +273,19 @@ fn option_b_sessions() -> Vec<SessionSummary> {
 
 /// The six states at one width: the states above in a panel `width` wide,
 /// with the first row selected.
-fn option_b_panel(p: &Palette, title: &'static str, id: &'static str, width: f32) -> Div {
+fn option_b_panel(p: &Palette, title: &'static str, id: &'static str, width: f32, cx: &App) -> Div {
     let group = ProjectGroup::new("option-b", "Sessions", "6").open(option_b_sessions());
     let view = sidebar_view(id, Grouping::Project(vec![group])).caption("Two-line density").selected("ob-checkout");
     let body = v_flex().w_full().child(view).into_any_element();
-    sized_column(p, title, body, None, width, OPTION_B_H)
+    sized_column(p, title, body, None, width, OPTION_B_H, cx)
 }
 
 /// One captioned 320 px detail card.
-fn detail_cell(p: &Palette, caption: &'static str, card: AnyElement) -> Div {
+fn detail_cell(p: &Palette, caption: &'static str, card: AnyElement, cx: &App) -> Div {
     v_flex()
         .flex_none()
         .w(px(SESSION_DETAIL_WIDTH))
-        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child(caption))
+        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(caption))
         .child(card)
 }
 
@@ -295,7 +295,7 @@ fn detail_cell(p: &Palette, caption: &'static str, card: AnyElement) -> Div {
 /// line, a question wait with the warning attention box in place of the
 /// reply line (a reply is set, and the box still wins), and a 2,000-char
 /// title clamped to three lines under the card's max height.
-fn detail_demo(p: &Palette) -> Div {
+fn detail_demo(p: &Palette, cx: &App) -> Div {
     let settled = session_detail("detail-demo-settled")
         .title("cart-recovery-email")
         .ask("Draft the cart recovery email")
@@ -352,16 +352,16 @@ fn detail_demo(p: &Palette) -> Div {
     let mut rows = v_flex().w_full().flex_none().gap(px(COLUMN_GAP));
     while let Some((caption, card)) = cards.next() {
         let mut row = h_flex().w_full().items_start().gap(px(COLUMN_GAP));
-        row = row.child(detail_cell(p, caption, card));
+        row = row.child(detail_cell(p, caption, card, cx));
         if let Some((caption, card)) = cards.next() {
-            row = row.child(detail_cell(p, caption, card));
+            row = row.child(detail_cell(p, caption, card, cx));
         }
         rows = rows.child(row);
     }
     v_flex()
         .w_full()
         .flex_none()
-        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child("Hover detail · four states"))
+        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child("Hover detail · four states"))
         .child(rows)
 }
 
@@ -370,7 +370,7 @@ fn detail_demo(p: &Palette) -> Div {
 /// and the two-part byline. Every row is two lines tall so the dots sit on
 /// one rhythm; the long byline halves truncate with an ellipsis at the
 /// panel's width instead of wrapping to a third line.
-fn second_line_state(p: &Palette) -> Div {
+fn second_line_state(p: &Palette, cx: &App) -> Div {
     let group = ProjectGroup::new("second-line", "Sessions", "4").open(vec![
         SessionSummary::new("sl-blank", "Blank slate", AgentState::Idle, "now"),
         SessionSummary::new("sl-titling", "New session", AgentState::Running, "now").pulse().placeholder("Working…"),
@@ -380,7 +380,7 @@ fn second_line_state(p: &Palette) -> Div {
     ]);
     let view = sidebar_view("view-second-line", Grouping::Project(vec![group])).caption("Second line").selected("sl-preview");
     let body = v_flex().w_full().child(view).into_any_element();
-    sized_column(p, "Second line · 300 px", body, None, SECOND_LINE_WIDTH, WIDTH_STATE_H)
+    sized_column(p, "Second line · 300 px", body, None, SECOND_LINE_WIDTH, WIDTH_STATE_H, cx)
 }
 
 /// How one column groups its sessions. The card starts with one of each.
@@ -604,14 +604,14 @@ const TITLES: [&str; COLUMNS] = ["Group by status", "Group by project · session
 const CAPTIONS: [&str; COLUMNS] = ["Workspaces", "Projects", "Recent"];
 /// A stand-in for the field a caller would put in the search slot: the row
 /// owns the frame, the caller owns the text and the caret.
-fn search_field(p: &Palette) -> impl IntoElement {
-    div().ui(TextRole::Caption).text_color(p.fg_muted).child("checkout")
+fn search_field(p: &Palette, cx: &App) -> impl IntoElement {
+    div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child("checkout")
 }
 
 /// The same, for a row being renamed in place: the dense 22 px wrapper at
 /// the row-title size, so the editing row keeps the 30 px row height (the
 /// static mock of `aui::nav::dense_field` plus its focus border).
-fn rename_field(p: &Palette) -> impl IntoElement {
+fn rename_field(p: &Palette, cx: &App) -> impl IntoElement {
     h_flex()
         .w_full()
         .h(px(22.0))
@@ -621,7 +621,7 @@ fn rename_field(p: &Palette) -> impl IntoElement {
         .border_1()
         .border_color(p.accent)
         .bg(p.surface_1)
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.ink)
         .child(div().flex_1().min_w(px(0.0)).truncate().child("Checkout flow"))
 }
@@ -757,21 +757,21 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         if i == COLUMNS - 1 {
             view = view
                 .row_actions(vec![RowAction::Rename, RowAction::Archive])
-                .editing("checkout", move |_, _| rename_field(&p).into_any_element());
+                .editing("checkout", move |_, cx| rename_field(&p, cx).into_any_element());
         }
         let mut body = v_flex().w_full().child(nav(NAV_IDS[i]));
         if i == COLUMNS - 1 {
-            body = body.child(sidebar_search("views-search", search_field(&p)).clearable(true).on_clear(|_, _, _| {}));
+            body = body.child(sidebar_search("views-search", search_field(&p, cx)).clearable(true).on_clear(|_, _, _| {}));
         }
         let body = body.child(view).into_any_element();
         let overlay = if open == Some(i) { Some(menu_overlay(&state, i, cx)) } else { None };
-        columns.push(column(&p, TITLES[i], body, overlay));
+        columns.push(column(&p, TITLES[i], body, overlay, cx));
     }
 
     let menus = v_flex()
         .flex_1()
         .min_w(px(0.0))
-        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child("View options · from the sliders icon"))
+        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child("View options · from the sliders icon"))
         .child(view_menu("view-menu", menu_rows()).at_rest())
         .child(
             div().ml(px(SUB_LEFT)).mt(px(SUB_TOP)).child(
@@ -784,10 +784,10 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 .at_rest(),
             ),
         )
-        .child(div().mt(px(NOTE_TOP)).ui(TextRole::Caption).text_color(p.fg_muted).child("Colour · the project submenu"))
+        .child(div().mt(px(NOTE_TOP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child("Colour · the project submenu"))
         .child(view_submenu_rows("view-colour", colour_rows(&p)).at_rest())
         .child(
-            div().mt(px(NOTE_TOP)).ui(TextRole::Caption).text_color(p.fg_muted).child(
+            div().mt(px(NOTE_TOP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(
                 "One row anatomy serves every view: status dot, name, elapsed time, and a second line \
                  that always keeps its height — empty space, legacy meta tags, a muted placeholder, a \
                  one-line preview, or the two-part byline. Grouping changes the headers, not the rows. \
@@ -823,9 +823,9 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         .w_full()
         .items_start()
         .gap(px(COLUMN_GAP))
-        .child(width_state(&p, "Narrow · 240 px", "view-narrow", WIDTH_NARROW))
-        .child(width_state(&p, "Wide · 520 px", "view-wide", WIDTH_WIDE))
-        .child(second_line_state(&p));
+        .child(width_state(&p, "Narrow · 240 px", "view-narrow", WIDTH_NARROW, cx))
+        .child(width_state(&p, "Wide · 520 px", "view-wide", WIDTH_WIDE, cx))
+        .child(second_line_state(&p, cx));
 
     // Two density at both mockup widths: six two-line rows at 260 px and
     // 420 px.
@@ -833,8 +833,8 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         .w_full()
         .items_start()
         .gap(px(COLUMN_GAP))
-        .child(option_b_panel(&p, "Two-line density · 260 px", "view-option-b-narrow", OPTION_B_NARROW))
-        .child(option_b_panel(&p, "Two-line density · 420 px", "view-option-b-wide", OPTION_B_WIDE));
+        .child(option_b_panel(&p, "Two-line density · 260 px", "view-option-b-narrow", OPTION_B_NARROW, cx))
+        .child(option_b_panel(&p, "Two-line density · 420 px", "view-option-b-wide", OPTION_B_WIDE, cx));
 
     // The hover detail's four states on their own rows, two 320 px cards
     // per row.
@@ -844,6 +844,6 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(root)
         .child(div().mt(px(ROW_GAP)).w_full().child(widths))
         .child(div().mt(px(ROW_GAP)).w_full().child(option_b))
-        .child(div().mt(px(ROW_GAP)).w_full().child(detail_demo(&p)))
+        .child(div().mt(px(ROW_GAP)).w_full().child(detail_demo(&p, cx)))
         .into_any_element()
 }

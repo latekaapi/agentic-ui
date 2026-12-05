@@ -75,7 +75,7 @@ pub fn build_leading(_window: &mut Window, cx: &mut App) -> AnyElement {
 /// action row, on the one scrim.
 pub fn build_dialog_sheet(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
-    let text = |t: &'static str, cx: &App| div().role_in(TextRole::Body, cx).text_color(cx.aui().colors.fg_muted).child(t);
+    let text = |t: &'static str, cx: &App| div().text_role(TextRole::Body, cx).text_color(cx.aui().colors.fg_muted).child(t);
     let body = v_flex()
         .w_full()
         .gap(px(scale::SP_3))
@@ -89,7 +89,7 @@ pub fn build_dialog_sheet(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .px(px(scale::SP_4))
                 .rounded(px(scale::SHAPE_ITEM))
                 .bg(p.surface_3)
-                .mono(TextRole::Micro)
+                .mono(TextRole::Micro, cx)
                 .text_color(p.fg_muted)
                 .child("Profile 1 · 1,204 bookmarks · 9,871 history entries"),
         );
@@ -108,17 +108,17 @@ pub fn build_dialog_sheet(_window: &mut Window, cx: &mut App) -> AnyElement {
 /// and [`modal_footer`] (a hint left, Cancel and the primary right).
 pub fn build_modal_panel(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
-    let label = |t: &'static str, cx: &App| div().role_in(TextRole::Caption, cx).medium().text_color(cx.aui().colors.fg_muted).child(t);
+    let label = |t: &'static str, cx: &App| div().text_role(TextRole::Caption, cx).medium().text_color(cx.aui().colors.fg_muted).child(t);
     let close = icon_button("card-modal-panel-close", IconName::X).ghost().accessibility_label("Close New skill").on_click(|_, _, _| {});
     let form = v_flex()
         .w_full()
         .gap(px(scale::SP_3))
         .p(px(MODAL_PAD))
         .child(label("Name", cx))
-        .child(field("card-modal-panel-name", true, cx).w_full().role_in(TextRole::Body, cx).child("review-pr"))
+        .child(field("card-modal-panel-name", true, cx).w_full().text_role(TextRole::Body, cx).child("review-pr"))
         .child(label("Description", cx))
-        .child(field("card-modal-panel-desc", false, cx).w_full().role_in(TextRole::Body, cx).text_color(p.fg_muted).child("What the skill does, in one line"));
-    let hint = div().role_in(TextRole::Caption, cx).text_color(p.ink_4).child("Saved to ~/.skills").into_any_element();
+        .child(field("card-modal-panel-desc", false, cx).w_full().text_role(TextRole::Body, cx).text_color(p.fg_muted).child("What the skill does, in one line"));
+    let hint = div().text_role(TextRole::Caption, cx).text_color(p.ink_4).child("Saved to ~/.skills").into_any_element();
     let panel = modal_panel(480.0, cx)
         .id("card-modal-panel")
         .role(gpui::Role::Dialog)

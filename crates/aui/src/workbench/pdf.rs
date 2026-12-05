@@ -206,11 +206,11 @@ impl RenderOnce for PdfPane {
             .px(px(TOOL_PAD))
             .border_b_1()
             .border_color(p.line)
-            .ui(TextRole::Caption);
+            .ui(TextRole::Caption, cx);
         if controls.pages {
             toolbar = toolbar
                 .child(ghost("prev", IconName::ArrowLeft).on_click(emit(PdfAction::Prev)))
-                .child(sel(div()).child(div().mono(TextRole::Caption).child(self.page_no.to_string())).child(div().text_color(p.fg_muted).child(format!("/ {}", self.page_count))))
+                .child(sel(div()).child(div().mono(TextRole::Caption, cx).child(self.page_no.to_string())).child(div().text_color(p.fg_muted).child(format!("/ {}", self.page_count))))
                 .child(ghost("next", IconName::ArrowRight).on_click(emit(PdfAction::Next)));
         }
         if controls.pages && (controls.zoom || controls.search) {
@@ -257,15 +257,15 @@ impl RenderOnce for PdfPane {
                     .border_1()
                     .border_color(p.line)
                     .font_family(PAPER_SERIF)
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .line_height(relative(PAGE_LH))
                     .text_color(paper_ink)
-                    .child(div().mb(px(HEADING_GAP)).ui(TextRole::Caption).line_height(relative(HEADING_LH)).semibold().text_color(paper_ink).child(self.page.heading.clone()));
+                    .child(div().mb(px(HEADING_GAP)).ui(TextRole::Caption, cx).line_height(relative(HEADING_LH)).semibold().text_color(paper_ink).child(self.page.heading.clone()));
                 let count = self.page.paragraphs.len();
                 for (i, para) in self.page.paragraphs.iter().enumerate() {
                     text = text.child(div().w_full().when(i + 1 < count, |d| d.mb(px(PARAGRAPH_GAP))).child(paragraph(para, paper_ink, highlight)));
                 }
-                text.child(div().mt(px(FOOTER_TOP)).role_size(TextRole::Micro).text_color(paper.paper_muted).child(self.page.footer.clone())).into_any_element()
+                text.child(div().mt(px(FOOTER_TOP)).role_size(TextRole::Micro, cx).text_color(paper.paper_muted).child(self.page.footer.clone())).into_any_element()
             }
         };
 

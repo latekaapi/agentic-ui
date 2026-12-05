@@ -46,23 +46,23 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         });
     v_flex()
         .w_full()
-        .child(caps(p, "Right header · tab strip, no title").mb(px(CAPS_BOTTOM)))
+        .child(caps(p, "Right header · tab strip, no title", cx).mb(px(CAPS_BOTTOM)))
         .child(header_frame(p, right_header("card-rh-hd-tabs").tabs(strip).on_close(|_, _, _| {})))
-        .child(caps(p, "Right header · title, no tabs").mb(px(CAPS_BOTTOM)))
+        .child(caps(p, "Right header · title, no tabs", cx).mb(px(CAPS_BOTTOM)))
         .child(header_frame(p, right_header("card-rh-hd-title").title("Files").on_close(|_, _, _| {})))
         .child(
             div()
                 .mt(px(scale::SP_4))
                 .max_w(px(NOTE_MEASURE))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("A tabbed right pane needs no title: the strip stands in its place and the trailing close is unchanged. The strip is one tab stop with left and right arrows moving the selection like a click; it announces as a “Right pane” tab list and each tab announces its label and selected state."),
         )
         .into_any_element()
 }
 
-fn caps(p: Palette, label: &'static str) -> Div {
-    div().text_role(TextRole::Caption).text_color(p.fg_muted).child(label)
+fn caps(p: Palette, label: &'static str, cx: &App) -> Div {
+    div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(label)
 }
 
 /// The card frames each header row like a cell: line border, radius 8,

@@ -10,7 +10,7 @@ use gpui::{div, prelude::*, px, AnyElement, App, IntoElement, SharedString, Wind
 use gpui_kit::base::{h_flex, v_flex};
 
 fn caption(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
-    div().role_in(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text.into())
+    div().text_role(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text.into())
 }
 
 /// A labelled column: the state's name over the element.
@@ -32,7 +32,7 @@ pub fn build_hover_model(_window: &mut Window, cx: &mut App) -> AnyElement {
             .flex()
             .items_center()
             .rounded(px(R_ITEM))
-            .role_in(TextRole::Body, cx)
+            .text_role(TextRole::Body, cx)
             .paint_states(paint, cx)
             .child("Archive")
     };
@@ -49,7 +49,7 @@ pub fn build_hover_model(_window: &mut Window, cx: &mut App) -> AnyElement {
             .child(tile("selected", swatch(format!("hm-{name}-sel"), make(StatePaint::new().selected(true)), cx), cx))
             .child(tile("highlighted", swatch(format!("hm-{name}-hl"), make(StatePaint::new().highlighted(true)), cx), cx))
             .child(tile("disabled", swatch(format!("hm-{name}-dis"), make(StatePaint::new().disabled(true)), cx), cx));
-        v_flex().w_full().gap(px(6.0)).child(div().role_in(TextRole::Body, cx).text_color(cx.aui().colors.fg).child(name)).child(row)
+        v_flex().w_full().gap(px(6.0)).child(div().text_role(TextRole::Body, cx).text_color(cx.aui().colors.fg).child(name)).child(row)
     };
     v_flex()
         .w_full()
@@ -106,7 +106,7 @@ pub fn build_buttons(_window: &mut Window, cx: &mut App) -> AnyElement {
 /// `primitives/list-row`: the flat row in each state.
 pub fn build_list_row(_window: &mut Window, cx: &mut App) -> AnyElement {
     let lead = || icon(IconName::Folder).size(px(16.0));
-    let age = |t: &'static str, cx: &App| div().role_in(TextRole::Micro, cx).text_color(cx.aui().colors.ink_4).child(t);
+    let age = |t: &'static str, cx: &App| div().text_role(TextRole::Micro, cx).text_color(cx.aui().colors.ink_4).child(t);
     let entry = |name: &'static str, row: aui::interact::Row, cx: &App| {
         h_flex().w_full().gap(px(12.0)).items_center().child(div().w(px(80.0)).flex_none().child(caption(name, cx))).child(div().flex_1().child(row))
     };
@@ -160,13 +160,13 @@ pub fn build_menu_panel(_window: &mut Window, cx: &mut App) -> AnyElement {
 /// `primitives/card`: a titled card with sections, and a bare card.
 pub fn build_card(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
-    let body = |t: &'static str, cx: &App| div().role_in(TextRole::Body, cx).text_color(cx.aui().colors.fg_muted).child(t);
+    let body = |t: &'static str, cx: &App| div().text_role(TextRole::Body, cx).text_color(cx.aui().colors.fg_muted).child(t);
     v_flex()
         .w_full()
         .gap(px(16.0))
         .child(
             card()
-                .title("Read crates/aui/src/interact/paint.rs", Some(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child("142 lines").into_any_element()))
+                .title("Read crates/aui/src/interact/paint.rs", Some(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("142 lines").into_any_element()), cx)
                 .section(body("The one hover / press / selected model.", cx))
                 .section(body("Sections are separated by a 1 px line; no border, no shadow.", cx)),
         )
@@ -187,7 +187,7 @@ pub fn build_section(window: &mut Window, cx: &mut App) -> AnyElement {
                         .description("What an agent may do without asking.")
                         .control(segmented("sec-seg", vec!["Ask".into(), "Auto".into(), "Read only".into()], 0).accessibility_label("Approvals")),
                 )
-                .row(settings_row("Default folder").description("Where new sessions start.").control(field("sec-field", false, cx).w(px(200.0)).role_in(TextRole::Body, cx).child("~/Projects")))
+                .row(settings_row("Default folder").description("Where new sessions start.").control(field("sec-field", false, cx).w(px(200.0)).text_role(TextRole::Body, cx).child("~/Projects")))
                 .row(settings_row("Archived sessions").description("12 sessions").control(button("sec-btn", "Show"))),
         )
         .into_any_element()
@@ -199,11 +199,11 @@ pub fn build_field(_window: &mut Window, cx: &mut App) -> AnyElement {
     v_flex()
         .w_full()
         .gap(px(12.0))
-        .child(tile("rest, placeholder", field("f-rest", false, cx).w(px(320.0)).role_in(TextRole::Body, cx).text_color(p.ink_4).child("Search sessions"), cx))
-        .child(tile("focused", field("f-focus", true, cx).w(px(320.0)).role_in(TextRole::Body, cx).text_color(p.fg).child("checkout"), cx))
+        .child(tile("rest, placeholder", field("f-rest", false, cx).w(px(320.0)).text_role(TextRole::Body, cx).text_color(p.ink_4).child("Search sessions"), cx))
+        .child(tile("focused", field("f-focus", true, cx).w(px(320.0)).text_role(TextRole::Body, cx).text_color(p.fg).child("checkout"), cx))
         .child(tile(
             "multi-line grows",
-            field("f-multi", false, cx).w(px(320.0)).role_in(TextRole::Body, cx).text_color(p.fg).child("Say what you would rather happen,\nand the agent will try again."),
+            field("f-multi", false, cx).w(px(320.0)).text_role(TextRole::Body, cx).text_color(p.fg).child("Say what you would rather happen,\nand the agent will try again."),
             cx,
         ))
         .into_any_element()
@@ -274,7 +274,7 @@ pub fn build_button_leading(_window: &mut Window, cx: &mut App) -> AnyElement {
     let leading = v_flex()
         .w_full()
         .gap(metrics.gap)
-        .child(div().role_in(TextRole::Body, cx).text_color(cx.aui().colors.fg).child("Button · leading"))
+        .child(div().text_role(TextRole::Body, cx).text_color(cx.aui().colors.fg).child("Button · leading"))
         .child(line(
             "provider mark",
             button("bl-mark", "Default model").leading(provider_mark(Provider::Claude).size(glyph)).trailing(icon(IconName::ChevronDown).size(glyph)).ghost().into_any_element(),
@@ -296,7 +296,7 @@ pub fn build_button_leading(_window: &mut Window, cx: &mut App) -> AnyElement {
     let decorative = v_flex()
         .w_full()
         .gap(metrics.gap)
-        .child(div().role_in(TextRole::Body, cx).text_color(cx.aui().colors.fg).child("Button · decorative"))
+        .child(div().text_role(TextRole::Body, cx).text_color(cx.aui().colors.fg).child("Button · decorative"))
         .child(line(
             "live",
             button("bd-live", "Record").icon(IconName::Camera).on_click(|_, _, _| {}).into_any_element(),

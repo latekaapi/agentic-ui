@@ -78,7 +78,7 @@ impl RenderOnce for TuiPane {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        let mut body = v_flex().w_full().py(px(PAD_Y)).px(px(PAD_X)).mono(TextRole::Caption).line_height(relative(LH)).text_color(p.term_fg);
+        let mut body = v_flex().w_full().py(px(PAD_Y)).px(px(PAD_X)).mono(TextRole::Caption, cx).line_height(relative(LH)).text_color(p.term_fg);
         for l in &self.lines {
             body = body.child(line(&p, l));
         }

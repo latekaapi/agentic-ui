@@ -64,7 +64,7 @@ pub fn card() -> Card {
 impl Card {
     /// The header row: `title` in Body, with an optional trailing element
     /// (actions, a status word) at its right.
-    pub fn title(mut self, title: impl Into<SharedString>, trailing: Option<AnyElement>) -> Self {
+    pub fn title(mut self, title: impl Into<SharedString>, trailing: Option<AnyElement>, cx: &App) -> Self {
         let title = title.into();
         self.label.get_or_insert_with(|| title.clone());
         self.header = Some(
@@ -74,7 +74,7 @@ impl Card {
                 .px(px(CARD_PAD_X))
                 .items_center()
                 .justify_between()
-                .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body).child(title))
+                .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).child(title))
                 .children(trailing)
                 .into_any_element(),
         );
@@ -187,9 +187,9 @@ impl RenderOnce for Section {
         let mut head = v_flex()
             .w_full()
             .pb(px(SECTION_TITLE_GAP))
-            .child(div().role_in(TextRole::Subtitle, cx).medium().text_color(p.fg).child(self.title.clone()));
+            .child(div().text_role(TextRole::Subtitle, cx).medium().text_color(p.fg).child(self.title.clone()));
         if let Some(description) = self.description {
-            head = head.child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(description));
+            head = head.child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(description));
         }
         let mut el = v_flex().id(ElementId::Name(self.title.clone())).w_full().role(gpui::Role::Group).aria_label(self.title).child(head);
         for (i, row) in self.rows.into_iter().enumerate() {
@@ -199,7 +199,7 @@ impl RenderOnce for Section {
             el = el.child(row);
         }
         if let Some(note) = self.note {
-            el = el.child(div().w_full().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(note));
+            el = el.child(div().w_full().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(note));
         }
         el
     }
@@ -244,9 +244,9 @@ impl RenderOnce for SettingsRow {
         let mut text = v_flex()
             .flex_1()
             .min_w(px(0.0))
-            .child(div().role_in(TextRole::Body, cx).text_color(p.fg).child(self.title.clone()));
+            .child(div().text_role(TextRole::Body, cx).text_color(p.fg).child(self.title.clone()));
         if let Some(description) = self.description {
-            text = text.child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(description));
+            text = text.child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(description));
         }
         h_flex()
             .id(ElementId::Name(self.title.clone()))
@@ -313,7 +313,7 @@ impl RenderOnce for Banner {
         if let Some(leading) = self.leading {
             el = el.child(div().flex_none().text_color(p.fg_muted).child(leading));
         }
-        el = el.child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Body, cx).text_color(p.fg).child(self.text));
+        el = el.child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(self.text));
         if let Some((label, f)) = self.action {
             el = el.child(button((self.id, "action"), label).ghost().on_click(move |_, w, cx| f(w, cx)));
         }

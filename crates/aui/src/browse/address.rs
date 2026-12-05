@@ -88,7 +88,7 @@ impl RenderOnce for AddressLine {
                 h_flex()
                     .flex_1()
                     .min_w(px(0.0))
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .child(
                         div()
                             .flex_none()

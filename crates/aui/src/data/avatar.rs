@@ -32,7 +32,7 @@ impl RenderOnce for Avatar {
         let p = cx.aui().colors;
         // The initial is Micro at the default tile and scales with the tile,
         // like a glyph.
-        let font = TextRole::Micro.size() * (f32::from(self.size) / SIZE);
+        let font = TextRole::Micro.size(cx) * (f32::from(self.size) / SIZE);
         div()
             .flex_none()
             .flex()

@@ -285,7 +285,7 @@ fn countdown_label(remaining_ms: u64) -> String {
 /// `markdown` goes through the transcript's own prose renderer, `diff` through
 /// the diff block, and anything else — including MSP's `text` — is mono text,
 /// because a format this build has never seen must not be guessed at.
-fn preview_body(id: impl Into<ElementId>, preview: &QuestionPreview, p: &Palette) -> AnyElement {
+fn preview_body(id: impl Into<ElementId>, preview: &QuestionPreview, p: &Palette, cx: &App) -> AnyElement {
     let id: ElementId = id.into();
     match preview.format.as_str() {
         "markdown" => div()
@@ -298,6 +298,7 @@ fn preview_body(id: impl Into<ElementId>, preview: &QuestionPreview, p: &Palette
                 id,
                 &preview.content,
                 ProseStyle { ink: p.fg_muted, code_ink: p.fg_muted, code_bg: p.surface_3, role: TextRole::Caption, paragraph_gap: scale::SP_2 },
+                cx,
             ))
             .into_any_element(),
         // MSP hands the diff over as text, not as hunks, so it takes the code
@@ -309,7 +310,7 @@ fn preview_body(id: impl Into<ElementId>, preview: &QuestionPreview, p: &Palette
             .py(px(PREVIEW_PAD_Y))
             .rounded(px(scale::R_MD))
             .bg(p.term_bg)
-            .mono(TextRole::Caption)
+            .mono(TextRole::Caption, cx)
             .text_color(p.term_fg)
             .child(SharedString::from(preview.content.clone()))
             .into_any_element(),
@@ -324,7 +325,7 @@ fn option_mark(id: ElementId, on: bool, multi: bool, p: &Palette, window: &mut W
     // `MARK_OFFSET` sits the mark on the label's first line at the default
     // body line height; a larger text size grows that line, so the mark
     // moves down by half the growth to stay centred on it.
-    let grown = f32::from(TextRole::Body.line_height()) - TextRole::Body.spec_in(aui_tokens::active_density(), aui_tokens::TextSize::Default).line_height;
+    let grown = f32::from(TextRole::Body.line_height(cx)) - TextRole::Body.spec_in(cx.aui().density, aui_tokens::TextSize::Default).line_height;
     let mark = div().flex_none().mt(px(MARK_OFFSET + grown.max(0.0) / 2.0)).size(px(MARK)).flex().items_center().justify_center();
     if multi {
         mark.rounded(px(CHECKBOX_RADIUS))
@@ -357,15 +358,15 @@ impl RenderOnce for QuestionCard {
             .child(icon(IconName::Question).size(px(TILE_GLYPH)).color(p.fg_muted));
         // The auto-resolve tag: caption, warning on warning-soft, radius 6.
         let countdown = self.timeout.map(|(remaining_ms, _)| {
-            div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.warning_soft).ui(TextRole::Caption).text_color(p.warning).child(countdown_label(remaining_ms))
+            div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.warning_soft).ui(TextRole::Caption, cx).text_color(p.warning).child(countdown_label(remaining_ms))
         });
         // The question's own header (caption muted) over the prompt (600).
         let prompt_block = v_flex()
             .flex_1()
             .min_w(px(0.0))
-            .when(!self.header.is_empty(), |d| d.child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(self.header.clone())))
-            .child(div().ui(TextRole::Body).semibold().text_color(p.ink).child(self.prompt.clone()))
-            .when(!self.subtitle.is_empty(), |d| d.child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(self.subtitle.clone())));
+            .when(!self.header.is_empty(), |d| d.child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(self.header.clone())))
+            .child(div().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.prompt.clone()))
+            .when(!self.subtitle.is_empty(), |d| d.child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(self.subtitle.clone())));
 
         let mut card = crate::util::flat_block(v_flex().id(id.clone()).w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2)
             .border_1()
@@ -389,10 +390,10 @@ impl RenderOnce for QuestionCard {
                                 v_flex()
                                     .flex_1()
                                     .min_w(px(0.0))
-                                    .child(div().ui(TextRole::Body).semibold().text_color(p.ink).child(wizard.topic.clone()))
-                                    .when(!wizard.why.is_empty(), |d| d.child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(wizard.why.clone()))),
+                                    .child(div().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(wizard.topic.clone()))
+                                    .when(!wizard.why.is_empty(), |d| d.child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(wizard.why.clone()))),
                             )
-                            .child(div().flex_none().mono(TextRole::Micro).text_color(p.ink_4).child(format!("{} of {}", wizard.index + 1, wizard.total)))
+                            .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).child(format!("{} of {}", wizard.index + 1, wizard.total)))
                             .children(countdown),
                     )
                     .child(progress_bar(&p, (wizard.index + 1) as f32 / wizard.total.max(1) as f32))
@@ -433,11 +434,11 @@ impl RenderOnce for QuestionCard {
                     v_flex()
                         .flex_1()
                         .min_w(px(0.0))
-                        .child(div().ui(TextRole::Body).when(on, |d| d.semibold()).text_color(p.ink).child(SharedString::from(option.label.clone())))
-                        .when(!option.description.is_empty(), |d| d.child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(SharedString::from(option.description.clone())))),
+                        .child(div().ui(TextRole::Body, cx).when(on, |d| d.semibold()).text_color(p.ink).child(SharedString::from(option.label.clone())))
+                        .when(!option.description.is_empty(), |d| d.child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(SharedString::from(option.description.clone())))),
                 );
             if !option.key.is_empty() {
-                row = row.child(key_cap(&p, option.key.clone()));
+                row = row.child(key_cap(&p, option.key.clone(), cx));
             }
             if let Some(on_select) = self.on_select.clone() {
                 // The row is the radio/checkbox control: it carries the
@@ -463,7 +464,7 @@ impl RenderOnce for QuestionCard {
                 .pl(px(18.0))
                 .items_center()
                 .gap(px(PREVIEW_GAP))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), &p)
                 .cursor_pointer()
                 .role(gpui::Role::Button)
@@ -475,7 +476,7 @@ impl RenderOnce for QuestionCard {
             }
             options = options.child(disclosure);
             if open {
-                options = options.child(div().w_full().pb(px(4.0)).child(preview_body((id.clone(), SharedString::from(format!("preview-body-{index}"))), preview, &p)));
+                options = options.child(div().w_full().pb(px(4.0)).child(preview_body((id.clone(), SharedString::from(format!("preview-body-{index}"))), preview, &p, cx)));
             }
         }
         card = card.child(options.pb(px(8.0)));
@@ -501,7 +502,7 @@ impl RenderOnce for QuestionCard {
                 .mb(px(OTHER_MARGIN_BOTTOM))
                 .rounded(px(OPT_RADIUS))
                 .bg(p.well)
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .cursor_text()
                 .role(gpui::Role::Button)
@@ -533,22 +534,22 @@ impl RenderOnce for QuestionCard {
         let mut foot = h_flex().w_full().items_center().gap(px(FOOT_GAP)).py(px(FOOT_PAD_Y)).px(px(FOOT_PAD_X)).border_t_1().border_color(p.line);
         if self.wizard.as_ref().is_some_and(|w| w.index > 0) {
             if let Some(on_back) = self.on_back {
-                let back = control_with((id.clone(), "back"), Some(IconName::ArrowLeft), "Back", ControlKind::Text, &p)
+                let back = control_with((id.clone(), "back"), Some(IconName::ArrowLeft), "Back", ControlKind::Text, &p, cx)
                     .pl(px(6.0))
                     .on_click(move |e, w, cx| on_back(e, w, cx));
                 foot = foot.child(back);
             }
         }
-        foot = foot.child(key_hints(hint, &p)).child(div().flex_1());
+        foot = foot.child(key_hints(hint, &p, cx)).child(div().flex_1());
         if let Some(on_skip) = self.on_skip {
-            foot = foot.child(control((id.clone(), "skip"), "Skip", ControlKind::Text, &p).on_click(move |e, w, cx| on_skip(e, w, cx)));
+            foot = foot.child(control((id.clone(), "skip"), "Skip", ControlKind::Text, &p, cx).on_click(move |e, w, cx| on_skip(e, w, cx)));
         }
         // Nothing to pick: the words are the answer, and the primary sends them.
         let typed = self.options.is_empty().then(|| self.on_clarify.take()).flatten();
         if let Some(on_clarify) = self.on_clarify {
-            foot = foot.child(control((id.clone(), "clarify"), "Explain instead", ControlKind::Secondary, &p).on_click(move |e, w, cx| on_clarify(e, w, cx)));
+            foot = foot.child(control((id.clone(), "clarify"), "Explain instead", ControlKind::Secondary, &p, cx).on_click(move |e, w, cx| on_clarify(e, w, cx)));
         }
-        let mut confirm = control((id.clone(), "continue"), if last { "Continue" } else { "Next" }, ControlKind::Primary, &p);
+        let mut confirm = control((id.clone(), "continue"), if last { "Continue" } else { "Next" }, ControlKind::Primary, &p, cx);
         if under || over {
             confirm = confirm.opacity(0.4).cursor_default();
         } else if let Some(on_clarify) = typed {
@@ -572,8 +573,8 @@ pub(crate) fn progress_bar(p: &Palette, fraction: f32) -> impl IntoElement {
 }
 
 /// The key cap at an option's right: faint mono on white 7 %, radius 4, 1 / 6.
-fn key_cap(p: &Palette, key: impl Into<SharedString>) -> impl IntoElement {
-    div().flex_none().px(px(6.0)).py(px(1.0)).rounded(px(4.0)).bg(p.line).mono(TextRole::Micro).text_color(p.ink_4).child(key.into())
+fn key_cap(p: &Palette, key: impl Into<SharedString>, cx: &App) -> impl IntoElement {
+    div().flex_none().px(px(6.0)).py(px(1.0)).rounded(px(4.0)).bg(p.line).mono(TextRole::Micro, cx).text_color(p.ink_4).child(key.into())
 }
 
 /// How a question settled, which is what the collapsed row says it did.
@@ -671,7 +672,7 @@ impl RenderOnce for AnsweredRow {
             row = row.part(div().min_w(px(0.0)).truncate().text_color(p.ink).child(text.clone()));
         }
         for chip in self.chips {
-            row = row.part(div().flex_none().px(px(5.0)).py(px(1.0)).rounded(px(4.0)).bg(p.line).mono(TextRole::Caption).child(chip));
+            row = row.part(div().flex_none().px(px(5.0)).py(px(1.0)).rounded(px(4.0)).bg(p.line).mono(TextRole::Caption, cx).child(chip));
         }
         let Some(question) = self.question else {
             return row.into_any_element();
@@ -695,7 +696,7 @@ impl RenderOnce for AnsweredRow {
                     .px(px(QUIET_ROW_BLEED))
                     .pt(px(SETTLED_QUESTION_PAD_TOP))
                     .min_w(px(0.0))
-                    .ui(TextRole::Body)
+                    .ui(TextRole::Body, cx)
                     .text_color(p.fg_muted)
                     .truncate()
                     .child(question),

@@ -319,7 +319,7 @@ fn run(len: usize, family: &'static str, color: Hsla, background: Option<Hsla>) 
 }
 
 /// `.n`: the 14 px accent disc carrying a note number or a note count.
-fn note_badge(p: &Palette, label: String) -> impl IntoElement {
+fn note_badge(p: &Palette, label: String, cx: &App) -> impl IntoElement {
     div()
         .flex_none()
         .size(px(BADGE))
@@ -328,7 +328,7 @@ fn note_badge(p: &Palette, label: String) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .mono(TextRole::Micro)
+        .mono(TextRole::Micro, cx)
         .line_height(px(BADGE))
         .semibold()
         .text_color(p.bg)
@@ -336,13 +336,13 @@ fn note_badge(p: &Palette, label: String) -> impl IntoElement {
 }
 
 /// The column headers: sentence-case Caption in `fg-muted` (docs/83 §2.4).
-fn column_caps(p: &Palette, label: &'static str, top: f32) -> impl IntoElement {
-    div().pt(px(top)).px(px(CAPS_PAD_X)).pb(px(CAPS_PAD_BOTTOM)).text_role(TextRole::Caption).text_color(p.fg_muted).child(label)
+fn column_caps(p: &Palette, label: &'static str, top: f32, cx: &App) -> impl IntoElement {
+    div().pt(px(top)).px(px(CAPS_PAD_X)).pb(px(CAPS_PAD_BOTTOM)).text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(label)
 }
 
 /// `.note` under a diff row: the numbered label line, the body (a textarea while
 /// pending) and the Edit / Delete or Cancel / Add note actions.
-fn review_note(p: &Palette, id: ElementId, index: usize, note: &ReviewNote, on_action: Option<Handler>) -> impl IntoElement {
+fn review_note(p: &Palette, id: ElementId, index: usize, note: &ReviewNote, on_action: Option<Handler>, cx: &App) -> impl IntoElement {
     let emit = |action: DiffReviewAction| {
         let h = on_action.clone();
         move |_: &gpui::ClickEvent, w: &mut Window, cx: &mut App| {
@@ -366,14 +366,14 @@ fn review_note(p: &Palette, id: ElementId, index: usize, note: &ReviewNote, on_a
         .border_1()
         .border_color(p.line)
         .bg(p.surface_2)
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .line_height(relative(NOTE_LH))
         .text_color(p.ink);
     let el = el
         .child(
             div()
                 .mb(px(NOTE_CAPS_GAP))
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .line_height(relative(NOTE_LH))
                 .text_color(p.accent_ink)
                 .child(format!("NOTE {} · LINE {}", index + 1, note.line)),
@@ -452,7 +452,7 @@ impl RenderOnce for DiffReview {
             // The summary is the lowest-priority header text: it shrinks first
             // and truncates with an ellipsis, so the scope/view controls,
             // search and Collapse survive intact at narrow widths.
-            div().flex_initial().min_w(px(0.0)).truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(StyledText::new(text).with_runs(runs))
+            div().flex_initial().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(StyledText::new(text).with_runs(runs))
         });
         // The header wraps to a second line below ~460 px instead of clipping:
         // every control stays full-size and clickable down to the 280 px pane
@@ -489,8 +489,8 @@ impl RenderOnce for DiffReview {
             .overflow_y_scroll()
             .border_r_1()
             .border_color(p.line)
-            .ui(TextRole::Caption)
-            .child(column_caps(&p, "Changed files", CAPS_PAD_TOP));
+            .ui(TextRole::Caption, cx)
+            .child(column_caps(&p, "Changed files", CAPS_PAD_TOP, cx));
         for (i, file) in self.files.iter().enumerate() {
             let row_id: ElementId = (id.clone(), SharedString::from(format!("file-{i}"))).into();
             let (letter, letter_color) = change_letter(file.change.change, &p);
@@ -508,17 +508,17 @@ impl RenderOnce for DiffReview {
                 .text_color(if file.selected { p.ink } else { p.fg_muted })
                 .paint_states(StatePaint::new().selected(file.selected), &p)
                 .on_click(emit(DiffReviewAction::SelectFile(path)))
-                .child(div().flex_none().w(px(STATUS_W)).flex().justify_center().mono(TextRole::Micro).line_height(relative(1.0)).semibold().text_color(letter_color).child(letter))
+                .child(div().flex_none().w(px(STATUS_W)).flex().justify_center().mono(TextRole::Micro, cx).line_height(relative(1.0)).semibold().text_color(letter_color).child(letter))
                 .child(div().min_w(px(0.0)).truncate().child(name));
             if file.notes > 0 {
-                row = row.child(note_badge(&p, file.notes.to_string()));
+                row = row.child(note_badge(&p, file.notes.to_string(), cx));
             }
             files = files.child(
                 row.child(div().flex_1())
-                    .child(div().flex_none().mono(TextRole::Micro).line_height(relative(1.0)).medium().text_color(p.fg_muted).child(counts(file.change.added, file.change.removed))),
+                    .child(div().flex_none().mono(TextRole::Micro, cx).line_height(relative(1.0)).medium().text_color(p.fg_muted).child(counts(file.change.added, file.change.removed))),
             );
         }
-        files = files.child(column_caps(&p, "Notes", NOTES_CAPS_TOP));
+        files = files.child(column_caps(&p, "Notes", NOTES_CAPS_TOP, cx));
         for (i, note) in self.notes.iter().enumerate() {
             let summary = note.summary.clone().unwrap_or_else(|| note.text.clone());
             files = files.child(
@@ -529,9 +529,9 @@ impl RenderOnce for DiffReview {
                     .gap(px(FILE_ROW_GAP))
                     .py(px(NOTE_ROW_PAD_Y))
                     .px(px(FILE_ROW_PAD_X))
-                    .ui(TextRole::Micro)
+                    .ui(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
-                    .child(div().flex_none().mt(px(NOTE_ROW_BADGE_TOP)).child(note_badge(&p, (i + 1).to_string())))
+                    .child(div().flex_none().mt(px(NOTE_ROW_BADGE_TOP)).child(note_badge(&p, (i + 1).to_string(), cx)))
                     .child(div().min_w(px(0.0)).child(format!("line {} · {}", note.line, summary))),
             );
         }
@@ -547,17 +547,17 @@ impl RenderOnce for DiffReview {
             .bg(p.surface_2)
             .border_b_1()
             .border_color(p.line)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .line_height(relative(1.0))
             .text_color(p.ink)
             .child(icon(IconName::File).size(px(FILE_HEAD_GLYPH)).color(p.ink))
-            .child(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(SharedString::from(self.diff.path.clone())))
+            .child(div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).child(SharedString::from(self.diff.path.clone())))
             .child(pill(counts(self.diff.added, self.diff.removed)).variant(PillVariant::Success).height(COUNT_PILL_H).padding_x(COUNT_PILL_PAD_X))
             .child(div().flex_1())
             .child(button((id.clone(), "open"), "Open in editor").xs().ghost().on_click(emit(DiffReviewAction::OpenInEditor)))
             .child(button((id.clone(), "stage"), "Stage").xs().ghost().on_click(emit(DiffReviewAction::Stage)));
 
-        let mut body = v_flex().id((id.clone(), "body")).flex_1().min_w(px(0.0)).min_h(px(0.0)).h_full().overflow_hidden().overflow_y_scroll().scroll_axis_locked().mono(TextRole::Micro).line_height(relative(DIFF_LH)).text_color(p.ink).child(file_head);
+        let mut body = v_flex().id((id.clone(), "body")).flex_1().min_w(px(0.0)).min_h(px(0.0)).h_full().overflow_hidden().overflow_y_scroll().scroll_axis_locked().mono(TextRole::Micro, cx).line_height(relative(DIFF_LH)).text_color(p.ink).child(file_head);
         for (h, hunk) in self.diff.hunks.iter().enumerate() {
             body = body.child(
                 h_flex()
@@ -570,7 +570,7 @@ impl RenderOnce for DiffReview {
                     .border_t_1()
                     .border_b_1()
                     .border_color(p.line)
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child(icon(IconName::Chev).size(px(HUNK_CHEV)).color(p.fg_muted).rotate(gpui::radians(std::f32::consts::FRAC_PI_2)))
                     .child(div().min_w(px(0.0)).truncate().child(SharedString::from(hunk.header.clone()))),
@@ -633,7 +633,7 @@ impl RenderOnce for DiffReview {
                 body = body.child(row);
                 for (n, note) in self.notes.iter().enumerate() {
                     if note.file.as_ref() == self.diff.path && Some(note.line) == line.new_no {
-                        body = body.child(review_note(&p, (id.clone(), SharedString::from(format!("note-{n}"))).into(), n, note, self.on_action.clone()));
+                        body = body.child(review_note(&p, (id.clone(), SharedString::from(format!("note-{n}"))).into(), n, note, self.on_action.clone(), cx));
                     }
                 }
             }
@@ -668,7 +668,7 @@ impl RenderOnce for DiffReview {
             .bg(p.surface_2)
             .border_t_1()
             .border_color(p.line)
-            .child(div().flex_initial().min_w(px(0.0)).truncate().ui(TextRole::Micro).text_color(p.fg_muted).child(hint))
+            .child(div().flex_initial().min_w(px(0.0)).truncate().ui(TextRole::Micro, cx).text_color(p.fg_muted).child(hint))
             .child(div().flex_1())
             .child(button((id.clone(), "clear"), "Clear").sm().ghost().on_click(emit(DiffReviewAction::Clear)))
             .child(send.on_click(emit(DiffReviewAction::Send)));

@@ -20,15 +20,15 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 .w_full()
                 .items_stretch()
                 .gap(px(14.0))
-                .child(tier_tile(&p, Tier::Fast, tier_stage(&p, Tier::Fast, "m-tier-fast", window, cx)))
-                .child(tier_tile(&p, Tier::Moderate, tier_stage(&p, Tier::Moderate, "m-tier-moderate", window, cx)))
-                .child(tier_tile(&p, Tier::Slow, tier_stage(&p, Tier::Slow, "m-tier-slow", window, cx))),
+                .child(tier_tile(&p, Tier::Fast, tier_stage(&p, Tier::Fast, "m-tier-fast", window, cx), cx))
+                .child(tier_tile(&p, Tier::Moderate, tier_stage(&p, Tier::Moderate, "m-tier-moderate", window, cx), cx))
+                .child(tier_tile(&p, Tier::Slow, tier_stage(&p, Tier::Slow, "m-tier-slow", window, cx), cx)),
         )
         .child(
             div()
                 .mt(px(14.0))
                 .mb(px(8.0))
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .medium()
                 .text_color(p.fg_muted)
                 .child("Deprecated v1 springs — use the tiers above"),
@@ -38,10 +38,10 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 .w_full()
                 .items_stretch()
                 .gap(px(14.0))
-                .child(tile(&p, "spring · press", SpringKind::Press.describe(), press_stage(&p, window, cx)))
-                .child(tile(&p, "spring · swap", SpringKind::Swap.describe(), swap_stage(&p, window, cx)))
-                .child(tile(&p, "spring · layout", SpringKind::Layout.describe(), layout_stage(&p, window, cx)))
-                .child(tile(&p, "spring · gentle", SpringKind::Gentle.describe(), gentle_stage(&p, window, cx))),
+                .child(tile(&p, "spring · press", SpringKind::Press.describe(), press_stage(&p, window, cx), cx))
+                .child(tile(&p, "spring · swap", SpringKind::Swap.describe(), swap_stage(&p, window, cx), cx))
+                .child(tile(&p, "spring · layout", SpringKind::Layout.describe(), layout_stage(&p, window, cx), cx))
+                .child(tile(&p, "spring · gentle", SpringKind::Gentle.describe(), gentle_stage(&p, window, cx), cx)),
         )
         .child(
             h_flex()
@@ -49,17 +49,17 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 .items_stretch()
                 .mt(px(14.0))
                 .gap(px(14.0))
-                .child(tile(&p, "ease-out", "enter 220 ms · cubic(.16,1,.3,1)".into(), ease_out_stage(&p, window, cx)))
-                .child(tile(&p, "fade-rise", "base 180 ms · +4 px".into(), fade_rise_stage(&p, window, cx)))
-                .child(tile(&p, "icon morph", "send ↔ stop".into(), morph_stage(&p, window, cx)))
-                .child(tile(&p, "check draw · shake", "success 320 ms · error 500 ms".into(), check_shake_stage(&p, window, cx))),
+                .child(tile(&p, "ease-out", "enter 220 ms · cubic(.16,1,.3,1)".into(), ease_out_stage(&p, window, cx), cx))
+                .child(tile(&p, "fade-rise", "base 180 ms · +4 px".into(), fade_rise_stage(&p, window, cx), cx))
+                .child(tile(&p, "icon morph", "send ↔ stop".into(), morph_stage(&p, window, cx), cx))
+                .child(tile(&p, "check draw · shake", "success 320 ms · error 500 ms".into(), check_shake_stage(&p, window, cx), cx)),
         )
-        .child(durations_row(&p))
+        .child(durations_row(&p, cx))
         .child(
             div()
                 .mt(px(12.0))
                 .max_w(px(632.0))
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("Rules: animate transform and opacity, never layout when a fade will do; every animation has a readable resting state; motion explains change and is never ambient."),
         )
@@ -67,7 +67,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// A tier tile: the tier name, its enter/exit/spring numbers, and the stage.
-fn tier_tile(p: &Palette, tier: Tier, stage: AnyElement) -> impl IntoElement {
+fn tier_tile(p: &Palette, tier: Tier, stage: AnyElement, cx: &App) -> impl IntoElement {
     let cfg = tier.spring();
     tile(
         p,
@@ -85,6 +85,7 @@ fn tier_tile(p: &Palette, tier: Tier, stage: AnyElement) -> impl IntoElement {
             cfg.mass
         ),
         stage,
+        cx,
     )
 }
 
@@ -109,12 +110,12 @@ fn tier_stage(p: &Palette, tier: Tier, id: &'static str, window: &mut Window, cx
     h_flex()
         .gap(px(10.0))
         .child(ball(p, px(18.0)).relative().left(px(120.0 * progress)))
-        .child(caption(p, "enter, then exit"))
+        .child(caption(p, "enter, then exit", cx))
         .into_any_element()
 }
 
 /// `.m`: surface-1, 1 px line, radius 8, padding 12, min-height 120.
-fn tile(p: &Palette, title: &'static str, meta: String, stage: AnyElement) -> impl IntoElement {
+fn tile(p: &Palette, title: &'static str, meta: String, stage: AnyElement, cx: &App) -> impl IntoElement {
     v_flex()
         .flex_1()
         .min_w(px(0.0))
@@ -127,8 +128,8 @@ fn tile(p: &Palette, title: &'static str, meta: String, stage: AnyElement) -> im
         .child(
             div()
                 .mb(px(2.0))
-                .text_role(TextRole::Title)
-                .role_size(TextRole::Caption)
+                .text_role(TextRole::Title, cx)
+                .role_size(TextRole::Caption, cx)
                 .line_height(relative(1.2))
                 .text_color(p.ink)
                 .child(title),
@@ -137,7 +138,7 @@ fn tile(p: &Palette, title: &'static str, meta: String, stage: AnyElement) -> im
             div()
                 .mb(px(10.0))
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(1.3))
                 .text_color(p.fg_muted)
                 .child(meta),
@@ -145,8 +146,8 @@ fn tile(p: &Palette, title: &'static str, meta: String, stage: AnyElement) -> im
         .child(h_flex().h(px(56.0)).items_center().gap(px(10.0)).child(stage))
 }
 
-fn caption(p: &Palette, text: &'static str) -> impl IntoElement {
-    div().text_role(TextRole::Caption).text_color(p.fg_muted).child(text)
+fn caption(p: &Palette, text: &'static str, cx: &App) -> impl IntoElement {
+    div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(text)
 }
 
 fn ball(p: &Palette, size: Pixels) -> Div {
@@ -167,7 +168,7 @@ fn press_stage(p: &Palette, window: &mut Window, cx: &mut App) -> AnyElement {
     h_flex()
         .gap(px(10.0))
         .child(div().flex_none().size(px(18.0)).flex().items_center().justify_center().child(ball(p, size)))
-        .child(caption(p, "buttons, chips, rows"))
+        .child(caption(p, "buttons, chips, rows", cx))
         .into_any_element()
 }
 
@@ -178,7 +179,7 @@ fn swap_stage(p: &Palette, window: &mut Window, cx: &mut App) -> AnyElement {
     h_flex()
         .gap(px(10.0))
         .child(ball(p, px(18.0)).relative().top(px(6.0 - 12.0 * t)).opacity(0.2 + 0.8 * t.clamp(0.0, 1.0)))
-        .child(caption(p, "icon morph, chevrons, tab indicator"))
+        .child(caption(p, "icon morph, chevrons, tab indicator", cx))
         .into_any_element()
 }
 
@@ -215,7 +216,7 @@ fn fade_rise_stage(p: &Palette, window: &mut Window, cx: &mut App) -> AnyElement
     h_flex()
         .gap(px(10.0))
         .child(ball(p, px(18.0)).relative().top(px(4.0 * (1.0 - t))).opacity(t))
-        .child(caption(p, "streamed chunks, list rows"))
+        .child(caption(p, "streamed chunks, list rows", cx))
         .into_any_element()
 }
 
@@ -238,7 +239,7 @@ fn morph_stage(p: &Palette, window: &mut Window, cx: &mut App) -> AnyElement {
                 .justify_center()
                 .child(IconMorph::new(sample, px(14.0), glyph(IconName::ArrowUp), glyph(IconName::Stop))),
         )
-        .child(caption(p, "opacity + 3 px + scale .8"))
+        .child(caption(p, "opacity + 3 px + scale .8", cx))
         .into_any_element()
 }
 
@@ -292,8 +293,8 @@ fn check_shake_stage(p: &Palette, window: &mut Window, cx: &mut App) -> AnyEleme
                 .border_color(p.danger_soft)
                 .flex()
                 .items_center()
-                .text_role(TextRole::Body)
-                .role_size(TextRole::Caption)
+                .text_role(TextRole::Body, cx)
+                .role_size(TextRole::Caption, cx)
                 .line_height(relative(1.0))
                 .medium()
                 .text_color(p.danger)
@@ -303,7 +304,7 @@ fn check_shake_stage(p: &Palette, window: &mut Window, cx: &mut App) -> AnyEleme
 }
 
 /// `.durs`: mono 11 / 1.4 fg-muted with ink 500 numbers, gap 18, margin-top 14.
-fn durations_row(p: &Palette) -> impl IntoElement {
+fn durations_row(p: &Palette, cx: &App) -> impl IntoElement {
     let items = [
         ("fast 120", "hover tints"),
         ("base 180", "toggles, tabs"),
@@ -316,7 +317,7 @@ fn durations_row(p: &Palette) -> impl IntoElement {
         .mt(px(14.0))
         .gap(px(18.0))
         .font_family(scale::FONT_MONO)
-        .role_size(TextRole::Micro)
+        .role_size(TextRole::Micro, cx)
         .line_height(relative(1.4))
         .text_color(p.fg_muted);
     for (bold, rest) in items {

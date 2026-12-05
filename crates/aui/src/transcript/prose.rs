@@ -179,11 +179,11 @@ fn runs(spans: &[Span], style: &ProseStyle) -> (String, Vec<TextRun>) {
 }
 
 /// Renders `markdown` as prose blocks.
-pub fn prose(id: impl Into<ElementId>, markdown: &str, style: ProseStyle) -> impl IntoElement {
+pub fn prose(id: impl Into<ElementId>, markdown: &str, style: ProseStyle, cx: &App) -> impl IntoElement {
     let id: ElementId = id.into();
     let blocks = prose_blocks(markdown);
     let count = blocks.len();
-    let mut col = v_flex().w_full().ui(style.role).text_color(style.ink);
+    let mut col = v_flex().w_full().ui(style.role, cx).text_color(style.ink);
     for (i, block) in blocks.iter().enumerate() {
         let last = i + 1 == count;
         match block {

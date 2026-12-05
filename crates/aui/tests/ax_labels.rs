@@ -21,7 +21,7 @@ use aui::transcript::{
     QuestionOutcome, ToolGroupData,
 };
 use aui_tokens::scale;
-use gpui::{div, AnyElement, IntoElement, ParentElement, SharedString, TestAppContext, Window};
+use gpui::{div, AnyElement, App, IntoElement, ParentElement, SharedString, TestAppContext, Window};
 
 fn init(cx: &mut TestAppContext) {
     cx.update(|cx| aui::init(aui_tokens::ThemeKind::Dark, cx));
@@ -58,7 +58,7 @@ fn drawn_labels(
 
 /// One gallery entry per block, with every handler wired so every control
 /// exists. `n` keeps element ids unique across the list.
-fn block_element(block: &Block, n: usize) -> AnyElement {
+fn block_element(block: &Block, n: usize, cx: &App) -> AnyElement {
     let id = |name: &str| SharedString::from(format!("ax-{n}-{name}"));
     match block {
         Block::Text { text, .. } => aui::transcript::prose(
@@ -71,6 +71,7 @@ fn block_element(block: &Block, n: usize) -> AnyElement {
                 role: aui_tokens::TextRole::Read,
                 paragraph_gap: scale::SP_2,
             },
+            cx,
         )
         .into_any_element(),
         Block::Thinking { text, .. } => thinking_block(id("thinking"), text.clone(), "1.2 s", aui::protocol::ThinkingState::Done)
@@ -221,7 +222,7 @@ fn handoff_entries() -> AnyElement {
 /// sample session's turns and blocks, the card-matrix samples, both turn
 /// rails, code and diff blocks, and the status controls.
 fn entries(window: &mut Window, cx: &mut gpui::App) -> AnyElement {
-    let _ = (window, cx);
+    let _ = window;
     let mut blocks: Vec<Block> = Vec::new();
     for turn in sample::session().turns {
         blocks.extend(turn.blocks().to_vec());
@@ -248,7 +249,7 @@ fn entries(window: &mut Window, cx: &mut gpui::App) -> AnyElement {
             .into_any_element(),
     );
     for (n, block) in blocks.iter().enumerate() {
-        col.push(block_element(block, n));
+        col.push(block_element(block, n, cx));
     }
     // A pending choice list with the feedback field open exercises Send /
     // Cancel; here it is covered through the muse sample above, and once

@@ -250,7 +250,7 @@ pub(super) fn avatar_tile(initial: SharedString, status: AccountStatus, id: Elem
     let dot = px(scale::SP_2 + scale::SP_1);
     let inner: AnyElement = match status {
         AccountStatus::Checking => crate::data::spinner(id).size(metrics.icon - px(scale::SP_2)).muted(cx).into_any_element(),
-        AccountStatus::Ready | AccountStatus::Attention => div().role_in(TextRole::Micro, cx).medium().text_color(p.fg_muted).child(initial).into_any_element(),
+        AccountStatus::Ready | AccountStatus::Attention => div().text_role(TextRole::Micro, cx).medium().text_color(p.fg_muted).child(initial).into_any_element(),
     };
     div()
         .flex_none()
@@ -413,12 +413,12 @@ fn provider_card(id: &ElementId, usage: &super::ProviderUsage, cx: &App) -> AnyE
             .gap(metrics.gap / 2.0)
             .w_full()
             .child(aui_icons::provider_mark(usage.provider).size(metrics.icon - px(scale::SP_1)))
-            .child(div().flex_none().text_role(TextRole::Body).text_color(p.fg).child(usage.name.clone()))
-            .child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Micro, cx).text_color(p.fg_muted).child(usage.plan.clone())),
+            .child(div().flex_none().text_role(TextRole::Body, cx).text_color(p.fg).child(usage.name.clone()))
+            .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Micro, cx).text_color(p.fg_muted).child(usage.plan.clone())),
     );
     for (index, line) in usage.lines.iter().enumerate() {
         let Some(fraction) = line.fraction.map(|f| f.clamp(0.0, 1.0)) else {
-            card = card.child(h_flex().w_full().h(metrics.control_xs).items_center().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(div().flex_1().min_w(px(0.0)).truncate().child(line.label.clone())));
+            card = card.child(h_flex().w_full().h(metrics.control_xs).items_center().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(div().flex_1().min_w(px(0.0)).truncate().child(line.label.clone())));
             continue;
         };
         let hot = fraction >= USAGE_WARN;
@@ -433,7 +433,7 @@ fn provider_card(id: &ElementId, usage: &super::ProviderUsage, cx: &App) -> AnyE
                     .h(metrics.control_xs)
                     .items_center()
                     .gap(metrics.gap)
-                    .role_in(TextRole::Caption, cx)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(div().flex_1().min_w(px(0.0)).truncate().child(line.label.clone()))
                     .child(div().flex_none().text_color(if hot { p.warning } else { p.fg_muted }).medium().child(percent))
@@ -473,10 +473,10 @@ pub fn account_menu(id: impl Into<ElementId>, account: &Account, width: Pixels, 
         .px(metrics.item_px)
         .gap(metrics.gap)
         .child(avatar_tile(account.initial.clone(), AccountStatus::Ready, (id.clone(), "avatar").into(), cx))
-        .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body).text_color(p.fg).child(account.name.clone()))
+        .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(account.name.clone()))
         // The email only when it says something the name does not.
         .when(!account.email.is_empty() && account.email != account.name, |d| {
-            d.child(div().flex_shrink(1.0).min_w(px(0.0)).max_w(px(scale::SP_7 * 3.0)).truncate().role_in(TextRole::Micro, cx).text_color(p.fg_muted).child(account.email.clone()))
+            d.child(div().flex_shrink(1.0).min_w(px(0.0)).max_w(px(scale::SP_7 * 3.0)).truncate().text_role(TextRole::Micro, cx).text_color(p.fg_muted).child(account.email.clone()))
         });
     let mut rows: Vec<DropdownEntry> = vec![DropdownEntry::Static(identity.into_any_element()), DropdownEntry::Separator, DropdownEntry::Label("Usage".into())];
     for usage in &account.usage {
@@ -719,7 +719,7 @@ fn zoom_row(id: &ElementId, zoom: u16, on_intent: &Option<IntentHandler>, cx: &A
         .gap(px(scale::SP_1))
         .role(gpui::Role::Group)
         .aria_label(format!("Zoom, {zoom}%"))
-        .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body).text_color(p.ink).child("Zoom"))
+        .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body, cx).text_color(p.ink).child("Zoom"))
         .child(out)
         .child(level)
         .child(into)

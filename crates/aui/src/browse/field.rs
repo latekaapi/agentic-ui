@@ -816,6 +816,7 @@ impl RenderOnce for Field {
                 &self.on_close,
                 &self.on_query_change,
                 &self.on_intent,
+                cx,
             ));
 
         let scroll: ScrollHandle =
@@ -867,7 +868,7 @@ impl RenderOnce for Field {
                             .pt(px(SEC_PAD_TOP))
                             .px(px(CAPS_PAD_X))
                             .pb(px(CAPS_PAD_BOTTOM))
-                            .text_role(TextRole::Caption)
+                            .text_role(TextRole::Caption, cx)
                             .text_color(p.fg_muted)
                             .child(caption),
                     );
@@ -886,7 +887,7 @@ impl RenderOnce for Field {
                 cx,
             ));
         }
-        card = card.child(body).child(footer(&p));
+        card = card.child(body).child(footer(&p, cx));
         card
     }
 }
@@ -905,6 +906,7 @@ fn input_row(
     on_close: &Option<CloseHandler>,
     on_query_change: &Option<QueryHandler>,
     on_intent: &Option<IntentHandler>,
+    cx: &App,
 ) -> impl IntoElement {
     let pill = scope.map(|scope| {
         let label = SharedString::from(format!("Only {scope}, leave scope"));
@@ -918,7 +920,7 @@ fn input_row(
             .px(px(7.0))
             .rounded(px(scale::R_SM))
             .bg(p.surface_3)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .child(icon(glyph).size(px(11.0)).color(p.fg_muted))
             .child(scope.clone())
@@ -958,7 +960,7 @@ fn input_row(
         .px(px(Q_PAD_X))
         .border_b_1()
         .border_color(p.line)
-        .ui(TextRole::Subtitle)
+        .ui(TextRole::Subtitle, cx)
         .child(icon(IconName::Search).size(px(Q_ICON)).color(p.fg_muted))
         .children(pill)
         .child(text)
@@ -1025,7 +1027,7 @@ fn field_row(
     on_hover: &Option<HoverHandler>,
     on_intent: &Option<IntentHandler>,
     _window: &mut Window,
-    _cx: &mut App,
+    cx: &mut App,
 ) -> impl IntoElement {
     // The selection is the one lit row, painted by the one model with the
     // pointer's refinement off: what `↩` confirms is always what is lit.
@@ -1040,7 +1042,7 @@ fn field_row(
         .px(px(ITEM_PAD_X))
         .rounded(px(R_ITEM))
         .paint_states(StatePaint::new().pointer(false).highlighted(on).ink(p.fg_muted, p.ink), p)
-        .text_role(TextRole::Body)
+        .text_role(TextRole::Body, cx)
         .child(icon(row_icon(&row.kind)).size(px(ITEM_ICON)).color(glyph_color))
         .child(div().flex_shrink(1.0).min_w(px(0.0)).truncate().child(row.title.clone()));
     if let Some(detail) = &row.detail {
@@ -1051,7 +1053,7 @@ fn field_row(
                 .flex_shrink(1.0)
                 .min_w(px(0.0))
                 .truncate()
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(detail.clone()),
         );
@@ -1060,7 +1062,7 @@ fn field_row(
     // folder's its count: plain faint text at the right edge. Every other
     // hint is a keycap.
     if matches!(row.kind, FieldRowKind::History { .. } | FieldRowKind::Bookmark { .. } | FieldRowKind::Folder { .. }) {
-        el = el.child(div().flex_none().ml_auto().text_role(TextRole::Caption).text_color(p.fg_muted).child(row.hint.clone()));
+        el = el.child(div().flex_none().ml_auto().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(row.hint.clone()));
     } else {
         el = el.child(div().flex_none().ml_auto().child(kbd(row.hint.clone())));
     }
@@ -1094,7 +1096,7 @@ fn field_row(
 }
 
 /// `.ft`: the key hints, then `esc` at the right.
-fn footer(p: &aui_tokens::Palette) -> impl IntoElement {
+fn footer(p: &aui_tokens::Palette, cx: &App) -> impl IntoElement {
     h_flex()
         .flex_none()
         .w_full()
@@ -1103,7 +1105,7 @@ fn footer(p: &aui_tokens::Palette) -> impl IntoElement {
         .px(px(FT_PAD_X))
         .border_t_1()
         .border_color(p.line)
-        .ui(TextRole::Micro)
+        .ui(TextRole::Micro, cx)
         .text_color(p.fg_muted)
         .child(footer_hint("↑↓", "navigate"))
         .child(open_hint())

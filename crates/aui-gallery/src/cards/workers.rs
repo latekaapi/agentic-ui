@@ -36,9 +36,9 @@ fn column(cx: &App) -> gpui::Div {
 pub fn build_block(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     column(cx)
-        .child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child("While the work runs"))
+        .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("While the work runs"))
         .child(workers_block("workers-open", rows(false), true))
-        .child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child("Every worker settled: folded"))
+        .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Every worker settled: folded"))
         .child(workers_block("workers-folded", rows(true), false))
         .into_any_element()
 }
@@ -71,15 +71,15 @@ pub fn build_pane(_window: &mut Window, cx: &mut App) -> AnyElement {
         .items_center()
         .border_b_1()
         .border_color(p.line)
-        .child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Body, cx).text_color(p.ink).child("Review them"))
-        .child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child("Codex · Read-only"))
+        .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.ink).child("Review them"))
+        .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Codex · Read-only"))
         .child(button("pane-open-centre", "Open in centre").ghost().accessibility_label("Open this worker in the centre"))
         .child(icon_button("pane-close", IconName::X).ghost().muted().accessibility_label("Close the worker pane"));
     let line = |who: &str, text: &str| {
         v_flex()
             .gap(px(scale::SP_1))
-            .child(div().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(who.to_owned()))
-            .child(div().role_in(TextRole::Body, cx).text_color(p.fg).child(text.to_owned()))
+            .child(div().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(who.to_owned()))
+            .child(div().text_role(TextRole::Body, cx).text_color(p.fg).child(text.to_owned()))
     };
     let body = v_flex()
         .flex_1()
@@ -95,7 +95,7 @@ pub fn build_pane(_window: &mut Window, cx: &mut App) -> AnyElement {
         .border_1()
         .border_color(p.line)
         .rounded(px(scale::SP_2))
-        .role_in(TextRole::Body, cx)
+        .text_role(TextRole::Body, cx)
         .text_color(p.fg_muted)
         .child("Message this worker — steered into its turn");
     h_flex()
@@ -112,7 +112,7 @@ pub fn build_pane(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .gap(px(scale::SP_4))
                 .border_r_1()
                 .border_color(p.line)
-                .child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child("The lead's transcript"))
+                .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("The lead's transcript"))
                 .child(workers_block("pane-workers", rows(false), true)),
         )
         .child(v_flex().w(px(400.0)).flex_none().h_full().overflow_hidden().child(header).child(body).child(composer))

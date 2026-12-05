@@ -137,15 +137,15 @@ impl RenderOnce for FileCard {
                 v_flex()
                     .flex_1()
                     .min_w(px(0.0))
-                    .child(div().truncate().ui(TextRole::Body).semibold().text_color(p.ink).child(self.name.clone()))
+                    .child(div().truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.name.clone()))
                     .child({
                         let mut row = h_flex().w_full().gap(px(CARD_GAP)).items_center();
                         match self.meta.clone() {
-                            Some(meta) => row = row.child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(meta)),
+                            Some(meta) => row = row.child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(meta)),
                             None => row = row.child(div().flex_1().min_w(px(0.0))),
                         }
                         if let Some(status) = self.status.clone() {
-                            row = row.child(div().flex_none().ui(TextRole::Micro).semibold().text_color(p.success).child(status));
+                            row = row.child(div().flex_none().ui(TextRole::Micro, cx).semibold().text_color(p.success).child(status));
                         }
                         row
                     }),

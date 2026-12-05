@@ -14,7 +14,7 @@ const HEREDOC: &str = "python3 - <<'PY'\nfrom pathlib import Path\nprint(Path('s
 /// Builds the card content.
 pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
-    let note = |text: &'static str| div().role_size(TextRole::Caption).text_color(p.fg_muted).child(text);
+    let note = |text: &'static str| div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(text);
     v_flex()
         .w_full()
         .gap(px(scale::SP_4))

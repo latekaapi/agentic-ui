@@ -236,7 +236,7 @@ fn tone_ink(tone: StatusTone, p: &Palette) -> gpui::Hsla {
 
 /// The status line: dot (or spinner) + 13.2/18 muted text, one line,
 /// ellipsized — never wrapped (the live check found "· Claude Max" wrapping).
-fn status_line(id: ElementId, line: &StatusLine, p: &Palette) -> AnyElement {
+fn status_line(id: ElementId, line: &StatusLine, p: &Palette, cx: &App) -> AnyElement {
     let lead: AnyElement = match line.tone {
         StatusTone::Busy => spinner(id).size(px(SPIN)).into_any_element(),
         tone => div().flex_none().size(px(DOT)).rounded_full().bg(tone_ink(tone, p)).into_any_element(),
@@ -252,7 +252,7 @@ fn status_line(id: ElementId, line: &StatusLine, p: &Palette) -> AnyElement {
                 .flex_1()
                 .min_w(px(0.0))
                 .truncate()
-                .role_size(TextRole::Caption)
+                .role_size(TextRole::Caption, cx)
                 .line_height(px(CAPTION_LH))
                 .text_color(p.fg_muted)
                 .child(line.text.clone()),
@@ -414,12 +414,12 @@ fn action_button(
 }
 
 /// The `✓ Connected` a Connected row shows instead of a button.
-fn connected_mark(p: &Palette) -> AnyElement {
+fn connected_mark(p: &Palette, cx: &App) -> AnyElement {
     h_flex()
         .flex_none()
         .items_center()
         .gap(px(4.0))
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .line_height(px(CAPTION_LH))
         .text_color(p.success)
         .child(icon(IconName::Check).size(px(13.0)).color(p.success))
@@ -446,20 +446,21 @@ fn assist_line(
     runs: &[AssistRun],
     p: &Palette,
     on_link: Option<LinkFn>,
+    cx: &App,
 ) -> AnyElement {
     let mut line = h_flex()
         .w_full()
         .flex_wrap()
         .items_center()
         .gap(px(4.0))
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .line_height(px(CAPTION_LH))
         .text_color(p.fg_muted);
     for run in runs {
         line = match run {
             AssistRun::Text(text) => line.child(div().child(text.clone())),
             AssistRun::Code(code) => line.child(
-                div().font_family(scale::FONT_MONO).role_size(TextRole::Micro).text_color(p.ink).child(code.clone()),
+                div().font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx).text_color(p.ink).child(code.clone()),
             ),
             AssistRun::Link(key, label) => {
                 let handler = on_link.clone();
@@ -506,7 +507,7 @@ pub const OPEN_PAGE_KEY: &str = "open-page";
 
 /// The code block: where to type it, the code (big, mono, centred), and its
 /// two buttons.
-fn device_code_block(id: &ElementId, provider_name: &str, device: &DeviceCode, p: &Palette, on_link: Option<LinkFn>) -> AnyElement {
+fn device_code_block(id: &ElementId, provider_name: &str, device: &DeviceCode, p: &Palette, on_link: Option<LinkFn>, cx: &App) -> AnyElement {
     let press = |key: &'static str| {
         on_link.clone().map(|f| Rc::new(move |w: &mut Window, cx: &mut App| f(key.into(), w, cx)) as ClickFn)
     };
@@ -529,12 +530,12 @@ fn device_code_block(id: &ElementId, provider_name: &str, device: &DeviceCode, p
             div()
                 .w_full()
                 .text_center()
-                .role_size(TextRole::Caption)
+                .role_size(TextRole::Caption, cx)
                 .line_height(px(CAPTION_LH))
                 .text_color(p.fg_muted)
                 .child(SharedString::from(format!("Enter this code at {}", device.place))),
         )
-        .child(super::login::code_line(p, device.code.clone()))
+        .child(super::login::code_line(p, device.code.clone(), cx))
         .child(
             h_flex()
                 .gap(px(BUTTON_GAP))
@@ -698,13 +699,13 @@ impl RenderOnce for ConnectScreen {
             masthead = masthead.child(div().mb(px(4.0)).child(mark));
         }
         masthead = masthead
-            .child(div().text_role(TextRole::Title).text_color(p.ink).child(self.title))
+            .child(div().text_role(TextRole::Title, cx).text_color(p.ink).child(self.title))
             .child(
                 div()
                     .mb(px(8.0))
                     .max_w(px(INTRO_W))
                     .text_center()
-                    .text_role(TextRole::Body)
+                    .text_role(TextRole::Body, cx)
                     .text_color(p.fg_muted)
                     .child(self.intro),
             );
@@ -714,7 +715,7 @@ impl RenderOnce for ConnectScreen {
         // group, so the list reads as one block under the masthead.
         let mut rows_el = v_flex().w_full().border_y_1().border_color(p.line);
         for (n, row) in self.rows.iter().enumerate() {
-            rows_el = rows_el.child(connect_row(&self.id, row, n > 0, &p, on_intent.clone()));
+            rows_el = rows_el.child(connect_row(&self.id, row, n > 0, &p, on_intent.clone(), cx));
         }
 
         let mut column = v_flex()
@@ -731,9 +732,9 @@ impl RenderOnce for ConnectScreen {
                     handler(ConnectIntent::Assist(key), w, cx);
                 }
             });
-            column = column.child(div().w_full().mt(px(6.0)).child(assist_line(&self.id, &self.assist, &p, Some(on_link))));
+            column = column.child(div().w_full().mt(px(6.0)).child(assist_line(&self.id, &self.assist, &p, Some(on_link), cx)));
         }
-        column = column.child(footer(&self.id, self.picker, self.nothing_ready, any_connected, &p, on_intent));
+        column = column.child(footer(&self.id, self.picker, self.nothing_ready, any_connected, &p, on_intent, cx));
 
         div()
             .id(self.id)
@@ -755,12 +756,13 @@ fn footer(
     any_connected: bool,
     p: &Palette,
     on_intent: Option<ConnectHandler>,
+    cx: &App,
 ) -> AnyElement {
     let left: AnyElement = match picker {
-        Some(picker) => default_picker(id, picker, p, on_intent.clone()),
+        Some(picker) => default_picker(id, picker, p, on_intent.clone(), cx),
         None => div()
             .max_w(px(NOTHING_W))
-            .role_size(TextRole::Caption)
+            .role_size(TextRole::Caption, cx)
             .line_height(px(NOTHING_LH))
             .text_color(p.fg_muted)
             .child(nothing_ready)
@@ -805,12 +807,12 @@ pub fn default_provider_picker(
     cx: &App,
 ) -> AnyElement {
     let p = cx.aui().colors;
-    default_picker(&id.into(), picker, &p, Some(Rc::new(on_intent)))
+    default_picker(&id.into(), picker, &p, Some(Rc::new(on_intent)), cx)
 }
 
 /// "New sessions start in [mark Name ⌄]", the menu hanging above the chip
 /// while open.
-fn default_picker(id: &ElementId, picker: DefaultPicker, p: &Palette, on_intent: Option<ConnectHandler>) -> AnyElement {
+fn default_picker(id: &ElementId, picker: DefaultPicker, p: &Palette, on_intent: Option<ConnectHandler>, cx: &App) -> AnyElement {
     let name = provider_display_name(picker.current);
     let toggle = on_intent.clone();
     let chip = h_flex()
@@ -868,7 +870,7 @@ fn default_picker(id: &ElementId, picker: DefaultPicker, p: &Palette, on_intent:
         .items_center()
         .gap(px(6.0))
         .whitespace_nowrap()
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .line_height(px(CAPTION_LH))
         .text_color(p.fg_muted)
         .child("New sessions start in")
@@ -898,6 +900,7 @@ fn connect_row(
     rule: bool,
     p: &Palette,
     on_intent: Option<ConnectHandler>,
+    cx: &App,
 ) -> AnyElement {
     let name = provider_display_name(row.provider);
     let text = v_flex()
@@ -909,25 +912,25 @@ fn connect_row(
                 .min_w(px(0.0))
                 .items_baseline()
                 .gap(px(VERSION_GAP))
-                .child(div().flex_none().text_role(TextRole::Body).text_color(p.ink).child(name.clone()))
+                .child(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child(name.clone()))
                 .children(row.version.clone().map(|version| {
                     div()
                         .min_w(px(0.0))
                         .truncate()
-                        .role_size(TextRole::Caption)
+                        .role_size(TextRole::Caption, cx)
                         .line_height(px(CAPTION_LH))
                         .text_color(p.fg_muted)
                         .child(version)
                 })),
         )
-        .child(status_line((id.clone(), SharedString::from(format!("{}-status", row.id))).into(), &row.status, p));
+        .child(status_line((id.clone(), SharedString::from(format!("{}-status", row.id))).into(), &row.status, p, cx));
 
     let device = row.device.as_ref().map(|device| {
         let on_link = on_intent.clone().map(|handler| {
             Rc::new(move |key: SharedString, w: &mut Window, cx: &mut App| handler(ConnectIntent::Assist(key), w, cx)) as LinkFn
         });
         let block_id: ElementId = (id.clone(), SharedString::from(format!("{}-code", row.id))).into();
-        div().w_full().mt(px(CODE_MT)).child(device_code_block(&block_id, &name, device, p, on_link))
+        div().w_full().mt(px(CODE_MT)).child(device_code_block(&block_id, &name, device, p, on_link, cx))
     });
     let action: Option<AnyElement> = match &row.action {
         Some(def) => {
@@ -940,7 +943,7 @@ fn connect_row(
             });
             Some(action_button((id.clone(), SharedString::from(format!("{}-action", row.id))), &name, def, p, handler))
         }
-        None if row.connected => Some(connected_mark(p)),
+        None if row.connected => Some(connected_mark(p, cx)),
         None => None,
     };
 
@@ -1114,8 +1117,8 @@ impl RenderOnce for ProviderCard {
                 v_flex()
                     .flex_1()
                     .min_w(px(0.0))
-                    .child(div().text_role(TextRole::Body).medium().text_color(p.ink).child(name.clone()))
-                    .child(status_line((self.id.clone(), "status").into(), &data.status, &p)),
+                    .child(div().text_role(TextRole::Body, cx).medium().text_color(p.ink).child(name.clone()))
+                    .child(status_line((self.id.clone(), "status").into(), &data.status, &p, cx)),
             );
         for (n, def) in data.actions.iter().take(3).enumerate() {
             top = top.child(action_button(
@@ -1136,7 +1139,7 @@ impl RenderOnce for ProviderCard {
                     .px(px(CARD_PAD))
                     .pb(px(12.0))
                     .mt(px(-4.0))
-                    .child(assist_line(&self.id, &data.assist, &p, self.on_assist.clone())),
+                    .child(assist_line(&self.id, &data.assist, &p, self.on_assist.clone(), cx)),
             );
         }
 
@@ -1145,12 +1148,12 @@ impl RenderOnce for ProviderCard {
                 div()
                     .px(px(CARD_PAD))
                     .pb(px(CARD_PAD))
-                    .child(device_code_block(&self.id, &name, device, &p, self.on_assist.clone())),
+                    .child(device_code_block(&self.id, &name, device, &p, self.on_assist.clone(), cx)),
             );
         }
 
         if let Some(details) = data.details {
-            card = card.child(details_block(&self.id, &name, &details, &p, report));
+            card = card.child(details_block(&self.id, &name, &details, &p, report, cx));
         }
         card
     }
@@ -1164,6 +1167,7 @@ fn details_block(
     details: &CardDetails,
     p: &Palette,
     report: impl Fn(ProviderAction) -> Option<ClickFn>,
+    cx: &App,
 ) -> AnyElement {
     let toggle = report(ProviderAction::ToggleDetails);
     let chevron = if details.open { IconName::ChevronDown } else { IconName::Chev };
@@ -1172,7 +1176,7 @@ fn details_block(
         .items_center()
         .gap(px(6.0))
         .cursor_pointer()
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .line_height(px(CAPTION_LH))
         .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), p)
         .role(gpui::Role::Button)
@@ -1204,7 +1208,7 @@ fn details_block(
             .truncate()
             .text_color(p.ink);
         let value = if row.mono {
-            value.font_family(scale::FONT_MONO).role_size(TextRole::Micro)
+            value.font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx)
         } else {
             value
         };
@@ -1212,7 +1216,7 @@ fn details_block(
             h_flex()
                 .w_full()
                 .gap(px(KV_GAP_X))
-                .role_size(TextRole::Caption)
+                .role_size(TextRole::Caption, cx)
                 .line_height(px(CAPTION_LH))
                 .child(div().flex_none().w(px(KEY_W)).text_color(p.ink_4).child(row.key.clone()))
                 .child(value.child(row.value.clone())),
@@ -1231,7 +1235,7 @@ fn details_block(
                 .rounded(px(BOX_R))
                 .bg(p.surface_3)
                 .child(div().flex_none().mt(px(2.0)).child(icon(IconName::Alert).size(px(13.0)).color(p.warning)))
-                .child(div().flex_1().min_w(px(0.0)).child(notice_text(&details.notice, p))),
+                .child(div().flex_1().min_w(px(0.0)).child(notice_text(&details.notice, p, cx))),
         );
     }
     if !details.actions.is_empty() {
@@ -1251,7 +1255,7 @@ fn details_block(
 }
 
 /// The advisory box's text: one wrapping paragraph, codes in mono.
-fn notice_text(runs: &[AssistRun], p: &Palette) -> AnyElement {
+fn notice_text(runs: &[AssistRun], p: &Palette, cx: &App) -> AnyElement {
     let mut text = String::new();
     let mut highlights = Vec::new();
     for run in runs {
@@ -1266,7 +1270,7 @@ fn notice_text(runs: &[AssistRun], p: &Palette) -> AnyElement {
         }
     }
     div()
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .line_height(px(CAPTION_LH))
         .text_color(p.fg_muted)
         .child(gpui::StyledText::new(text).with_highlights(highlights))
@@ -1337,7 +1341,7 @@ impl RenderOnce for SignedOutBanner {
                 div()
                     .flex_1()
                     .min_w(px(0.0))
-                    .text_role(TextRole::Body)
+                    .text_role(TextRole::Body, cx)
                     .text_color(p.ink)
                     .child(self.text),
             )
@@ -1480,7 +1484,7 @@ impl RenderOnce for UsageCard {
             provider_mark(self.provider).size(px(16.0)),
         ).child(
             div()
-                .role_size(TextRole::Body)
+                .role_size(TextRole::Body, cx)
                 .text_color(p.ink)
                 .medium()
                 .child(name),
@@ -1488,7 +1492,7 @@ impl RenderOnce for UsageCard {
         if let Some(plan) = self.plan {
             head = head.child(
                 div()
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child(plan),
             );
@@ -1509,7 +1513,7 @@ impl RenderOnce for UsageCard {
             let empty = self.note.unwrap_or_else(|| SharedString::from("Not reported yet"));
             card = card.child(
                 div()
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child(empty),
             );
@@ -1521,13 +1525,13 @@ impl RenderOnce for UsageCard {
                 v_flex().gap(px(2.0)).w_full().child(
                     h_flex().w_full().items_baseline().justify_between().gap(px(USAGE_GAP)).child(
                         div()
-                            .role_size(TextRole::Micro)
+                            .role_size(TextRole::Micro, cx)
                             .text_color(p.fg_muted)
                             .child(window.label.clone()),
                     ).child(
                         div()
                             .font_family(scale::FONT_MONO)
-                            .role_size(TextRole::Micro)
+                            .role_size(TextRole::Micro, cx)
                             .text_color(bar_ink)
                             .child(format!("{}%", (used * 100.0).round())),
                     ),
@@ -1547,7 +1551,7 @@ impl RenderOnce for UsageCard {
                         ),
                 ).child(
                     div()
-                        .role_size(TextRole::Micro)
+                        .role_size(TextRole::Micro, cx)
                         .text_color(p.fg_muted)
                         .child(format!("resets in {}", window.resets_at_text)),
                 ),
@@ -1556,7 +1560,7 @@ impl RenderOnce for UsageCard {
         if let Some(as_of) = self.as_of {
             card = card.child(
                 div()
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child(format!("as of {as_of}")),
             );

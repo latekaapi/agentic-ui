@@ -233,7 +233,7 @@ impl RenderOnce for ToolGroup {
                 .px(px(PREVIEW_PAD_X))
                 .pb(px(PREVIEW_PAD_BOTTOM))
                 .gap(px(PREVIEW_GAP))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted);
             for (index, call) in self.group.calls.iter().take(GROUP_PREVIEW).enumerate() {
                 let glyph: gpui::AnyElement = match call.status {
@@ -251,7 +251,7 @@ impl RenderOnce for ToolGroup {
                         .gap(px(HEADER_GAP))
                         .child(glyph)
                         .child(div().whitespace_nowrap().child(call.verb.clone()))
-                        .child(div().flex_1().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(one_line(&call.target))),
+                        .child(div().flex_1().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).child(one_line(&call.target))),
                 );
             }
             let hidden = preview_hidden(count);

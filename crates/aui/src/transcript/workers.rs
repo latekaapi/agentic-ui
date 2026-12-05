@@ -178,17 +178,17 @@ impl RenderOnce for WorkersBlock {
                     .items_center()
                     .when(i > 0, |d| d.border_t_1().border_color(p.line))
                     .child(dot(row.state.color(&p)))
-                    .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body).text_color(p.fg).child(row.title.clone()))
-                    .child(div().flex_none().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(row.provider.clone()))
-                    .child(div().flex_none().role_in(TextRole::Caption, cx).text_color(row.state.color(&p)).child(row.state.word()))
-                    .child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(row.elapsed.clone()))
+                    .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
+                    .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(row.provider.clone()))
+                    .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(row.state.color(&p)).child(row.state.word()))
+                    .child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(row.elapsed.clone()))
                     .child(open),
             );
         }
         let handler = self.on_action.clone();
         transcript_card(self.id.clone(), self.open)
-            .header(div().flex_none().role_in(TextRole::Body, cx).text_color(p.ink).child(if count == 1 { "1 worker".to_string() } else { format!("{count} workers") }))
-            .header(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(headline))
+            .header(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child(if count == 1 { "1 worker".to_string() } else { format!("{count} workers") }))
+            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(headline))
             .body(body)
             .on_toggle(move |_, w, cx| {
                 if let Some(h) = handler.as_ref() {
@@ -294,8 +294,8 @@ impl RenderOnce for CriteriaCard {
             let mut block = v_flex().w_full().gap(px(scale::SP_1)).child(
                 h_flex()
                     .gap(px(scale::SP_2))
-                    .child(div().role_in(TextRole::Body, cx).text_color(p.ink).child(task.title.clone()))
-                    .child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(task.provider.clone())),
+                    .child(div().text_role(TextRole::Body, cx).text_color(p.ink).child(task.title.clone()))
+                    .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(task.provider.clone())),
             );
             for line in &task.lines {
                 block = block.child(
@@ -305,9 +305,9 @@ impl RenderOnce for CriteriaCard {
                         .items_center()
                         .pl(px(scale::SP_3))
                         .child(dot(line.state.color(&p)))
-                        .child(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
-                        .child(div().flex_none().role_in(TextRole::Caption, cx).text_color(line.state.color(&p)).child(line.state.word()))
-                        .child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(line.proof_words())),
+                        .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
+                        .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(line.state.color(&p)).child(line.state.word()))
+                        .child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(line.proof_words())),
                 );
             }
             body = body.child(block);
@@ -315,8 +315,8 @@ impl RenderOnce for CriteriaCard {
         transcript_card(self.id.clone(), true)
             .chevron(false)
             .hover_tint(false)
-            .header(div().flex_none().role_in(TextRole::Body, cx).text_color(p.ink).child("Delegated work"))
-            .header(div().flex_1().min_w(px(0.0)).truncate().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(headline))
+            .header(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child("Delegated work"))
+            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(headline))
             .body(body)
     }
 }

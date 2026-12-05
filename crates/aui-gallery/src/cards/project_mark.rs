@@ -20,14 +20,14 @@ const MARK_GAP: f32 = 8.0;
 const ROW_GAP: f32 = 16.0;
 
 /// One size row: its caption and the eight marks.
-fn size_row(p: Palette, size: f32, caption: &'static str) -> impl IntoElement {
+fn size_row(p: Palette, size: f32, caption: &'static str, cx: &App) -> impl IntoElement {
     let mut marks = h_flex().gap(px(MARK_GAP));
     for (i, initial) in INITIALS.into_iter().enumerate() {
         marks = marks.child(project_mark(initial, p.label(i as u8)).size(px(size)));
     }
     v_flex()
         .gap(px(MARK_GAP))
-        .child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(caption))
+        .child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(caption))
         .child(marks)
 }
 
@@ -36,13 +36,13 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     let mut col = v_flex().gap(px(ROW_GAP));
     for (size, caption) in SIZES {
-        col = col.child(size_row(p, size, caption));
+        col = col.child(size_row(p, size, caption, cx));
     }
     col.child(
         div()
             .mt(px(ROW_GAP))
             .max_w(px(632.0))
-            .text_role(TextRole::Caption)
+            .text_role(TextRole::Caption, cx)
             .text_color(cx.aui().colors.fg_muted)
             .child(
                 "One shape identifies a project everywhere: the header switcher, the group rows, the palette and the rail all draw this mark. \

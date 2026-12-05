@@ -15,11 +15,11 @@ const WRAP_GAP: f32 = 18.0;
 const TITLE_GAP: f32 = 8.0;
 
 /// One labelled card.
-fn column(p: &Palette, title: &'static str, card: FolderDropCard) -> impl IntoElement {
+fn column(p: &Palette, title: &'static str, card: FolderDropCard, cx: &App) -> impl IntoElement {
     v_flex()
         .flex_none()
         .w(px(COLUMN_W))
-        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child(title))
+        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(title))
         .child(card)
 }
 
@@ -30,11 +30,12 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .w_full()
         .items_start()
         .gap(px(WRAP_GAP))
-        .child(column(&p, "At rest", folder_drop_card("folder-drop-rest")))
+        .child(column(&p, "At rest", folder_drop_card("folder-drop-rest"), cx))
         .child(column(
             &p,
             "Drag over · ⌘⇧O to choose",
             folder_drop_card("folder-drop-drag").key("⌘⇧O").dragging(true),
+            cx,
         ))
         .into_any_element()
 }

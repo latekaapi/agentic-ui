@@ -252,7 +252,7 @@ impl Login {
 
 /// The one action-row pattern: the hint on the left, a spacer, then the
 /// buttons with the primary at the far right. Buttons never wrap.
-fn action_row(p: &Palette, hint: Option<SharedString>, buttons: Vec<gpui::AnyElement>) -> impl IntoElement {
+fn action_row(p: &Palette, hint: Option<SharedString>, buttons: Vec<gpui::AnyElement>, cx: &App) -> impl IntoElement {
     h_flex()
         .w_full()
         .items_center()
@@ -262,7 +262,7 @@ fn action_row(p: &Palette, hint: Option<SharedString>, buttons: Vec<gpui::AnyEle
                 .flex_1()
                 .min_w(px(0.0))
                 .truncate()
-                .ui(TextRole::Micro)
+                .ui(TextRole::Micro, cx)
                 .text_color(p.fg_muted)
                 .child(hint.unwrap_or_default()),
         )
@@ -300,12 +300,12 @@ fn submit_action(id: &ElementId, on_intent: &Option<IntentHandler>, can_submit: 
 }
 
 /// A spinner and one muted line: "Starting sign-in…", "Waiting for you…".
-fn status_row(id: ElementId, p: &Palette, text: impl Into<SharedString>) -> impl IntoElement {
+fn status_row(id: ElementId, p: &Palette, text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
     h_flex()
         .w_full()
         .items_center()
         .gap(px(STATUS_GAP))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .child(spinner(id))
         .child(div().flex_1().min_w(px(0.0)).child(text.into()))
@@ -319,7 +319,7 @@ impl RenderOnce for Login {
         // out, and the buttons borrow the id and the intent handler.
         let Login { id, state, subtitle, provider, api_key_field, timing, sheet, on_intent, .. } = self;
         let size = if sheet { ButtonSize::Row } else { ButtonSize::Md };
-        let (blocks, buttons) = state_content(&id, &p, state, api_key_field, &on_intent, sheet, size);
+        let (blocks, buttons) = state_content(&id, &p, state, api_key_field, &on_intent, sheet, size, cx);
 
         if sheet {
             let mut frame = crate::screens::sheet_frame(id.clone(), provider, headline)
@@ -348,12 +348,12 @@ impl RenderOnce for Login {
             // (docs/83 §1 rule 3).
             .bg(p.surface_2)
             .text_color(p.ink)
-            .child(masthead(&p, provider, headline, subtitle))
+            .child(masthead(&p, provider, headline, subtitle, cx))
             .children(blocks);
         if !buttons.is_empty() {
-            card = card.child(action_row(&p, None, buttons));
+            card = card.child(action_row(&p, None, buttons, cx));
         }
-        div().size_full().flex().items_center().justify_center().bg(p.bg).text_role(TextRole::Body).child(card).into_any_element()
+        div().size_full().flex().items_center().justify_center().bg(p.bg).text_role(TextRole::Body, cx).child(card).into_any_element()
     }
 }
 
@@ -368,6 +368,7 @@ fn state_content(
     on_intent: &Option<IntentHandler>,
     sheet: bool,
     size: ButtonSize,
+    cx: &App,
 ) -> (Vec<AnyElement>, Vec<AnyElement>) {
     let mut blocks: Vec<AnyElement> = Vec::new();
     let mut buttons: Vec<AnyElement> = Vec::new();
@@ -385,7 +386,7 @@ fn state_content(
                 blocks.push(
                     div()
                         .w_full()
-                        .role_size(TextRole::Body)
+                        .role_size(TextRole::Body, cx)
                         .line_height(px(21.0))
                         .text_color(p.ink)
                         .child(gpui::StyledText::new(text.clone()).with_highlights(vec![(first.len()..text.len(), muted)]))
@@ -395,7 +396,7 @@ fn state_content(
                 blocks.push(
                     div()
                         .w_full()
-                        .ui(TextRole::Caption)
+                        .ui(TextRole::Caption, cx)
                         .text_center()
                         .text_color(p.fg_muted)
                         .child("A Meta account draws on your Muse subscription. An API key bills usage to that key.")
@@ -406,40 +407,40 @@ fn state_content(
             buttons.push(act("account", "Continue with Meta account", LoginIntent::StartAccount, true));
         }
         LoginState::Starting => {
-            blocks.push(status_row((id.clone(), "starting").into(), p, "Starting sign-in…").into_any_element());
+            blocks.push(status_row((id.clone(), "starting").into(), p, "Starting sign-in…", cx).into_any_element());
             buttons.push(act("cancel", "Cancel", LoginIntent::Cancel, false));
         }
         LoginState::Device { url, code, expires, waiting } => {
-            blocks.push(url_row(id, p, url, on_intent.clone()).into_any_element());
-            blocks.push(code_line(p, code).into_any_element());
+            blocks.push(url_row(id, p, url, on_intent.clone(), cx).into_any_element());
+            blocks.push(code_line(p, code, cx).into_any_element());
             if waiting {
-                blocks.push(status_row((id.clone(), "waiting").into(), p, "Waiting for you to finish in the browser…").into_any_element());
+                blocks.push(status_row((id.clone(), "waiting").into(), p, "Waiting for you to finish in the browser…", cx).into_any_element());
             }
             let hint: SharedString = expires.unwrap_or_else(|| "Approve the request in your browser, then come back here.".into());
-            blocks.push(div().w_full().ui(TextRole::Caption).text_color(p.fg_muted).child(hint).into_any_element());
+            blocks.push(div().w_full().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(hint).into_any_element());
             buttons.push(act("cancel", "Cancel", LoginIntent::Cancel, false));
             buttons.push(act("copy-code", "Copy code", LoginIntent::CopyCode, false));
             buttons.push(act("open", "Open in browser", LoginIntent::OpenBrowser, true));
         }
         LoginState::ApiKey { can_submit, error } => {
-            blocks.push(div().w_full().ui(TextRole::Micro).text_color(p.fg_muted).child("Meta API key").into_any_element());
+            blocks.push(div().w_full().ui(TextRole::Micro, cx).text_color(p.fg_muted).child("Meta API key").into_any_element());
             blocks.push(api_key_slot(api_key_field));
             blocks.push(
                 div()
                     .w_full()
-                    .ui(TextRole::Micro)
+                    .ui(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child("Saved by the muse CLI to ~/.config/muse/auth.json. Never logged.")
                     .into_any_element(),
             );
             if let Some(error) = error {
-                blocks.push(error_box(p, error).into_any_element());
+                blocks.push(error_box(p, error, cx).into_any_element());
             }
             buttons.push(act("back", "Back", LoginIntent::Back, false));
             buttons.push(submit_action(id, on_intent, can_submit, size).into_any_element());
         }
         LoginState::Validating => {
-            blocks.push(status_row((id.clone(), "validating").into(), p, "Checking the key…").into_any_element());
+            blocks.push(status_row((id.clone(), "validating").into(), p, "Checking the key…", cx).into_any_element());
         }
         LoginState::Success => {
             blocks.push(
@@ -447,7 +448,7 @@ fn state_content(
                     .w_full()
                     .items_center()
                     .gap(px(STATUS_GAP))
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .text_color(p.success)
                     .child(glyph_ok())
                     .child(div().flex_1().min_w(px(0.0)).child("Signed in."))
@@ -455,7 +456,7 @@ fn state_content(
             );
         }
         LoginState::Error { message, method: _ } => {
-            blocks.push(error_box(p, message).into_any_element());
+            blocks.push(error_box(p, message, cx).into_any_element());
             buttons.push(act("choose", "Choose another way", LoginIntent::ChooseAnother, false));
             buttons.push(act("retry", "Try again", LoginIntent::Retry, true));
         }
@@ -464,7 +465,7 @@ fn state_content(
 }
 
 /// The product mark, the headline and the muted subtitle, all centred.
-fn masthead(p: &Palette, provider: Provider, headline: SharedString, subtitle: Option<SharedString>) -> impl IntoElement {
+fn masthead(p: &Palette, provider: Provider, headline: SharedString, subtitle: Option<SharedString>, cx: &App) -> impl IntoElement {
     let mut column = v_flex()
         .w_full()
         .items_center()
@@ -472,8 +473,8 @@ fn masthead(p: &Palette, provider: Provider, headline: SharedString, subtitle: O
         .child(provider_mark(provider).size(px(MARK)))
         .child(
             div()
-                .text_role(TextRole::Title)
-                .role_size(TextRole::Title)
+                .text_role(TextRole::Title, cx)
+                .role_size(TextRole::Title, cx)
                 .text_color(p.ink)
                 .child(headline),
         );
@@ -481,7 +482,7 @@ fn masthead(p: &Palette, provider: Provider, headline: SharedString, subtitle: O
         column = column.child(
             div()
                 .w_full()
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_center()
                 .text_color(p.fg_muted)
                 .child(subtitle),
@@ -493,7 +494,7 @@ fn masthead(p: &Palette, provider: Provider, headline: SharedString, subtitle: O
 /// The verification URL as a full-width mono line on surface-2, with a globe
 /// button that opens it. The glyph names what the button does, so the row's
 /// affordance is never confused with the code's "Copy code".
-fn url_row(id: &ElementId, p: &Palette, url: SharedString, on_intent: Option<IntentHandler>) -> impl IntoElement {
+fn url_row(id: &ElementId, p: &Palette, url: SharedString, on_intent: Option<IntentHandler>, cx: &App) -> impl IntoElement {
     let mut open = icon_button((id.clone(), "open-url"), IconName::Globe).ghost().sm();
     if let Some(handler) = on_intent {
         open = open.on_click(move |_, w, cx| handler(LoginIntent::OpenBrowser, w, cx));
@@ -509,7 +510,7 @@ fn url_row(id: &ElementId, p: &Palette, url: SharedString, on_intent: Option<Int
         .border_1()
         .border_color(p.line)
         .bg(p.surface_2)
-        .mono(TextRole::Caption)
+        .mono(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .child(div().flex_1().min_w(px(0.0)).truncate().child(url))
         .child(open)
@@ -518,11 +519,11 @@ fn url_row(id: &ElementId, p: &Palette, url: SharedString, on_intent: Option<Int
 /// The device code: big, mono, 600, centred. gpui has no letter-spacing, so
 /// size is what makes it read as something to copy out. The provider rows'
 /// device code is this too.
-pub(super) fn code_line(p: &Palette, code: SharedString) -> impl IntoElement {
+pub(super) fn code_line(p: &Palette, code: SharedString, cx: &App) -> impl IntoElement {
     div()
         .w_full()
         .py(px(CODE_PAD_Y))
-        .mono(TextRole::H1)
+        .mono(TextRole::H1, cx)
         .semibold()
         .text_center()
         .text_color(p.ink)
@@ -531,7 +532,7 @@ pub(super) fn code_line(p: &Palette, code: SharedString) -> impl IntoElement {
 
 /// The failure message in the danger ink, inside the attention border: a plain
 /// 1 px line in the status colour, no glow.
-fn error_box(p: &Palette, message: SharedString) -> impl IntoElement {
+fn error_box(p: &Palette, message: SharedString, cx: &App) -> impl IntoElement {
     div()
         .w_full()
         .py(px(ERROR_PAD_Y))
@@ -539,7 +540,7 @@ fn error_box(p: &Palette, message: SharedString) -> impl IntoElement {
         .rounded(px(scale::R_SM))
         .border_1()
         .border_color(p.attention_border(p.danger))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.danger)
         .child(message)
 }

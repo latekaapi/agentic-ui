@@ -10,7 +10,7 @@ use crate::{
     fonts::load_fonts,
     generated::{dark, durations, light, scale, springs, Palette},
     kit_theme::{theme_set_json, KIT_THEME_DARK, KIT_THEME_LIGHT},
-    styled::{set_active_type, TextRole, TextSize},
+    styled::{TextRole, TextSize},
 };
 
 /// Which of the two first-class themes is active. The harness defaults to
@@ -272,9 +272,8 @@ impl AuiTheme {
         }
     }
 
-    /// Mirrors the density and text size for [`TextRole`] and pushes the
-    /// active Body and Mono sizes into gpui-kit, whose `Root` sets the window
-    /// rem from them. aui and its hosts size no text in rems (every size is a
+    /// Pushes the active Body and Mono sizes into gpui-kit, whose `Root`
+    /// sets the window rem from them. aui and its hosts size no text in rems (every size is a
     /// role in absolute px), so the rem reaches only gpui-kit's own widgets
     /// — inputs and editors — and keeps them on the active Body size.
     fn push_type_sizes(cx: &mut App) {
@@ -282,7 +281,6 @@ impl AuiTheme {
             let this = cx.global::<AuiTheme>();
             (this.density, this.text_size)
         };
-        set_active_type(density, text_size);
         {
             let theme = Theme::global_mut(cx);
             theme.font_size = gpui::px(TextRole::Body.spec_in(density, text_size).size);

@@ -93,7 +93,7 @@ impl RenderOnce for QueueRow {
         h_flex()
             .id(id.clone())
             .w_full()
-            .h(aui_tokens::Metrics::active().control)
+            .h(cx.aui().metrics.control)
             .gap(px(ROW_GAP))
             .pl(px(ROW_PAD))
             .pr(px(6.0))
@@ -102,7 +102,7 @@ impl RenderOnce for QueueRow {
             .bg(crate::util::raised_lit(&p, p.surface_2))
             .border_1()
             .border_color(p.line)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.ink)
             .child(
                 div()
@@ -113,7 +113,7 @@ impl RenderOnce for QueueRow {
                     .items_center()
                     .rounded_full()
                     .bg(p.selected_overlay())
-                    .mono(TextRole::Micro)
+                    .mono(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child(if self.editing { "editing" } else { "queued" }),
             )
@@ -192,7 +192,7 @@ impl RenderOnce for SuggestionChips {
                 .rounded_full()
                 .border_1()
                 .paint_states(StatePaint::new().on(p.surface_1).tint(false).edge(p.line, p.line_strong).ink(p.fg_muted, p.ink), &p)
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .opacity(style.opacity)
                 .cursor_pointer();
             if i == 0 && self.sparkle_first {

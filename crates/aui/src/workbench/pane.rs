@@ -169,7 +169,7 @@ impl RenderOnce for PaneTabs {
                 .items_center()
                 .rounded(px(scale::R_8))
                 .paint_states(StatePaint::new().selected(tab.active).ink(if tab.active { p.fg } else { p.fg_muted }, p.fg), &p)
-                .text_role(TextRole::Body)
+                .text_role(TextRole::Body, cx)
                 .whitespace_nowrap()
                 .cursor_pointer()
                 .role(gpui::Role::Tab)
@@ -380,7 +380,7 @@ impl RenderOnce for PushedRow {
             .whitespace_nowrap()
             .text_ellipsis()
             .when(!has_back, |d| d.pl(px(TAB_PAD_X - PUSHED_PAD)))
-            .text_role(TextRole::Caption)
+            .text_role(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .child(self.title);
         pane_subheader(cx)
@@ -458,9 +458,9 @@ impl RenderOnce for StateBlock {
             .justify_center()
             .font_family(scale::FONT_UI)
             .child(tile)
-            .child(div().role_size(TextRole::Body).font_weight(FontWeight::SEMIBOLD).text_color(p.fg).text_center().child(self.title));
+            .child(div().role_size(TextRole::Body, cx).font_weight(FontWeight::SEMIBOLD).text_color(p.fg).text_center().child(self.title));
         if let Some(line) = self.line {
-            col = col.child(div().max_w(px(260.0)).role_size(TextRole::Body).line_height(px(18.0)).text_color(p.fg_muted).text_center().child(line));
+            col = col.child(div().max_w(px(260.0)).role_size(TextRole::Body, cx).line_height(px(18.0)).text_color(p.fg_muted).text_center().child(line));
         }
         if let Some(action) = self.action {
             col = col.child(div().mt(px(8.0)).child(action));
@@ -488,7 +488,7 @@ pub fn secondary_action(id: impl Into<ElementId>, label: impl Into<SharedString>
         .border_1()
         .border_color(p.line)
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .text_color(p.fg)
         .whitespace_nowrap()
         .paint_states(StatePaint::new().on(p.surface_4), &p)
@@ -723,11 +723,11 @@ pub fn filter_bar(
                 .border_1()
                 .border_color(field_border(focused, cx))
                 .font_family(scale::FONT_UI)
-                .role_size(TextRole::Body)
+                .role_size(TextRole::Body, cx)
                 .text_color(p.fg)
                 .child(icon(IconName::Search).size(px(12.0)).color(p.fg_muted))
                 .child(crate::a11y_text::a11y_text_input((id.clone(), "input"), "Filter files", state, cx).flex_1().min_w(px(0.0)))
-                .when_some(count, |d, c| d.child(div().flex_none().font_family(scale::FONT_MONO).role_size(TextRole::Caption).text_color(p.ink_4).child(c))),
+                .when_some(count, |d, c| d.child(div().flex_none().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(p.ink_4).child(c))),
         )
         .child(div().w(px(1.0)).h(px(16.0)).mx(px(4.0)).flex_none().bg(p.line))
         .child(icon_button((id, "close"), IconName::X).ghost().icon_size(px(12.0)).accessibility_label("Close the filter").on_click(move |e, w, cx| on_close(e, w, cx)))

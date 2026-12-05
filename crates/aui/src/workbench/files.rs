@@ -419,7 +419,7 @@ fn tree_row(id: impl Into<ElementId>, node: FileNode, ring: bool, window: &mut W
             .id(id)
             .w_full()
             .p(px(8.0))
-            .text_role(TextRole::Caption)
+            .text_role(TextRole::Caption, cx)
             .text_color(p.ink_4)
             .child(node.name)
             .into_any_element();
@@ -438,7 +438,7 @@ fn tree_row(id: impl Into<ElementId>, node: FileNode, ring: bool, window: &mut W
         .whitespace_nowrap()
         .cursor_pointer()
         // The sidebar's own row size, so the two lists read as one scale.
-        .text_role(TextRole::Body)
+        .text_role(TextRole::Body, cx)
         .text_color(if node.ignored { p.ink_4 } else { p.fg })
         .role(gpui::Role::TreeItem)
         .aria_label(match node.badge {
@@ -473,7 +473,7 @@ fn tree_row(id: impl Into<ElementId>, node: FileNode, ring: bool, window: &mut W
                 .w(px(BADGE_W))
                 .flex_none()
                 .text_center()
-                .text_role(TextRole::Micro)
+                .text_role(TextRole::Micro, cx)
                 .text_color(badge.color(&p))
                 .child(badge.letter()),
         );

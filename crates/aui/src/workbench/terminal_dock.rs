@@ -242,7 +242,7 @@ impl RenderOnce for TerminalTabs {
                 .px(px(TAB_PAD))
                 .paint_states(StatePaint::new().tint(false).ink(if active { p.ink } else { p.fg_muted }, p.ink), &p)
                 .hover_group()
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .whitespace_nowrap()
                 .cursor_pointer()
                 .when(active, |d| d.bg(p.term_bg))
@@ -433,7 +433,7 @@ impl RenderOnce for TerminalDock {
             .border_color(p.line_region)
             .child(div().flex_1().min_w(px(0.0)).flex().child(self.header));
         if let Some(hint) = self.hint {
-            header = header.child(div().flex_none().ui(TextRole::Caption).text_color(p.fg_muted).whitespace_nowrap().child(hint));
+            header = header.child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.fg_muted).whitespace_nowrap().child(hint));
         }
         header = header.child(maximize).child(dismiss);
 
@@ -446,7 +446,7 @@ impl RenderOnce for TerminalDock {
                     .items_center()
                     .justify_center()
                     .gap(px(scale::SP_4))
-                    .child(div().ui(TextRole::Body).text_color(p.fg_muted).child("No terminal yet"));
+                    .child(div().ui(TextRole::Body, cx).text_color(p.fg_muted).child("No terminal yet"));
                 let mut new = button((id.clone(), "new-terminal"), "New terminal");
                 if let Some(f) = self.on_action.clone() {
                     new = new.on_click(move |_, w, cx| f(TerminalDockAction::NewTerminal, w, cx));

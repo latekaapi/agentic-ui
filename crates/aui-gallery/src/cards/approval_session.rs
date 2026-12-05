@@ -53,7 +53,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(card("session-session", ApprovalState::AllowedForSession { exit_code: 0, duration_ms: 4_100 }))
         .child(
             div()
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("A This session press settles as \u{201c}Allowed for this session\u{201d}: the same quiet row as Allowed once, with words that say the like of it will not ask again until the session ends."),
         )

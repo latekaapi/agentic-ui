@@ -44,11 +44,11 @@ pub fn changes_caption(id: impl Into<ElementId>, label: impl Into<SharedString>,
         .px(px(8.0))
         .pb(px(6.0))
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .line_height(px(18.0))
         .text_color(p.fg_muted)
         .child(label)
-        .when_some(count, |d, n| d.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption).text_color(p.ink_4).child(n.to_string())))
+        .when_some(count, |d, n| d.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(p.ink_4).child(n.to_string())))
 }
 
 // ─────────────────────────────────────────────────────────────── change rows
@@ -167,7 +167,7 @@ impl RenderOnce for ChangeRow {
         if let Some(note) = &self.note {
             label.push_str(&format!(", {note}"));
         }
-        let mut counts = h_flex().flex_none().gap(px(6.0)).font_family(scale::FONT_MONO).role_size(TextRole::Caption);
+        let mut counts = h_flex().flex_none().gap(px(6.0)).font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx);
         if self.change.added > 0 {
             counts = counts.child(div().text_color(p.success).child(format!("+{}", self.change.added)));
         }
@@ -186,7 +186,7 @@ impl RenderOnce for ChangeRow {
             .whitespace_nowrap()
             .cursor_pointer()
             .font_family(scale::FONT_UI)
-            .role_size(TextRole::Body)
+            .role_size(TextRole::Body, cx)
             .text_color(p.fg)
             .role(gpui::Role::Button)
             .aria_label(label)
@@ -202,11 +202,11 @@ impl RenderOnce for ChangeRow {
                     .justify_center()
                     .child(icon(IconName::Chev).size(px(12.0)).color(p.fg_muted).rotate(radians(turn * std::f32::consts::FRAC_PI_2))),
             )
-            .child(div().w(px(12.0)).flex_none().text_center().text_role(TextRole::Micro).text_color(letter_color).child(letter))
+            .child(div().w(px(12.0)).flex_none().text_center().text_role(TextRole::Micro, cx).text_color(letter_color).child(letter))
             .child(div().flex_none().child(name.clone()))
-            .when(show_folder, |d| d.child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().role_size(TextRole::Body).text_color(p.fg_muted).child(folder)))
+            .when(show_folder, |d| d.child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().role_size(TextRole::Body, cx).text_color(p.fg_muted).child(folder)))
             .child(div().flex_1().min_w(px(0.0)))
-            .when_some(self.note.clone(), |d, note| d.child(div().flex_none().role_size(TextRole::Caption).text_color(p.fg_muted).child(note)))
+            .when_some(self.note.clone(), |d, note| d.child(div().flex_none().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(note)))
             .child(counts);
         // The hover tray: over the row's end, shown while the row is hovered,
         // on the row's lit fill (the list's hover overlay on the pane's
@@ -487,7 +487,7 @@ impl RenderOnce for DiffBody {
             .mb(px(6.0))
             .overflow_hidden()
             .font_family(scale::FONT_MONO)
-            .role_size(TextRole::Caption)
+            .role_size(TextRole::Caption, cx)
             .line_height(px(20.0));
         // One gutter, 36 wide (8 of it before the sign); wider when the
         // numbers need it (Geist Mono 12.1 runs ~8 px a digit).
@@ -553,7 +553,7 @@ impl RenderOnce for DiffBody {
                             .role(gpui::Role::Button)
                             .aria_label(format!("Show {n} unchanged lines"))
                             .font_family(scale::FONT_UI)
-                            .role_size(TextRole::Body)
+                            .role_size(TextRole::Body, cx)
                             .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.fg), &p)
                             .child(icon(IconName::ChevronDown).size(px(11.0)))
                             .child(format!("{n} unchanged line{}", if n == 1 { "" } else { "s" }))
@@ -584,10 +584,10 @@ pub fn gutter_width(widest: u32) -> f32 {
 /// the pointer over the diff lights nothing. Owner 2026-10-21: as one item
 /// (the old `change_with_diff`) the hover pill covered the row and every
 /// hunk, and its tint washed out the hunk headers that divide them.
-pub fn diff_fold(id: impl Into<ElementId>, open: bool, body: impl FnOnce() -> AnyElement, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+pub fn diff_fold(id: impl Into<ElementId>, open: bool, body: impl FnOnce(&App) -> AnyElement, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let id: ElementId = id.into();
     let opacity = collapse_fluid_opacity((id.clone(), "fade"), open, window, cx);
-    let child = div().opacity(opacity).child(body()).into_any_element();
+    let child = div().opacity(opacity).child(body(cx)).into_any_element();
     let (reveal, progress) = collapse_fluid((id, "fold"), open, child, window, cx);
     (open || progress > 0.001).then(|| div().w_full().child(reveal).into_any_element())
 }
@@ -613,7 +613,7 @@ pub fn primary_action(id: impl Into<ElementId>, label: impl Into<SharedString>, 
         .rounded(px(6.0))
         .paint_states(StatePaint::new().on(p.accent).ink(ink, ink).disabled(disabled || busy), &p)
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .font_weight(FontWeight::SEMIBOLD)
         .whitespace_nowrap()
         .when(disabled || busy, |d| d.opacity(0.45))
@@ -640,7 +640,7 @@ pub fn text_action(id: impl Into<ElementId>, label: impl Into<SharedString>, gly
         .items_center()
         .rounded(px(6.0))
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .whitespace_nowrap()
         .paint_states(StatePaint::new().ink(p.fg_muted, p.fg), &p)
         .when_some(glyph, |d, g| d.child(icon(g).size(px(12.0))))
@@ -658,7 +658,7 @@ pub fn branch_label(branch: &str, suffix: Option<SharedString>, cx: &App) -> gpu
         .items_center()
         .whitespace_nowrap()
         .font_family(scale::FONT_MONO)
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .child(icon(IconName::Branch).size(px(12.0)).color(p.fg_muted))
         .child(branch.to_string())
@@ -704,7 +704,7 @@ pub fn commit_message_view(id: impl Into<ElementId>, message: &str, cx: &App) ->
         .px(px(4.0))
         .py(px(2.0))
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .line_height(px(22.0))
         .map(|d| {
             if first.is_empty() && rest.is_none() {
@@ -734,7 +734,7 @@ pub fn hook_failed_note(id: impl Into<ElementId>, title: impl Into<SharedString>
         .border_1()
         .border_color(p.attention_border(p.danger))
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .child(
             h_flex()
                 .gap(px(8.0))
@@ -747,7 +747,7 @@ pub fn hook_failed_note(id: impl Into<ElementId>, title: impl Into<SharedString>
         .child(
             v_flex()
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Caption)
+                .role_size(TextRole::Caption, cx)
                 .line_height(px(18.0))
                 .text_color(p.fg_muted)
                 .children(lines.iter().take(4).map(|l| div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(l.clone()))),
@@ -806,7 +806,7 @@ pub fn pr_card(
         .gap(px(8.0))
         .items_center()
         .whitespace_nowrap()
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .text_color(p.fg_muted)
         .child(div().size(px(8.0)).flex_none().rounded_full().bg(state.dot(&p)))
         .child(state.label());
@@ -830,14 +830,14 @@ pub fn pr_card(
         .border_1()
         .border_color(p.line)
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .child(
             h_flex()
                 .gap(px(8.0))
                 .items_center()
                 .child(icon(IconName::PullRequest).size(px(14.0)).color(p.success))
                 .child(div().min_w(px(0.0)).flex_1().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(FontWeight::SEMIBOLD).text_color(p.fg).child(title.into()))
-                .child(div().flex_none().font_family(scale::FONT_MONO).role_size(TextRole::Caption).text_color(p.ink_4).child(format!("#{number}"))),
+                .child(div().flex_none().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(p.ink_4).child(format!("#{number}"))),
         )
         .child(meta)
 }
@@ -859,7 +859,7 @@ pub fn form_field(label: impl Into<SharedString>, control: impl IntoElement, cx:
     let p = cx.aui().colors;
     v_flex()
         .gap(px(6.0))
-        .child(div().font_family(scale::FONT_UI).role_size(TextRole::Body).text_color(p.fg_muted).child(label.into()))
+        .child(div().font_family(scale::FONT_UI).role_size(TextRole::Body, cx).text_color(p.fg_muted).child(label.into()))
         .child(control)
 }
 
@@ -883,7 +883,7 @@ pub fn base_picker(id: impl Into<ElementId>, base: impl Into<SharedString>, cx: 
         .border_1()
         .border_color(p.line)
         .font_family(scale::FONT_MONO)
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .text_color(p.fg)
         .child(base)
         .child(icon(IconName::ChevronDown).size(px(12.0)).color(p.fg_muted))
@@ -903,7 +903,7 @@ pub fn base_and_head(picker: impl IntoElement, head: &str, cx: &App) -> gpui::Di
                 .gap(px(5.0))
                 .items_center()
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Caption)
+                .role_size(TextRole::Caption, cx)
                 .text_color(p.fg)
                 .child(icon(IconName::Branch).size(px(12.0)).color(p.fg_muted))
                 .child(head.to_string()),
@@ -924,7 +924,7 @@ pub fn well_input(child: impl IntoElement, min_h: f32, focused: bool, cx: &App) 
         .border_1()
         .border_color(super::pane::field_border(focused, cx))
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .line_height(px(22.0))
         .text_color(p.fg)
         .child(child)
@@ -963,7 +963,7 @@ pub fn draft_checkbox(id: impl Into<ElementId>, checked: bool, cx: &App) -> gpui
         .gap(px(8.0))
         .items_center()
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .text_color(p.fg)
         .child(boxed)
         .child("Open as a draft")
@@ -1090,7 +1090,7 @@ mod tests {
                 let lines = (1..=30).map(|n| DiffLine { kind: DiffKind::Context, old_no: Some(n), new_no: Some(n), text: format!("line {n}") }).collect();
                 let diff = Arc::new(Diff { path: "a.txt".into(), hunks: vec![Hunk { header: "@@ -1,30 +1,30 @@".into(), lines }], added: 0, removed: 0 });
                 let change = FileChange { path: "a.txt".into(), change: ChangeKind::Modified, added: 0, removed: 0 };
-                let fold = diff_fold("fold", true, move || diff_body("diff", diff).into_any_element(), window, cx).expect("an open diff shows");
+                let fold = diff_fold("fold", true, move |_| diff_body("diff", diff).into_any_element(), window, cx).expect("an open diff shows");
                 let lit = self.lit.clone();
                 let list = row_list("list")
                     .gap(px(0.0))

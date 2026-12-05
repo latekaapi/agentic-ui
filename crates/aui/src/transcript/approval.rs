@@ -332,7 +332,7 @@ impl ApprovalCard {
         let mut buttons: Vec<AnyElement> = Vec::new();
         for (index, choice) in self.choices.iter().enumerate() {
             let kind = if Some(index) == primary { ControlKind::Primary } else { ControlKind::Text };
-            let mut b = control((id.clone(), SharedString::from(format!("choice-{index}"))), choice.label.clone(), kind, &p)
+            let mut b = control((id.clone(), SharedString::from(format!("choice-{index}"))), choice.label.clone(), kind, &p, cx)
                 .debug_selector(|| format!("approval-choice-{index}"));
             let choice_id = choice.id.clone();
             let opens_field = choice.accepts_feedback && self.feedback_open.as_deref() != Some(choice.id.as_str());
@@ -350,7 +350,8 @@ impl ApprovalCard {
         // The rule a policy amendment would install, spelled out in the mono
         // face — unless the label already is that rule.
         let rule = self.choices.iter().find_map(|choice| choice.rule_preview.clone().filter(|rule| *rule != choice.label));
-        let row = move |frame: gpui::Div| frame.flex_wrap().child(key_hints(hints, &p)).child(div().flex_1().min_w(px(0.0))).children(buttons);
+        let hints = key_hints(hints, &p, cx);
+        let row = move |frame: gpui::Div| frame.flex_wrap().child(hints).child(div().flex_1().min_w(px(0.0))).children(buttons);
         match rule {
             None => row(footer(&p)).into_any_element(),
             Some(rule) => footer(&p)
@@ -364,7 +365,7 @@ impl ApprovalCard {
                         .max_w_full()
                         .min_w(px(0.0))
                         .truncate()
-                        .mono(TextRole::Micro)
+                        .mono(TextRole::Micro, cx)
                         .text_color(p.fg_muted)
                         .child(SharedString::from(rule)),
                 )
@@ -416,7 +417,7 @@ impl RenderOnce for ApprovalCard {
             .w_full()
             .items_center()
             .gap(px(BADGE_GAP))
-            .child(div().flex_none().ui(TextRole::Body).semibold().text_color(p.ink).child(self.title.clone()));
+            .child(div().flex_none().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.title.clone()));
         if self.badges.protected_write {
             title_line = title_line.child(pill("Protected write").variant(PillVariant::Warning));
         }
@@ -456,7 +457,7 @@ impl RenderOnce for ApprovalCard {
                     .flex_1()
                     .min_w(px(0.0))
                     .child(title_line)
-                    .when(!subtitle.is_empty(), |d| d.child(div().w_full().ui(TextRole::Caption).text_color(p.fg_muted).child(subtitle))),
+                    .when(!subtitle.is_empty(), |d| d.child(div().w_full().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(subtitle))),
             );
 
         let mut card = crate::util::flat_block(v_flex().relative().top(style.offset_y).opacity(style.opacity).w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2)
@@ -478,8 +479,8 @@ impl RenderOnce for ApprovalCard {
             .text_color(p.ink)
             .child(self.command.clone());
         card = card.child(match self.body_kind {
-            ApprovalBodyKind::Command | ApprovalBodyKind::FileWrite => subject.font_family(scale::FONT_MONO).role_size(TextRole::Caption),
-            ApprovalBodyKind::Other => subject.ui(TextRole::Caption),
+            ApprovalBodyKind::Command | ApprovalBodyKind::FileWrite => subject.font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx),
+            ApprovalBodyKind::Other => subject.ui(TextRole::Caption, cx),
         });
 
         if !self.changes.is_empty() {
@@ -495,7 +496,7 @@ impl RenderOnce for ApprovalCard {
                 .mx(px(BODY_INSET_X))
                 .mb(px(BODY_INSET_BOTTOM))
                 .gap(px(STAGE_GAP))
-                .child(div().flex_none().ui(TextRole::Caption).text_color(p.fg_muted).child(format!("Stage {position} of {total}")));
+                .child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("Stage {position} of {total}")));
             for (index, stage) in self.stages.iter().enumerate() {
                 let current = self.current_stage == Some(index);
                 let ink = if stage.resolved {
@@ -509,12 +510,12 @@ impl RenderOnce for ApprovalCard {
                     .w_full()
                     .items_center()
                     .gap(px(STAGE_ROW_GAP))
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .text_color(ink)
                     .child(div().flex_none().size(px(STAGE_GLYPH)).children(stage.resolved.then(|| icon(IconName::Check).size(px(STAGE_GLYPH)).color(p.success))))
                     .child(div().flex_1().min_w(px(0.0)).child(stage.argv.join(" ")));
                 if !stage.argv_complete {
-                    row = row.child(div().flex_none().ui(TextRole::Micro).text_color(p.warning).child("(partial parse)"));
+                    row = row.child(div().flex_none().ui(TextRole::Micro, cx).text_color(p.warning).child("(partial parse)"));
                 }
                 strip = strip.child(row);
             }
@@ -524,8 +525,8 @@ impl RenderOnce for ApprovalCard {
         // The feedback field the host owns, revealed by a choice that takes one.
         let open_choice = self.feedback_open.clone().filter(|id| self.choices.iter().any(|c| &c.id == id && c.accepts_feedback));
         if let (Some(choice_id), Some(slot)) = (open_choice.clone(), self.feedback_slot.take()) {
-            let mut send = control((id.clone(), "feedback-send"), "Send", ControlKind::Primary, &p);
-            let mut cancel = control((id.clone(), "feedback-cancel"), "Cancel", ControlKind::Text, &p);
+            let mut send = control((id.clone(), "feedback-send"), "Send", ControlKind::Primary, &p, cx);
+            let mut cancel = control((id.clone(), "feedback-cancel"), "Cancel", ControlKind::Text, &p, cx);
             if let Some(on_choose) = self.on_choose.clone() {
                 let confirm = choice_id.clone();
                 let text = self.feedback_text.clone();
@@ -550,12 +551,12 @@ impl RenderOnce for ApprovalCard {
 
         // The built-in footer: hints, spacer, Deny · Always allow as text
         // controls, Allow the one primary.
-        let mut deny = control((id.clone(), "deny"), "Deny", ControlKind::Text, &p);
-        let mut always = control((id.clone(), "always"), "Always allow", ControlKind::Text, &p);
+        let mut deny = control((id.clone(), "deny"), "Deny", ControlKind::Text, &p, cx);
+        let mut always = control((id.clone(), "always"), "Always allow", ControlKind::Text, &p, cx);
         if let Some(rule) = self.rule.clone() {
             always = always.child(div().font_family(scale::FONT_MONO).opacity(RULE_OPACITY).child(rule));
         }
-        let mut allow = control((id.clone(), "once"), "Allow", ControlKind::Primary, &p).aria_label("Allow once");
+        let mut allow = control((id.clone(), "once"), "Allow", ControlKind::Primary, &p, cx).aria_label("Allow once");
         crate::data::record_ax_label("Allow once");
         if let Some(on_decide) = self.on_decide.clone() {
             let (d, a, o) = (on_decide.clone(), on_decide.clone(), on_decide);
@@ -565,7 +566,7 @@ impl RenderOnce for ApprovalCard {
         }
         card.child(
             footer(&p)
-                .child(key_hints("⏎ allow · ⎋ deny", &p))
+                .child(key_hints("⏎ allow · ⎋ deny", &p, cx))
                 .child(div().flex_1().min_w(px(0.0)))
                 .child(deny)
                 .child(always)
@@ -629,7 +630,7 @@ fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Win
         .rounded(px(WELL_RADIUS))
         .overflow_hidden()
         .bg(p.well)
-        .mono(TextRole::Micro)
+        .mono(TextRole::Micro, cx)
         .line_height(relative(CMD_LINE_HEIGHT))
         .text_color(p.ink);
     for row in &rows[..rows.len() - hidden] {
@@ -657,7 +658,7 @@ fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Win
                 .pt(px(STAGE_GAP))
                 .px(px(CMD_PAD_X))
                 .gap(px(STAGE_GAP))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), p)
                 .cursor_pointer()
                 .role(gpui::Role::Button)
@@ -729,9 +730,9 @@ impl ApprovalCard {
         };
         let mut row = quiet_status_row(id, glyph)
             .part(div().flex_none().child(verdict))
-            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(one_line(&self.command)));
+            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).child(one_line(&self.command)));
         if let Some(tail) = tail {
-            row = row.part(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(tail));
+            row = row.part(div().flex_none().mono(TextRole::Caption, cx).text_color(p.ink_4).child(tail));
         }
         row
     }

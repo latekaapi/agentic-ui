@@ -85,7 +85,7 @@ pub fn modal_header(
                 .flex_1()
                 .min_w(px(0.0))
                 .truncate()
-                .role_in(TextRole::Title, cx)
+                .text_role(TextRole::Title, cx)
                 .text_color(p.fg)
                 .child(title.into()),
         )

@@ -130,7 +130,7 @@ pub fn build_files(_window: &mut Window, _cx: &mut App) -> AnyElement {
 }
 
 /// Browser nav over the annotations panel in a bounded-height fluid row.
-pub fn build_browser(_window: &mut Window, _cx: &mut App) -> AnyElement {
+pub fn build_browser(_window: &mut Window, cx: &mut App) -> AnyElement {
     let annotations = vec![
         Annotation::new(1, "h1 · “Simple pricing”", "Headline is fine; subtitle needs the free-trial length."),
         Annotation::new(2, "div.card.starter", "Make the Starter card stand out; it is the plan most people pick."),
@@ -144,7 +144,7 @@ pub fn build_browser(_window: &mut Window, _cx: &mut App) -> AnyElement {
             h_flex()
                 .w_full()
                 .h(px(560.0))
-                .child(page())
+                .child(page(cx))
                 .child(annotations_panel("x6b-annots", annotations).selected(Some(0)).on_action(|_, _, _| {})),
         )
         .into_any_element()
