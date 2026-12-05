@@ -41,6 +41,38 @@ fn main() {
 // Palette
 // ---------------------------------------------------------------------------
 
+// Names consumed directly by the host, gallery or another crate. The
+// generator also keeps the rest of the design tokens for internal lookup.
+const PALETTE_FIELDS: &[&str] = &[
+    "accent", "accent_ink", "accent_ring", "accent_soft", "annotate", "annotate_pin",
+    "ansi_red", "ansi_yellow", "bg", "code_ink", "danger", "danger_soft", "diff_add",
+    "diff_del", "fg", "fg_muted", "info", "info_soft", "ink", "ink_4", "line", "line_region",
+    "line_strong", "media_dim", "media_ink", "media_scrim", "overlay", "paper", "selection",
+    "sidebar", "success", "success_soft", "surface_1", "surface_2", "surface_3", "surface_4",
+    "surface_6", "syntax_function", "syntax_keyword", "syntax_string", "term_bg", "term_cursor",
+    "term_dim", "term_fg", "warning", "warning_soft", "well",
+];
+const SCALE_CONSTANTS: &[&str] = &[
+    "BAR_DEFAULT", "BTN_H", "BTN_H_DENSE", "CARD_HEAD", "CHANGE_ROW", "CTL_COMPACT",
+    "CTL_DEFAULT", "CTL_PX_DEFAULT", "D_SLOW", "FIELD_H", "FONT_MONO", "FONT_UI", "H_LG",
+    "H_MD", "H_SM", "H_XL", "H_XS", "ICON_DEFAULT", "ICON_SM", "LIST_INSET", "MENU_PAD",
+    "MENU_ROW", "MENU_SEP_INSET", "PALETTE_ROW", "PALETTE_TOP", "PALETTE_W", "ROW_2_COMPACT",
+    "ROW_2_DEFAULT", "ROW_GAP", "ROW_PAD_X", "R_6", "R_8", "R_FULL", "R_LG", "R_MD", "R_SM",
+    "R_XL", "R_XS", "SCRIM", "SHAPE_CONTAINER", "SHAPE_DIALOG", "SHAPE_ITEM", "SP_1", "SP_2",
+    "SP_3", "SP_4", "SP_5", "SP_6", "SP_7", "TRANSCRIPT_INSET", "TRANSCRIPT_MAX", "TREE_ROW",
+];
+const SPRING_CONSTANTS: &[&str] = &[
+    "FAST", "GENTLE", "LAYOUT", "MODERATE", "PRESS", "SLOW", "SWAP",
+];
+const DURATION_CONSTANTS: &[&str] = &[
+    "BASE", "ENTER", "EXIT", "FAST", "FAST_EXIT", "MODERATE_EXIT", "QUICK_ENTER", "QUICK_EXIT",
+    "SLOW",
+];
+
+fn visibility(name: &str, public_names: &[&str]) -> &'static str {
+    if public_names.contains(&name) { "pub" } else { "pub(crate)" }
+}
+
 fn emit_palette(out: &mut String, tokens: &Value) {
     let light = tokens["light"].as_object().expect("light palette");
     let dark = tokens["dark"].as_object().expect("dark palette");
@@ -63,15 +95,17 @@ fn emit_palette(out: &mut String, tokens: &Value) {
 
     out.push_str("/// One layer of a box shadow, in logical pixels.\n");
     out.push_str("#[derive(Debug, Clone, Copy, PartialEq)]\n");
-    out.push_str("pub struct ShadowLayer {\n    /// Horizontal offset.\n    pub x: f32,\n    /// Vertical offset.\n    pub y: f32,\n    /// Blur radius.\n    pub blur: f32,\n    /// Spread radius.\n    pub spread: f32,\n    /// Drawn inside the element (CSS `inset`).\n    pub inset: bool,\n    /// Shadow colour.\n    pub color: gpui::Rgba,\n}\n\n");
+    out.push_str("pub(crate) struct ShadowLayer {\n    /// Horizontal offset.\n    pub(crate) x: f32,\n    /// Vertical offset.\n    pub(crate) y: f32,\n    /// Blur radius.\n    pub(crate) blur: f32,\n    /// Spread radius.\n    pub(crate) spread: f32,\n    /// Drawn inside the element (CSS `inset`).\n    pub(crate) inset: bool,\n    /// Shadow colour.\n    pub(crate) color: gpui::Rgba,\n}\n\n");
 
     out.push_str("/// The full colour palette of one theme. Field names mirror the CSS custom\n/// properties in `design/tokens/tokens.css` (`--surface-1` → `surface_1`).\n");
     out.push_str("#[derive(Debug, Clone, Copy, PartialEq)]\n#[allow(missing_docs)]\npub struct Palette {\n");
     for key in &colour_keys {
-        out.push_str(&format!("    pub {}: gpui::Hsla,\n", ident(key)));
+        let name = ident(key);
+        out.push_str(&format!("    {} {name}: gpui::Hsla,\n", visibility(&name, PALETTE_FIELDS)));
     }
     for key in &shadow_keys {
-        out.push_str(&format!("    pub {}: &'static [ShadowLayer],\n", ident(key)));
+        let name = ident(key);
+        out.push_str(&format!("    {} {name}: &'static [ShadowLayer],\n", visibility(&name, PALETTE_FIELDS)));
     }
     out.push_str("}\n\n");
 
@@ -120,26 +154,28 @@ fn emit_palette(out: &mut String, tokens: &Value) {
 fn emit_scale(out: &mut String, tokens: &Value) {
     let shared = tokens["shared"].as_object().expect("shared tokens");
     out.push_str("/// Shared (theme-independent) metrics: type scale, line heights, spacing,\n/// radii, control heights, durations, easings and font families.\n");
-    out.push_str("#[allow(missing_docs)]\npub mod scale {\n    use std::time::Duration;\n\n");
+    out.push_str("#[allow(missing_docs)]\n#[allow(dead_code, reason = \"the generated scale mirrors the design tokens\")]\npub mod scale {\n    use std::time::Duration;\n\n");
     for (key, value) in shared {
         let value = value.as_str().expect("shared token is a string");
         let name = ident(key).to_uppercase();
         if key.starts_with("spring-") || value.starts_with("var(") {
             continue; // springs come from motion.json; `st-*` aliases are resolved in code
         }
+        let rust_name = if value.ends_with("em") { format!("{name}_EM") } else { name.clone() };
+        let vis = visibility(&rust_name, SCALE_CONSTANTS);
         if key.starts_with("font-") {
             let family = value.trim_start_matches('"');
             let family = &family[..family.find('"').expect("quoted family")];
-            out.push_str(&format!("    pub const {name}: &str = {family:?};\n"));
+            out.push_str(&format!("    {vis} const {name}: &str = {family:?};\n"));
         } else if let Some(ms) = value.strip_suffix("ms") {
             let ms: u64 = ms.parse().expect("ms value");
-            out.push_str(&format!("    pub const {name}: Duration = Duration::from_millis({ms});\n"));
+            out.push_str(&format!("    {vis} const {name}: Duration = Duration::from_millis({ms});\n"));
         } else if let Some(px) = value.strip_suffix("px") {
             let px: f32 = px.parse().expect("px value");
-            out.push_str(&format!("    pub const {name}: f32 = {px:?};\n"));
+            out.push_str(&format!("    {vis} const {name}: f32 = {px:?};\n"));
         } else if let Some(em) = value.strip_suffix("em") {
             let em: f32 = em.parse().expect("em value");
-            out.push_str(&format!("    pub const {name}_EM: f32 = {em:?};\n"));
+            out.push_str(&format!("    {vis} const {name}_EM: f32 = {em:?};\n"));
         } else if let Some(inner) = value.strip_prefix("cubic-bezier(") {
             let nums: Vec<f32> = inner
                 .trim_end_matches(')')
@@ -148,11 +184,11 @@ fn emit_scale(out: &mut String, tokens: &Value) {
                 .collect();
             assert_eq!(nums.len(), 4, "cubic-bezier needs 4 numbers");
             out.push_str(&format!(
-                "    pub const {name}: [f32; 4] = [{:?}, {:?}, {:?}, {:?}];\n",
+                "    {vis} const {name}: [f32; 4] = [{:?}, {:?}, {:?}, {:?}];\n",
                 nums[0], nums[1], nums[2], nums[3]
             ));
         } else if let Ok(ratio) = value.parse::<f32>() {
-            out.push_str(&format!("    pub const {name}: f32 = {ratio:?};\n"));
+            out.push_str(&format!("    {vis} const {name}: f32 = {ratio:?};\n"));
         } else {
             panic!("unrecognised shared token {key} = {value}");
         }
@@ -172,20 +208,22 @@ fn emit_springs(out: &mut String, motion: &Value) {
         let k = spec["stiffness"].as_f64().unwrap() as f32;
         let d = spec["damping"].as_f64().unwrap() as f32;
         let m = spec["mass"].as_f64().unwrap() as f32;
+        let name = key.to_uppercase();
+        let vis = visibility(&name, SPRING_CONSTANTS);
         let usage = spec["use"].as_str().unwrap_or("");
         out.push_str(&format!(
-            "    /// `{key}` spring — {usage}.\n    pub const {}: SpringConfig = SpringConfig::new({k:?}, {d:?}, {m:?});\n",
-            key.to_uppercase()
+            "    /// `{key}` spring — {usage}.\n    {vis} const {name}: SpringConfig = SpringConfig::new({k:?}, {d:?}, {m:?});\n",
         ));
     }
     out.push_str("}\n\n");
 
     let durations = motion["durations_ms"].as_object().expect("durations");
-    out.push_str("/// Motion durations from `motion.json`, mirrored for convenience.\n#[allow(missing_docs)]\npub mod durations {\n    use std::time::Duration;\n\n");
+    out.push_str("/// Motion durations from `motion.json`, mirrored for convenience.\n#[allow(missing_docs)]\n#[allow(dead_code, reason = \"the generated durations mirror the motion tokens\")]\npub mod durations {\n    use std::time::Duration;\n\n");
     for (key, ms) in durations {
+        let name = key.to_uppercase();
+        let vis = visibility(&name, DURATION_CONSTANTS);
         out.push_str(&format!(
-            "    pub const {}: Duration = Duration::from_millis({});\n",
-            key.to_uppercase(),
+            "    {vis} const {name}: Duration = Duration::from_millis({});\n",
             ms.as_u64().unwrap()
         ));
     }

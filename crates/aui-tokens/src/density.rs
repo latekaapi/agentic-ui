@@ -35,7 +35,8 @@ impl Density {
     }
 
     /// The value stored in settings (`"comfortable"` / `"compact"`).
-    pub fn key(self) -> &'static str {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Density::Comfortable => "comfortable",
             Density::Compact => "compact",
@@ -43,7 +44,8 @@ impl Density {
     }
 
     /// Parses [`Density::key`].
-    pub fn parse(s: &str) -> Option<Self> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn parse(s: &str) -> Option<Self> {
         match s {
             "comfortable" => Some(Density::Comfortable),
             "compact" => Some(Density::Compact),
@@ -81,15 +83,15 @@ pub struct Metrics {
     /// Deprecated v1 shell header cell: the bar.
     pub header: Pixels,
     /// Deprecated v1 panel header: the 36 px sub-header (`sub-header`).
-    pub panel_header: Pixels,
+    pub(crate) panel_header: Pixels,
     /// Deprecated v1 tab strip: the control.
     pub tab_strip: Pixels,
     /// Deprecated v1 card header (28, `ctl-compact`).
-    pub card_header: Pixels,
+    pub(crate) card_header: Pixels,
     /// Deprecated v1 row: the control.
     pub row: Pixels,
     /// Deprecated v1 compact row (28, `ctl-compact`).
-    pub row_sm: Pixels,
+    pub(crate) row_sm: Pixels,
     /// In-row control, extra small (20, `h-xs`).
     pub control_xs: Pixels,
     /// In-row control, small (24, `h-sm`).
@@ -99,12 +101,12 @@ pub struct Metrics {
     /// The list row: the control (32 / 28).
     pub control_lg: Pixels,
     /// Large control (40, `h-xl`).
-    pub control_xl: Pixels,
+    pub(crate) control_xl: Pixels,
 }
 
 impl Metrics {
     /// Metrics for a density.
-    pub fn for_density(density: Density) -> Self {
+    pub(crate) fn for_density(density: Density) -> Self {
         let (control, row_2) = match density {
             Density::Comfortable => (scale::CTL_DEFAULT, scale::ROW_2_DEFAULT),
             Density::Compact => (scale::CTL_COMPACT, scale::ROW_2_COMPACT),

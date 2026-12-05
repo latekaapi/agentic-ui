@@ -14,7 +14,7 @@ struct Fonts;
 /// two italics for Inter; Regular, Medium, SemiBold, Bold for Geist Mono).
 /// Inter is static: gpui has no variable-axis support, so FF's 550 weight
 /// resolves to the nearest static face.
-pub const FONT_FILES: &[&str] = &[
+pub(crate) const FONT_FILES: &[&str] = &[
     "Inter-Regular.ttf",
     "Inter-Medium.ttf",
     "Inter-SemiBold.ttf",
@@ -29,7 +29,7 @@ pub const FONT_FILES: &[&str] = &[
 
 /// Registers the embedded faces with gpui's text system so that the families
 /// `Inter` and `Geist Mono` resolve without a system install.
-pub fn load_fonts(cx: &App) -> anyhow::Result<()> {
+pub(crate) fn load_fonts(cx: &App) -> anyhow::Result<()> {
     let mut data: Vec<Cow<'static, [u8]>> = Vec::with_capacity(FONT_FILES.len());
     for name in FONT_FILES {
         let file = Fonts::get(name).ok_or_else(|| anyhow::anyhow!("missing embedded font {name}"))?;
