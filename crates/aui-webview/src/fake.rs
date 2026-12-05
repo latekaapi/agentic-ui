@@ -3,7 +3,7 @@
 //! It is the mock the gallery card runs on, and the reference implementation of
 //! the contract: a real history, a real URL and title, `Loading` events around
 //! a navigation, and annotations produced by hit-testing the pointer against
-//! [`crate::page::fake_elements`].
+//! `crate::page::fake_elements`.
 //!
 //! It cannot take a screenshot — there is no page to capture, only gpui
 //! elements — so [`WebBackend::capture`] does nothing and no
@@ -116,7 +116,7 @@ impl Default for FakeWebBackend {
 }
 
 impl FakeWebBackend {
-    /// A backend sitting on [`HOME_URL`], with nothing pinned. The home page
+    /// A backend sitting on `HOME_URL`, with nothing pinned. The home page
     /// is already announced, so the first poll hands the pane its URL and
     /// title without a navigation.
     pub fn new() -> Self {

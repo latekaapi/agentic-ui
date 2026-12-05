@@ -8,12 +8,12 @@
 //! [`take_eval_results`](crate::backend::WebBackend::take_eval_results). A
 //! thrown error — an unknown selector, for instance — becomes the [`Err`]
 //! instead (on the real backend via the wrapper in
-//! [`crate::wry_backend`]; on the mock by emulation in
+//! `wry_backend`; on the mock by emulation in
 //! [`crate::fake`]).
 //!
 //! # Injection safety
 //!
-//! Selectors and text are embedded with [`json_string`] and never
+//! Selectors and text are embedded with `json_string` and never
 //! string-concatenated raw, so a selector containing quotes or `</script>`
 //! stays inside its string literal. The `/*aui-agent-…*/` comments are the
 //! markers [`crate::fake`] parses to emulate the script; they carry only a
