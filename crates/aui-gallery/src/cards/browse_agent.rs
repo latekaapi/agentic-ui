@@ -261,7 +261,7 @@ pub fn build_column(window: &mut Window, cx: &mut App) -> AnyElement {
 
 /// The R3 line states (harness R3 board 1a/1b/2b): the inline answer working
 /// and answered, and the landed draft, each in a frame exactly
-/// [`line_height`] tall — the window the host opens — at 640 and at the
+/// [`line_height`](aui::browse::agent_window::line_height) tall — the window the host opens — at 640 and at the
 /// owner's 356 px line. Black ground text stands in for a bare host window.
 pub fn build_line_answer(window: &mut Window, cx: &mut App) -> AnyElement {
     use aui::browse::agent_window::{line_height, APPROVAL_COMPACT_BELOW};

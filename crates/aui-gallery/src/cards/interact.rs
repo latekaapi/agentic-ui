@@ -20,7 +20,7 @@ fn section(title: &'static str, cx: &App, content: impl IntoElement) -> impl Int
 /// focus-visible / disabled.
 ///
 /// Hover, pressed and focus-visible are pinned with `.preview(...)`, the
-/// one model's capture hook; every tile paints through [`interactive`].
+/// one model's capture hook; every tile paints through [`interactive()`].
 pub fn build_states(_window: &mut Window, cx: &mut App) -> AnyElement {
     use aui::interact::InteractState;
     let fixed = |hovered: bool, pressed: bool, focused: bool| InteractState { hovered, pressed, focused };
