@@ -33,7 +33,8 @@ impl TextSize {
     }
 
     /// The value stored in settings (`"default"` / `"large"`).
-    pub fn key(self) -> &'static str {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn key(self) -> &'static str {
         match self {
             TextSize::Default => "default",
             TextSize::Large => "large",
@@ -41,7 +42,8 @@ impl TextSize {
     }
 
     /// Parses [`TextSize::key`].
-    pub fn parse(s: &str) -> Option<Self> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn parse(s: &str) -> Option<Self> {
         match s {
             "default" => Some(TextSize::Default),
             "large" => Some(TextSize::Large),
@@ -96,7 +98,8 @@ pub struct TypeSpec {
 
 impl TextRole {
     /// Every role, largest first (for the gallery and the histogram test).
-    pub const ALL: [TextRole; 12] = [
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) const ALL: [TextRole; 12] = [
         TextRole::Display,
         TextRole::H1,
         TextRole::H2,
@@ -114,7 +117,7 @@ impl TextRole {
     /// The role whose size and line height this role borrows at
     /// [`TextSize::Large`]: one step up the ladder. Display and H1 are the
     /// top and stay.
-    pub fn larger(self) -> TextRole {
+    pub(crate) fn larger(self) -> TextRole {
         match self {
             TextRole::Micro => TextRole::Caption,
             TextRole::Caption => TextRole::Body,

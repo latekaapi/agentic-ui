@@ -29,6 +29,8 @@
 //! palette via [`ActiveAui::aui`] and the metrics via [`scale`] and
 //! [`Metrics`].
 
+#![warn(unreachable_pub)]
+
 #![warn(missing_docs)]
 #![recursion_limit = "256"]
 
@@ -44,8 +46,8 @@ mod styled;
 mod theme;
 
 pub use density::{Density, Metrics};
-pub use fonts::{load_fonts, FONT_FILES};
-pub use generated::{dark, durations, light, scale, springs, Palette, ShadowLayer};
+pub use generated::{dark, durations, light, scale, springs, Palette};
+use generated::ShadowLayer;
 
 /// A scrollbar thumb's state, for [`Palette::scrollbar_thumb`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,15 +59,17 @@ pub enum ThumbState {
     /// Being dragged.
     Active,
 }
-pub use kit_theme::{theme_set_json, theme_set_value, KIT_THEME_DARK, KIT_THEME_LIGHT};
+pub use kit_theme::theme_set_json;
 pub use styled::{AuiStyled, TextRole, TextSize, TypeSpec};
 pub use theme::{ActiveAui, AgentState, AuiTheme, Easing, ThemeKind, Tier};
 
 /// Raw JSON of `design/tokens/tokens.json`, embedded for tooling that wants the
 /// original values (the gallery's colour card lists them).
-pub const TOKENS_JSON: &str = include_str!("../../../design/tokens/tokens.json");
+#[expect(dead_code)]
+pub(crate) const TOKENS_JSON: &str = include_str!("../../../design/tokens/tokens.json");
 /// Raw JSON of `design/tokens/motion.json`.
-pub const MOTION_JSON: &str = include_str!("../../../design/tokens/motion.json");
+#[expect(dead_code)]
+pub(crate) const MOTION_JSON: &str = include_str!("../../../design/tokens/motion.json");
 
 impl Palette {
     /// The palette for a theme kind.
@@ -216,7 +220,8 @@ impl Palette {
 
     /// The surface step `offset` stairs above `step`, capped at 8. A popover
     /// over a step-2 row opens on `elevated(2, 3)` = step 5.
-    pub fn elevated(step: u8, offset: u8) -> u8 {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn elevated(step: u8, offset: u8) -> u8 {
         step.clamp(1, 8).saturating_add(offset).min(8)
     }
 

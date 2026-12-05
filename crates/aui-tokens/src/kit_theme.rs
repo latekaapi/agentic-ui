@@ -16,9 +16,9 @@ use crate::{
 };
 
 /// Name of the generated light theme inside gpui-kit's registry.
-pub const KIT_THEME_LIGHT: &str = "Agentic UI Light";
+pub(crate) const KIT_THEME_LIGHT: &str = "Agentic UI Light";
 /// Name of the generated dark theme inside gpui-kit's registry.
-pub const KIT_THEME_DARK: &str = "Agentic UI Dark";
+pub(crate) const KIT_THEME_DARK: &str = "Agentic UI Dark";
 
 fn hex(color: Hsla) -> String {
     let c: Rgba = color.into();
@@ -271,7 +271,7 @@ fn theme(kind: ThemeKind) -> Value {
 }
 
 /// The generated gpui-kit `ThemeSet` as a JSON value.
-pub fn theme_set_value() -> Value {
+pub(crate) fn theme_set_value() -> Value {
     json!({
         "$schema": "https://github.com/longbridge/gpui-kit/raw/refs/heads/main/.theme-schema.json",
         "name": "Agentic UI",

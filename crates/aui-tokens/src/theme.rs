@@ -26,7 +26,7 @@ pub enum ThemeKind {
 
 impl ThemeKind {
     /// The opposite theme.
-    pub fn toggled(self) -> Self {
+    pub(crate) fn toggled(self) -> Self {
         match self {
             ThemeKind::Light => ThemeKind::Dark,
             ThemeKind::Dark => ThemeKind::Light,
@@ -104,7 +104,8 @@ impl Tier {
     }
 
     /// Human-readable label, as printed on the motion card.
-    pub fn label(self) -> &'static str {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Tier::Fast => "fast",
             Tier::Moderate => "moderate",
@@ -164,7 +165,8 @@ impl Easing {
     }
 
     /// The easing as a boxed function usable with gpui's `Animation::with_easing`.
-    pub fn function(self) -> impl Fn(f32) -> f32 + 'static {
+    #[expect(dead_code)]
+    pub(crate) fn function(self) -> impl Fn(f32) -> f32 + 'static {
         move |t| self.sample(t)
     }
 }
@@ -189,7 +191,7 @@ impl Global for AuiTheme {}
 
 impl AuiTheme {
     /// Builds a theme without touching gpui globals (for tests and tooling).
-    pub fn new(kind: ThemeKind, density: Density) -> Self {
+    pub(crate) fn new(kind: ThemeKind, density: Density) -> Self {
         Self {
             kind,
             density,
@@ -299,7 +301,8 @@ impl AuiTheme {
     }
 
     /// Whether the person asked the OS for reduced motion.
-    pub fn reduce_motion(cx: &App) -> bool {
+    #[expect(dead_code)]
+    pub(crate) fn reduce_motion(cx: &App) -> bool {
         cx.reduce_motion()
     }
 }
