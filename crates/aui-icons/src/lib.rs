@@ -23,6 +23,8 @@
 //! [`ProviderMark`] (the rounded-square agent letters) and [`FileType`] (the
 //! `fic` file-type icons and their muted hues).
 
+#![warn(unreachable_pub)]
+
 #![deny(missing_docs)]
 
 use std::borrow::Cow;
@@ -32,13 +34,14 @@ use gpui::{div, prelude::*, px, rgb, svg, App, Hsla, Pixels, Radians, Rgba, Shar
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
 /// The default glyph size: 14 px, per spec section 0.5.
-pub const ICON_SIZE: Pixels = px(14.0);
+pub(crate) const ICON_SIZE: Pixels = px(14.0);
 
 /// The larger glyph size used in headers: 16 px.
-pub const ICON_SIZE_LG: Pixels = px(16.0);
+#[expect(dead_code)]
+pub(crate) const ICON_SIZE_LG: Pixels = px(16.0);
 
 /// The default provider mark size: 16 px.
-pub const MARK_SIZE: Pixels = px(16.0);
+pub(crate) const MARK_SIZE: Pixels = px(16.0);
 
 /// A [`gpui::AssetSource`] that serves the bundled Agentic UI icons.
 ///
@@ -90,7 +93,8 @@ pub fn icon(name: IconName) -> Icon {
 
 impl Icon {
     /// Use the 16 px header size.
-    pub fn lg(mut self) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn lg(mut self) -> Self {
         self.size = ICON_SIZE_LG;
         self
     }
@@ -124,7 +128,8 @@ impl Icon {
     }
 
     /// The glyph this icon renders.
-    pub fn name(&self) -> IconName {
+    #[expect(dead_code)]
+    pub(crate) fn name(&self) -> IconName {
         self.name
     }
 }
@@ -176,7 +181,7 @@ impl Provider {
     ];
 
     /// The glyph shown inside the mark, as used by `design/src/cards/foundations/05-icons.html`.
-    pub fn letter(self) -> &'static str {
+    pub(crate) fn letter(self) -> &'static str {
         match self {
             Provider::Claude => "C",
             Provider::Codex => "O",
@@ -189,7 +194,7 @@ impl Provider {
     }
 
     /// The mark's background colour, from the `.mark.*` rules in `design/src/base.css`.
-    pub fn color(self) -> Rgba {
+    pub(crate) fn color(self) -> Rgba {
         match self {
             Provider::Claude => rgb(0xC9714F),
             Provider::Codex => rgb(0x1F9A7A),
@@ -232,7 +237,8 @@ impl ProviderMark {
     }
 
     /// The provider this mark stands for.
-    pub fn provider(&self) -> Provider {
+    #[expect(dead_code)]
+    pub(crate) fn provider(&self) -> Provider {
         self.provider
     }
 }
@@ -286,7 +292,8 @@ pub enum FileType {
 
 impl FileType {
     /// Every file type, in spec order.
-    pub const ALL: &'static [FileType] = &[
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) const ALL: &'static [FileType] = &[
         FileType::Folder,
         FileType::FolderOpen,
         FileType::Ts,
@@ -346,7 +353,8 @@ impl FileType {
     /// itself. Test and lockfile patterns win over the plain extension, so
     /// `api.test.ts` is [`FileType::Test`] and `package-lock.json` is
     /// [`FileType::Lock`].
-    pub fn from_path(path: &str) -> FileType {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn from_path(path: &str) -> FileType {
         let name = path
             .rsplit(['/', '\\'])
             .next()
@@ -385,7 +393,8 @@ pub enum RoleIcon {
 
 impl RoleIcon {
     /// Every role icon.
-    pub const ALL: &'static [RoleIcon] = &[RoleIcon::GradCap, RoleIcon::Scale, RoleIcon::Gear];
+    #[expect(dead_code)]
+    pub(crate) const ALL: &'static [RoleIcon] = &[RoleIcon::GradCap, RoleIcon::Scale, RoleIcon::Gear];
 
     /// The glyph for this role.
     pub fn icon(self) -> IconName {
