@@ -10,25 +10,25 @@ use crate::spring::{spring_phase, SpringKind};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MorphSample {
     /// 0 = first glyph, 1 = second glyph.
-    pub progress: f32,
+    pub(crate) progress: f32,
     /// Opacity of the first glyph.
-    pub a_opacity: f32,
+    pub(crate) a_opacity: f32,
     /// Vertical offset of the first glyph (moves up 3 px as it leaves).
-    pub a_offset: Pixels,
+    pub(crate) a_offset: Pixels,
     /// Scale of the first glyph (1 → .8).
-    pub a_scale: f32,
+    pub(crate) a_scale: f32,
     /// Opacity of the second glyph.
-    pub b_opacity: f32,
+    pub(crate) b_opacity: f32,
     /// Vertical offset of the second glyph (arrives from 3 px below).
-    pub b_offset: Pixels,
+    pub(crate) b_offset: Pixels,
     /// Scale of the second glyph (.8 → 1).
-    pub b_scale: f32,
+    pub(crate) b_scale: f32,
 }
 
 impl MorphSample {
     /// Derives the glyph styles from a 0..1 phase (values outside the range
     /// come from spring overshoot and are clamped per property).
-    pub fn from_progress(progress: f32) -> Self {
+    pub(crate) fn from_progress(progress: f32) -> Self {
         let p = progress.clamp(0.0, 1.0);
         Self {
             progress,

@@ -29,6 +29,8 @@
 //! element-level `transform`, so "scale" is expressed as a size change and
 //! "translate" as a relative offset; both are documented per primitive.
 
+#![warn(unreachable_pub)]
+
 #![warn(missing_docs)]
 
 mod collapse;
@@ -37,21 +39,22 @@ mod icon_morph;
 mod looping;
 mod open_close;
 mod presence;
-pub mod pulse;
-pub mod reveal;
-pub mod shimmer;
+pub(crate) mod pulse;
+pub(crate) mod reveal;
+pub(crate) mod shimmer;
 mod spring;
-pub mod stagger;
+pub(crate) mod stagger;
 mod tween;
 
 pub use aui_tokens::{durations, springs, Easing, Tier};
 pub use frames::request_frame;
-pub use collapse::{collapse, collapse_fluid, collapse_fluid_opacity, Reveal, COLLAPSE_CONTENT_DELAY, COLLAPSE_EXIT};
+pub use collapse::{collapse, collapse_fluid, collapse_fluid_opacity, Reveal, COLLAPSE_EXIT};
 pub use icon_morph::{icon_morph, IconMorph, MorphSample};
-pub use looping::{looping, synced, Loop, SMOOTH_TICK};
-pub use open_close::{open_close, open_close_jump, open_close_with, spring_step, Enter, EXIT_EASING};
+pub use looping::{looping, Loop};
+pub(crate) use looping::synced;
+pub use open_close::{open_close, open_close_jump, open_close_with, Enter};
 pub use presence::{presence, EnterExit, PresenceSample, PresenceStyle};
-pub use pulse::{pulse_phase, pulse_ring, PulseRing};
+pub use pulse::{pulse_ring, PulseRing};
 pub use reveal::{stream_reveal, RevealSample};
 pub use shimmer::{shimmer_text, skeleton, ShimmerText};
 pub use spring::{spring, spring_phase, spring_px, SpringKind};
@@ -60,10 +63,11 @@ pub use tween::{tween, Tween};
 
 /// Human-readable label for this crate's role in the workspace, for
 /// diagnostics that print which pieces of `aui` are linked in.
-pub const PHASE: &str = "phase 2 · motion engine";
+#[expect(dead_code)]
+pub(crate) const PHASE: &str = "phase 2 · motion engine";
 
 /// Derives a child id from a parent id and an index or generation, so one
 /// element can own several independently keyed motions.
-pub fn child_id(parent: impl Into<gpui::ElementId>, index: usize) -> gpui::ElementId {
+pub(crate) fn child_id(parent: impl Into<gpui::ElementId>, index: usize) -> gpui::ElementId {
     gpui::ElementId::NamedChild(parent.into().into(), gpui::SharedString::from(index.to_string()))
 }

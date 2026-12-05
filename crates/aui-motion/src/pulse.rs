@@ -10,7 +10,7 @@ use gpui::{div, prelude::*, px, App, ElementId, Hsla, IntoElement, Pixels, Windo
 use crate::looping::{looping, Loop};
 
 /// One pulse cycle.
-pub const PERIOD: Duration = Duration::from_millis(2000);
+pub(crate) const PERIOD: Duration = Duration::from_millis(2000);
 
 /// Samples the pulse phase for a cycle that started at `epoch`, without
 /// asking for a frame: exactly what [`crate::looping::looping`]
@@ -19,7 +19,8 @@ pub const PERIOD: Duration = Duration::from_millis(2000);
 /// whole window at display rate — samples this once per tick and passes it
 /// to [`PulseRing::phase`]. The caller owns the clock, including reduced
 /// motion (sample the resting phase, `1.0`, when it is set).
-pub fn pulse_phase(epoch: std::time::Instant, now: std::time::Instant) -> f32 {
+#[expect(dead_code)]
+pub(crate) fn pulse_phase(epoch: std::time::Instant, now: std::time::Instant) -> f32 {
     let cycles = now.saturating_duration_since(epoch).as_secs_f32() / PERIOD.as_secs_f32();
     Easing::OUT.sample(cycles.fract())
 }

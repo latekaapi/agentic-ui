@@ -18,7 +18,7 @@ use crate::SpringKind;
 
 /// The easing of a duration-only tween in motion (the FF source's exit
 /// tweens set only `duration`, which motion runs as ease-in-out).
-pub const EXIT_EASING: Easing = Easing([0.42, 0.0, 0.58, 1.0]);
+pub(crate) const EXIT_EASING: Easing = Easing([0.42, 0.0, 0.58, 1.0]);
 
 /// How a value opens: on a spring (panels) or a timed curve (fades).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -118,7 +118,7 @@ fn sample(run: Run, curves: Curves, now: Instant) -> (f32, bool) {
 }
 
 /// The unit step response of a spring from rest: 0 at t = 0, settling at 1.
-pub fn spring_step(kind: SpringKind, t: f32) -> f32 {
+pub(crate) fn spring_step(kind: SpringKind, t: f32) -> f32 {
     let cfg = kind.config();
     let (omega, zeta) = cfg.canonical();
     if zeta < 1.0 {

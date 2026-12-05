@@ -24,7 +24,7 @@ use crate::tween::{tween, Tween};
 pub const COLLAPSE_EXIT: Duration = Duration::from_millis(120);
 /// How long a [`collapse_fluid`] body waits after the height starts before
 /// it fades in, and how long the fade takes (FF ThinkingStep `delay: 0.08`).
-pub const COLLAPSE_CONTENT_DELAY: Duration = Duration::from_millis(80);
+pub(crate) const COLLAPSE_CONTENT_DELAY: Duration = Duration::from_millis(80);
 
 /// Wraps `child` in a measured, clipped reveal whose height follows the
 /// layout spring from 0 (closed) to the child's natural height (open). The
@@ -88,7 +88,7 @@ struct RevealState {
 
 impl Reveal {
     /// A reveal of `child` at normalized `progress` (clamped to 0..=1).
-    pub fn new(id: impl Into<ElementId>, progress: f32, child: AnyElement) -> Self {
+    pub(crate) fn new(id: impl Into<ElementId>, progress: f32, child: AnyElement) -> Self {
         Self {
             id: id.into(),
             progress: progress.clamp(0.0, 1.0),

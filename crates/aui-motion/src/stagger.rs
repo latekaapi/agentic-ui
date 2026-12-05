@@ -6,7 +6,8 @@ use std::time::Duration;
 use gpui_kit::base::{Stagger, StaggerOrigin};
 
 /// Default interval between children.
-pub const DEFAULT_INTERVAL: Duration = Duration::from_millis(40);
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const DEFAULT_INTERVAL: Duration = Duration::from_millis(40);
 
 /// The delay for child `index` of `count`, `interval` apart, counting from the
 /// first child.

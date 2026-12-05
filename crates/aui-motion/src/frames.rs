@@ -23,7 +23,7 @@ use gpui::Window;
 static COUNTS: Mutex<Option<HashMap<&'static Location<'static>, u64>>> = Mutex::new(None);
 
 /// Count one frame asked for at `at`.
-pub fn record(at: &'static Location<'static>) {
+pub(crate) fn record(at: &'static Location<'static>) {
     let Ok(mut counts) = COUNTS.lock() else { return };
     *counts.get_or_insert_with(HashMap::new).entry(at).or_insert(0) += 1;
 }
@@ -41,9 +41,9 @@ pub fn request_frame(window: &mut Window) {
 pub struct Requester {
     /// `crates/<crate>/src/file.rs:line` (or the path as compiled when it
     /// has no `crates/` segment).
-    pub at: String,
+    pub(crate) at: String,
     /// Frames asked for.
-    pub frames: u64,
+    pub(crate) frames: u64,
 }
 
 /// `file` from `crates/` on (`crates/aui/src/…`): a path dependency reports
@@ -63,7 +63,8 @@ fn sorted(counts: &HashMap<&'static Location<'static>, u64>) -> Vec<Requester> {
 }
 
 /// Every call site's count so far, most frames first.
-pub fn snapshot() -> Vec<Requester> {
+#[expect(dead_code)]
+pub(crate) fn snapshot() -> Vec<Requester> {
     COUNTS.lock().ok().and_then(|counts| counts.as_ref().map(sorted)).unwrap_or_default()
 }
 
