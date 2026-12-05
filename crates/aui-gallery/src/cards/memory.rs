@@ -34,10 +34,10 @@ pub fn build_page(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(
             v_flex()
                 .gap(px(scale::SP_1))
-                .child(div().role_in(TextRole::Title, cx).text_color(p.ink).child("Memory"))
+                .child(div().text_role(TextRole::Title, cx).text_color(p.ink).child("Memory"))
                 .child(
                     div()
-                        .role_in(TextRole::Body, cx)
+                        .text_role(TextRole::Body, cx)
                         .text_color(p.fg_muted)
                         .child("What your agents remember, per project. Every provider reads the same notes."),
                 ),

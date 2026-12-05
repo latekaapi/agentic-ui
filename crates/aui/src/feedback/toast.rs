@@ -150,9 +150,9 @@ impl ToastData {
     /// body line, the 1 px borders and — when it carries actions — 10 px plus
     /// the 20 px xs control. [`ToastStack`] needs it to know how far to fan
     /// the stack out; gpui cannot measure a sibling during layout.
-    pub fn height(&self) -> f32 {
-        let title = f32::from(TextRole::Subtitle.line_height());
-        let body = f32::from(TextRole::Caption.line_height());
+    pub fn height(&self, cx: &App) -> f32 {
+        let title = f32::from(TextRole::Subtitle.line_height(cx));
+        let body = f32::from(TextRole::Caption.line_height(cx));
         let actions = if self.actions.is_empty() { 0.0 } else { ACTIONS_TOP + scale::H_XS };
         TOAST_PAD_Y * 2.0 + 2.0 + title + ROW_GAP + body + actions
     }
@@ -234,8 +234,8 @@ impl RenderOnce for Toast {
         let mut text = v_flex()
             .flex_1()
             .min_w(px(0.0))
-            .child(div().text_role(TextRole::Subtitle).text_color(p.ink).child(self.data.title.clone()))
-            .child(div().mt(px(ROW_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child(self.data.body.clone()));
+            .child(div().text_role(TextRole::Subtitle, cx).text_color(p.ink).child(self.data.title.clone()))
+            .child(div().mt(px(ROW_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(self.data.body.clone()));
         if !self.data.actions.is_empty() {
             let mut row = h_flex().mt(px(ACTIONS_TOP)).gap(px(ACTIONS_GAP));
             for (i, action) in self.data.actions.iter().enumerate() {
@@ -384,7 +384,7 @@ impl RenderOnce for ToastStack {
             let measured = heights.borrow();
             for index in (0..count).rev() {
                 fanned[index] = offset;
-                let card = measured.get(&self.toasts[index].id).copied().unwrap_or_else(|| self.toasts[index].height());
+                let card = measured.get(&self.toasts[index].id).copied().unwrap_or_else(|| self.toasts[index].height(cx));
                 offset += card + FAN_GAP;
             }
         }

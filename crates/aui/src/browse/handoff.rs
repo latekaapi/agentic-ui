@@ -132,9 +132,9 @@ impl RenderOnce for HandoffPicker {
                 crate::a11y_text::a11y_text_field((id.clone(), "query"), "Find a session or project", &self.input, false, cx)
                     .flex_1()
                     .min_w(px(0.0))
-                    .ui(TextRole::Body)
+                    .ui(TextRole::Body, cx)
                     .text_color(p.ink)
-                    .child(Textarea::new(&self.input).appearance(false).bordered(false).role_size(TextRole::Body)),
+                    .child(Textarea::new(&self.input).appearance(false).bordered(false).role_size(TextRole::Body, cx)),
             );
         let mut body = v_flex().w_full().flex_none();
         let mut index = 0usize;
@@ -149,7 +149,7 @@ impl RenderOnce for HandoffPicker {
                     .flex_none()
                     .px(px(PAD_X))
                     .pt(px(8.0))
-                    .text_role(TextRole::Caption)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(title),
             );
@@ -190,14 +190,14 @@ impl RenderOnce for HandoffPicker {
                             }
                         })
                         .child(lead)
-                        .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body).text_color(p.ink).child(row.title.clone()))
-                        .child(div().flex_none().ui(TextRole::Caption).text_color(p.fg_muted).child(row.meta.clone())),
+                        .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).text_color(p.ink).child(row.title.clone()))
+                        .child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(row.meta.clone())),
                 );
             }
         }
         if index == 0 {
             body = body.child(
-                div().h(px(ITEM_H)).flex_none().px(px(PAD_X)).flex().items_center().ui(TextRole::Body).text_color(p.fg_muted).child("Nothing matches"),
+                div().h(px(ITEM_H)).flex_none().px(px(PAD_X)).flex().items_center().ui(TextRole::Body, cx).text_color(p.fg_muted).child("Nothing matches"),
             );
         }
         let close = self.on_intent.clone();
@@ -226,7 +226,7 @@ impl RenderOnce for HandoffPicker {
                     .px(px(PAD_X))
                     .border_t_1()
                     .border_color(p.line)
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .line_height(px(FOOT_LH))
                     .text_color(p.fg_muted)
                     .child(self.note.clone()),

@@ -192,7 +192,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                                 Textarea::new(&clarify)
                                     .appearance(false)
                                     .bordered(false)
-                                    .text_size(TextRole::Caption.size()),
+                                    .text_size(TextRole::Caption.size(cx)),
                             ),
                         )
                         .on_clarify(|_, _, _| {})

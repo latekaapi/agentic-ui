@@ -131,12 +131,6 @@ impl Metrics {
             control_xl: px(scale::H_XL),
         }
     }
-
-    /// The metrics of the active density (what [`crate::AuiTheme::set_density`]
-    /// last set), for code that holds no `App`.
-    pub fn active() -> Self {
-        Self::for_density(crate::styled::active_density())
-    }
 }
 
 #[cfg(test)]

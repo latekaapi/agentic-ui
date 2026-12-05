@@ -39,8 +39,8 @@ fn field(window: &mut Window, cx: &mut App, key: &'static str, masked: bool) -> 
 }
 
 /// A caps label over a field.
-fn caps(p: Palette, text: &'static str) -> impl IntoElement {
-    div().mb(px(CAPS_BOTTOM)).ui(TextRole::Micro).text_color(p.fg_muted).child(text)
+fn caps(p: Palette, text: &'static str, cx: &App) -> impl IntoElement {
+    div().mb(px(CAPS_BOTTOM)).ui(TextRole::Micro, cx).text_color(p.fg_muted).child(text)
 }
 
 /// Builds the card content.
@@ -54,10 +54,10 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
             v_flex()
                 .flex_none()
                 .w(px(FIELD_WIDTH))
-                .child(caps(p, "Masked"))
+                .child(caps(p, "Masked", cx))
                 .child(field(window, cx, "data-secret-masked", true))
                 .child(div().h(px(FIELD_GAP)))
-                .child(caps(p, "Revealed"))
+                .child(caps(p, "Revealed", cx))
                 .child(field(window, cx, "data-secret-revealed", false)),
         )
         .child(
@@ -67,7 +67,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 .max_w(px(LEGEND_MEASURE))
                 .pt(px(LEGEND_TOP))
                 .gap(px(LEGEND_GAP))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(lead_paragraph(p, "Masked.", " The single-line input in the library's bordered box: 34 px, 6 px radius, surface-2, hairline border, mono text. The dots are the caller's secret rendered masked."))
                 .child(lead_paragraph(p, "Reveal.", " The ghost eye reads the presentation snapshot to pick its glyph and reports back; the caller flips the masked flag. The ring lives on the box, never on the input."))

@@ -112,7 +112,7 @@ impl RenderOnce for SheetPane {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        let mut pane = v_flex().id(id.clone()).size_full().bg(p.surface_1).ui(TextRole::Micro).text_color(p.ink);
+        let mut pane = v_flex().id(id.clone()).size_full().bg(p.surface_1).ui(TextRole::Micro, cx).text_color(p.ink);
 
         if let Some((cell, formula)) = self.formula {
             pane = pane.child(
@@ -136,7 +136,7 @@ impl RenderOnce for SheetPane {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .mono(TextRole::Micro)
+                            .mono(TextRole::Micro, cx)
                             .line_height(relative(1.0))
                             .medium()
                             .child(cell),
@@ -153,7 +153,7 @@ impl RenderOnce for SheetPane {
                             .bg(p.surface_2)
                             .flex()
                             .items_center()
-                            .mono(TextRole::Micro)
+                            .mono(TextRole::Micro, cx)
                             .line_height(relative(1.0))
                             .text_color(p.fg_muted)
                             .truncate()
@@ -170,7 +170,7 @@ impl RenderOnce for SheetPane {
                 .justify_center()
                 .bg(p.surface_2)
                 .text_color(p.fg_muted)
-                .mono(TextRole::Micro)
+                .mono(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .medium()
                 .child(text)
@@ -189,7 +189,7 @@ impl RenderOnce for SheetPane {
                     .justify_center()
                     .bg(p.surface_2)
                     .text_color(p.fg_muted)
-                    .mono(TextRole::Micro)
+                    .mono(TextRole::Micro, cx)
                     .line_height(relative(1.0))
                     .medium()
                     .child((r + 1).to_string()),
@@ -217,7 +217,7 @@ impl RenderOnce for SheetPane {
         pane = pane.child(grid);
 
         if !self.tabs.is_empty() {
-            let mut tabs = h_flex().w_full().h(px(TABS_H)).flex_none().gap(px(TABS_GAP)).px(px(TABS_PAD)).border_t_1().border_color(p.line).ui(TextRole::Micro);
+            let mut tabs = h_flex().w_full().h(px(TABS_H)).flex_none().gap(px(TABS_GAP)).px(px(TABS_PAD)).border_t_1().border_color(p.line).ui(TextRole::Micro, cx);
             for (i, t) in self.tabs.iter().enumerate() {
                 let on = i == self.active_tab;
                 tabs = tabs.child(

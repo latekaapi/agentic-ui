@@ -256,7 +256,7 @@ impl SetupSheet {
 }
 
 /// The status line: a spinner or a success ✓, then the muted line.
-fn status_row(id: &ElementId, status: &SetupStatus, p: &Palette) -> AnyElement {
+fn status_row(id: &ElementId, status: &SetupStatus, p: &Palette, cx: &App) -> AnyElement {
     let (lead, text): (AnyElement, SharedString) = match status {
         SetupStatus::Waiting(text) => (spinner((id.clone(), "status-spinner")).size(px(12.0)).into_any_element(), text.clone()),
         SetupStatus::Connected(text) => (icon(IconName::Check).size(px(13.0)).color(p.success).into_any_element(), text.clone()),
@@ -268,7 +268,7 @@ fn status_row(id: &ElementId, status: &SetupStatus, p: &Palette) -> AnyElement {
         .gap(px(8.0))
         .px(px(PAD_X))
         .pt(px(12.0))
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .line_height(px(CAPTION_LH))
         .text_color(p.fg_muted)
         .role(gpui::Role::Status)
@@ -319,14 +319,14 @@ impl RenderOnce for SetupSheet {
             .aria_label("Terminal")
             .children(self.terminal);
         let mut frame = sheet_frame(self.id.clone(), self.provider, self.title)
-            .child(status_row(&self.id, &self.status, &p))
+            .child(status_row(&self.id, &self.status, &p, cx))
             .child(well);
         if let Some(note) = self.note {
             frame = frame.child(
                 div()
                     .px(px(PAD_X))
                     .pt(px(10.0))
-                    .role_size(TextRole::Caption)
+                    .role_size(TextRole::Caption, cx)
                     .line_height(px(CAPTION_LH))
                     .text_color(p.ink_4)
                     .child(note),

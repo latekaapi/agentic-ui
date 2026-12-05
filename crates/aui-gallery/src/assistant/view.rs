@@ -386,7 +386,7 @@ impl AssistantMock {
                 .px(px(TRANSCRIPT_PAD_X))
                 .pb(px(STATUS_PAD_BOTTOM))
                 .gap(px(scale::SP_3))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(status_dot("assistant-status-dot", status.state))
                 .child(status.label.clone())
@@ -579,7 +579,7 @@ impl AssistantMock {
                             .flex_1()
                             .min_h(px(0.0))
                             .w_full()
-                            .child(div().w_full().px(px(12.0)).pt(px(8.0)).ui(TextRole::Caption).child("Read-only preview"))
+                            .child(div().w_full().px(px(12.0)).pt(px(8.0)).ui(TextRole::Caption, cx).child("Read-only preview"))
                             .child(div().flex_1().min_h(px(0.0)).w_full().child(pdf_pane("assistant-pdf-readonly", page, 31, 88).cited_as(1).controls(PdfControls::reading_only()))),
                     )
                     .child(pane_status_row("assistant-pdf-status", vec![pane_status("Highlight from citation 1")], vec![pane_status("Opened from chat")]))
@@ -972,8 +972,8 @@ pub fn build_all(window: &mut Window, cx: &mut App) -> AnyElement {
                         .h(px(SCREENS_CAPTION))
                         .items_center()
                         .gap(px(scale::SP_3))
-                        .child(div().ui(TextRole::Body).semibold().text_color(p.ink).child(screen.caption()))
-                        .child(div().mono(TextRole::Micro).text_color(p.fg_muted).child("1440\u{d7}900")),
+                        .child(div().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(screen.caption()))
+                        .child(div().mono(TextRole::Micro, cx).text_color(p.fg_muted).child("1440\u{d7}900")),
                 )
                 .child(div().w(px(SCREEN_W)).h(px(SCREEN_H)).flex_none().overflow_hidden().child(mock(key, screen, false, window, cx))),
         );

@@ -134,7 +134,7 @@ fn composer_stand_in(children: Vec<AnyElement>, cx: &App) -> impl IntoElement {
         .border_color(p.accent)
         .bg(p.surface_1)
         .shadow(vec![BoxShadow { color: p.accent_ring, offset: point(px(0.0), px(0.0)), blur_radius: px(0.0), spread_radius: px(CP_RING), inset: false }])
-        .ui(TextRole::Subtitle)
+        .ui(TextRole::Subtitle, cx)
         .text_color(p.ink)
         .children(children)
 }
@@ -183,7 +183,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                         )
                         .child(composer_stand_in(
                             vec![
-                                div().flex_none().mono(TextRole::Mono).text_color(p.accent_ink).child("/re").into_any_element(),
+                                div().flex_none().mono(TextRole::Mono, cx).text_color(p.accent_ink).child("/re").into_any_element(),
                                 div().flex_none().text_color(p.fg_muted).child("view").into_any_element(),
                             ],
                             cx,
@@ -209,7 +209,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                         .child(composer_stand_in(
                             vec![
                                 div().flex_none().child("Tighten validation in ").into_any_element(),
-                                div().flex_none().mono(TextRole::Mono).text_color(p.accent_ink).child("@validators").into_any_element(),
+                                div().flex_none().mono(TextRole::Mono, cx).text_color(p.accent_ink).child("@validators").into_any_element(),
                             ],
                             cx,
                         )),
@@ -219,7 +219,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
             div()
                 .mt(px(NOTE_TOP))
                 .max_w(px(NOTE_MEASURE))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("Both menus anchor to the caret, open upward from the composer and are fully keyboard-driven. Typed characters highlight in accent inside matches. Selecting a mention inserts a chip; selecting a command either runs it or expands into its arguments inline."),
         )
@@ -227,7 +227,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
             v_flex()
                 .w_full()
                 .mt(px(NOTE_TOP))
-                .child(div().text_role(TextRole::Caption).text_color(p.fg_muted).child("Long menu · scrolls inside its own frame · selection 25 of 30"))
+                .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Long menu · scrolls inside its own frame · selection 25 of 30"))
                 .child(
                     command_menu("card41-commands-long", "", long_command_sections(), long_index)
                         .at_rest()
@@ -242,14 +242,14 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                         .on_select(|_, _, _| {}),
                 )
                 .child(composer_stand_in(
-                    vec![div().flex_none().mono(TextRole::Mono).text_color(p.accent_ink).child("/").into_any_element()],
+                    vec![div().flex_none().mono(TextRole::Mono, cx).text_color(p.accent_ink).child("/").into_any_element()],
                     cx,
                 ))
                 .child(
                     div()
                         .mt(px(NOTE_TOP))
                         .max_w(px(NOTE_MEASURE))
-                        .ui(TextRole::Caption)
+                        .ui(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child("Thirty rows in a 560 px frame: the wheel scrolls the menu, never the page behind, and the arrow keys keep the selection visible — row 25 sits in view on this capture."),
                 ),

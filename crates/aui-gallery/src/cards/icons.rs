@@ -48,29 +48,29 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     v_flex()
         .w_full()
-        .child(section_label(p, "Glyphs"))
-        .child(glyph_grid(p))
-        .child(section_label(p, "Provider marks · 16 px, rounded 4"))
-        .child(provider_row(p))
-        .child(section_label(p, "File types · muted hues, no ground"))
-        .child(file_type_row(p))
-        .child(section_label(p, "Status glyphs and document kinds"))
-        .child(status_row(p))
+        .child(section_label(p, "Glyphs", cx))
+        .child(glyph_grid(p, cx))
+        .child(section_label(p, "Provider marks · 16 px, rounded 4", cx))
+        .child(provider_row(p, cx))
+        .child(section_label(p, "File types · muted hues, no ground", cx))
+        .child(file_type_row(p, cx))
+        .child(section_label(p, "Status glyphs and document kinds", cx))
+        .child(status_row(p, cx))
         .into_any_element()
 }
 
 /// A `.caps` section heading with its 10 px bottom margin.
-fn section_label(p: Palette, label: &'static str) -> impl IntoElement {
+fn section_label(p: Palette, label: &'static str, cx: &App) -> impl IntoElement {
     div()
         .mb(px(SECTION_LABEL_GAP))
-        .text_role(TextRole::Caption)
+        .text_role(TextRole::Caption, cx)
 
         .text_color(p.fg_muted)
         .child(label)
 }
 
 /// `.ig`: the glyph set on a twelve-column grid.
-fn glyph_grid(p: Palette) -> impl IntoElement {
+fn glyph_grid(p: Palette, cx: &App) -> impl IntoElement {
     let glyphs: [(IconName, &'static str); 24] = [
         (IconName::Terminal, "terminal"),
         (IconName::File, "file"),
@@ -113,7 +113,7 @@ fn glyph_grid(p: Palette) -> impl IntoElement {
                 .child(
                     div()
                         .font_family(scale::FONT_MONO)
-                        .role_size(TextRole::Micro)
+                        .role_size(TextRole::Micro, cx)
                         .line_height(relative(LH_FLAT))
                         // The caption is a flex item in the CSS, so a long
                         // word overflows its cell instead of wrapping.
@@ -125,7 +125,7 @@ fn glyph_grid(p: Palette) -> impl IntoElement {
 }
 
 /// `.marks`: the six provider marks with their names.
-fn provider_row(p: Palette) -> impl IntoElement {
+fn provider_row(p: Palette, cx: &App) -> impl IntoElement {
     let names = [
         (Provider::Claude, "Claude Code"),
         (Provider::Codex, "Codex"),
@@ -134,7 +134,7 @@ fn provider_row(p: Palette) -> impl IntoElement {
         (Provider::Pi, "Pi"),
         (Provider::Cursor, "Cursor"),
     ];
-    let mut row = marks_row(p);
+    let mut row = marks_row(p, cx);
     for (provider, label) in names {
         row = row.child(mark_item(provider_mark(provider), label, 0.0));
     }
@@ -142,7 +142,7 @@ fn provider_row(p: Palette) -> impl IntoElement {
 }
 
 /// `.marks`: the file-type icons, then the role icons and the pane toggle.
-fn file_type_row(p: Palette) -> impl IntoElement {
+fn file_type_row(p: Palette, cx: &App) -> impl IntoElement {
     let files = [
         (FileType::Folder, "folder"),
         (FileType::FolderOpen, "open"),
@@ -154,7 +154,7 @@ fn file_type_row(p: Palette) -> impl IntoElement {
         (FileType::Css, "css"),
         (FileType::Lock, "lock"),
     ];
-    let mut row = marks_row(p);
+    let mut row = marks_row(p, cx);
     for (file_type, label) in files {
         // `.fic` defaults to fg-muted; `.fic.lock` overrides to ink-4.
         let color = match file_type {
@@ -190,7 +190,7 @@ fn file_type_row(p: Palette) -> impl IntoElement {
 }
 
 /// `.marks`: the status glyphs and the document-kind icons.
-fn status_row(p: Palette) -> impl IntoElement {
+fn status_row(p: Palette, cx: &App) -> impl IntoElement {
     let kinds = [
         (IconName::Doc, "docx", p.info),
         (IconName::Sheet, "xlsx", p.success),
@@ -198,7 +198,7 @@ fn status_row(p: Palette) -> impl IntoElement {
         (IconName::Image, "image", p.fg_muted),
         (IconName::Play, "video", p.accent),
     ];
-    let mut row = marks_row(p)
+    let mut row = marks_row(p, cx)
         .child(mark_item(spinner(p), "running", 0.0))
         .child(mark_item(
             status_glyph(p.success_soft, icon(IconName::Check).size(px(GLYPH_MARK)).color(p.success)),
@@ -223,14 +223,14 @@ fn status_row(p: Palette) -> impl IntoElement {
 }
 
 /// The shared `.marks` container: a wrapping row of icon + label pairs.
-fn marks_row(p: Palette) -> Div {
+fn marks_row(p: Palette, cx: &App) -> Div {
     h_flex()
         .w_full()
         .flex_wrap()
         .items_center()
         .mb(px(SECTION_GAP))
         .gap(px(MARKS_GAP))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.fg_muted)
 }
 

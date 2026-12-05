@@ -220,7 +220,7 @@ pub fn address_frame(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui:
         .border_color(p.line)
         .whitespace_nowrap()
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
 }
 
 /// A nav button that cannot act: the glyph faint at 60 %.
@@ -353,7 +353,7 @@ pub fn agent_pill(id: impl Into<ElementId>, provider: Provider, text: impl Into<
         .border_color(d.line_strong)
         .shadow(d.floating_shadow())
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .text_color(d.fg)
         .whitespace_nowrap()
         .child(provider_mark(provider).size(px(16.0)))
@@ -372,7 +372,7 @@ pub fn annotate_outline(width: f32, height: f32) -> gpui::Div {
 /// A pinned note's marker: a 20 px `annotate-pin` circle, 11 / 600 in
 /// `paper`, a 2 px `paper` ring. On the web page, so one palette serves both
 /// themes.
-pub fn annotate_pin(index: usize) -> gpui::Div {
+pub fn annotate_pin(index: usize, cx: &App) -> gpui::Div {
     let p = aui_tokens::dark();
     div()
         .size(px(24.0))
@@ -391,7 +391,7 @@ pub fn annotate_pin(index: usize) -> gpui::Div {
                 .items_center()
                 .justify_center()
                 .font_family(scale::FONT_UI)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.paper)
                 .child(index.to_string()),
@@ -465,7 +465,7 @@ pub fn notes_panel_with(
             .py(px(6.0))
             .items_start()
             .rounded(px(6.0))
-            .role_size(TextRole::Body)
+            .role_size(TextRole::Body, cx)
             .line_height(px(18.0))
             .child(
                 div()
@@ -476,14 +476,14 @@ pub fn notes_panel_with(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(n.index.to_string()),
             )
             .child(
                 v_flex()
                     .min_w(px(0.0))
-                    .child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption).text_color(d.fg_muted).overflow_hidden().whitespace_nowrap().text_ellipsis().child(n.selector.clone()))
+                    .child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(d.fg_muted).overflow_hidden().whitespace_nowrap().text_ellipsis().child(n.selector.clone()))
                     .child(div().text_color(d.fg).child(n.note.clone())),
             )
     });
@@ -529,7 +529,7 @@ pub fn notes_panel_with(
         .border_color(d.line_strong)
         .shadow(d.floating_shadow())
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .text_color(d.fg)
         .children(rows)
         .child(
@@ -591,7 +591,7 @@ pub fn address_field_frame(focused: bool, cx: &App) -> gpui::Div {
         .border_1()
         .border_color(super::pane::field_border(focused, cx))
         .font_family(scale::FONT_UI)
-        .role_size(TextRole::Body)
+        .role_size(TextRole::Body, cx)
         .child(icon(IconName::Search).size(px(14.0)).color(p.fg_muted))
 }
 

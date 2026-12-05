@@ -189,11 +189,11 @@ pub const DENSE_FIELD_H: f32 = 20.0;
 /// size, no appearance and no border, fixed to one line. Wrap it in the 22 px
 /// bordered box from the module docs so the focus ring lives on the wrapper
 /// and the row keeps its 30 px while a rename is open.
-pub fn dense_field(state: &Entity<TextareaState>) -> Textarea {
+pub fn dense_field(state: &Entity<TextareaState>, cx: &App) -> Textarea {
     Textarea::new(state)
         .appearance(false)
         .bordered(false)
-        .role_size(TextRole::Caption)
+        .role_size(TextRole::Caption, cx)
         .h(px(DENSE_FIELD_H))
 }
 
@@ -212,7 +212,7 @@ impl gpui::Render for RowTip {
             .border_color(p.line_strong)
             .shadow(p.floating_shadow())
             .text_color(p.ink)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .whitespace_nowrap()
             .child(self.0.clone())
     }
@@ -485,8 +485,8 @@ fn has_legacy_second_line(s: &SessionSummary) -> bool {
 }
 
 /// The meta line: tags, marks and extra items, one line, truncating.
-fn meta_line(p: &aui_tokens::Palette, role: TextRole, items: Vec<gpui::AnyElement>) -> Div {
-    h_flex().w_full().min_w(px(0.0)).overflow_hidden().gap(px(META_GAP)).ui(role).text_color(p.fg_muted).whitespace_nowrap().children(items)
+fn meta_line(p: &aui_tokens::Palette, role: TextRole, items: Vec<gpui::AnyElement>, cx: &App) -> Div {
+    h_flex().w_full().min_w(px(0.0)).overflow_hidden().gap(px(META_GAP)).ui(role, cx).text_color(p.fg_muted).whitespace_nowrap().children(items)
 }
 
 fn meta_items(p: &aui_tokens::Palette, s: &SessionSummary, branch_max: f32) -> Vec<gpui::AnyElement> {
@@ -516,7 +516,7 @@ fn meta_items(p: &aui_tokens::Palette, s: &SessionSummary, branch_max: f32) -> V
     items
 }
 
-fn activity_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary, role: TextRole, max: Option<f32>) -> Option<Div> {
+fn activity_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary, role: TextRole, max: Option<f32>, cx: &App) -> Option<Div> {
     let activity = s.activity.as_ref()?;
     let (color, glyph): (gpui::Hsla, Option<gpui::AnyElement>) = match activity.kind {
         ActivityKind::Working => (p.fg_muted, Some(spinner((id.clone(), "activity-spinner")).size(px(ACTIVITY_SPINNER)).into_any_element())),
@@ -528,7 +528,7 @@ fn activity_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary, ro
     if let Some(max) = max {
         text = text.max_w(px(max));
     }
-    Some(meta_line(p, role, Vec::new()).text_color(color).children(glyph).child(text))
+    Some(meta_line(p, role, Vec::new(), cx).text_color(color).children(glyph).child(text))
 }
 
 /// Option B's context line: which second line the compact row draws.
@@ -693,10 +693,10 @@ pub fn compact_row_title_ink(selected: bool, palette: &aui_tokens::Palette) -> g
 /// The compact row's context (second) line: always exactly one line —
 /// attention, byline, `project · branch`, legacy meta, or empty space —
 /// truncating with an ellipsis at the row's width, never wrapping.
-fn context_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary) -> AnyElement {
+fn context_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary, cx: &App) -> AnyElement {
     if let Some(text) = &s.attention {
         let shown = if text.trim().is_empty() { SharedString::from(" ") } else { text.clone() };
-        return meta_line(p, TextRole::Caption, Vec::new())
+        return meta_line(p, TextRole::Caption, Vec::new(), cx)
             .text_color(p.fg_muted)
             .child(div().min_w(px(0.0)).truncate().child(shown))
             .into_any_element();
@@ -704,20 +704,20 @@ fn context_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary) -> 
     match &s.byline {
         Some(Byline::Placeholder(text)) => {
             let shown = if text.is_empty() { SharedString::from(" ") } else { text.clone() };
-            meta_line(p, TextRole::Caption, Vec::new())
+            meta_line(p, TextRole::Caption, Vec::new(), cx)
                 .text_color(SecondLineKind::Placeholder.ink(p))
                 .child(div().min_w(px(0.0)).truncate().child(shown))
                 .into_any_element()
         }
         Some(Byline::Preview(text)) => {
             let shown = if text.is_empty() { SharedString::from(" ") } else { text.clone() };
-            meta_line(p, TextRole::Caption, Vec::new())
+            meta_line(p, TextRole::Caption, Vec::new(), cx)
                 .text_color(SecondLineKind::Preview.ink(p))
                 .child(div().min_w(px(0.0)).truncate().child(shown))
                 .into_any_element()
         }
         Some(Byline::TwoLines { ask, result }) => {
-            let line = meta_line(p, TextRole::Caption, Vec::new()).text_color(SecondLineKind::Byline.ink(p));
+            let line = meta_line(p, TextRole::Caption, Vec::new(), cx).text_color(SecondLineKind::Byline.ink(p));
             match (ask.is_empty(), result.is_empty()) {
                 (true, true) => line.child(div().child(" ")),
                 (true, false) => line.child(div().min_w(px(0.0)).truncate().child(result.clone())),
@@ -737,13 +737,13 @@ fn context_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary) -> 
         }
         None => {
             if let Some(text) = project_branch_text(s) {
-                return meta_line(p, TextRole::Caption, Vec::new())
+                return meta_line(p, TextRole::Caption, Vec::new(), cx)
                     .text_color(p.fg_muted)
                     .child(div().min_w(px(0.0)).truncate().child(text))
                     .into_any_element();
             }
             if !has_non_project_legacy(s) {
-                return meta_line(p, TextRole::Caption, Vec::new()).child(div().child(" ")).into_any_element();
+                return meta_line(p, TextRole::Caption, Vec::new(), cx).child(div().child(" ")).into_any_element();
             }
             let mut items = Vec::new();
             if let Some(activity) = &s.activity {
@@ -762,7 +762,7 @@ fn context_line(p: &aui_tokens::Palette, id: &ElementId, s: &SessionSummary) -> 
             if s.pinned {
                 meta.insert(0, pin_mark(p));
             }
-            meta_line(p, TextRole::Caption, meta).into_any_element()
+            meta_line(p, TextRole::Caption, meta, cx).into_any_element()
         }
     }
 }
@@ -775,11 +775,11 @@ impl RenderOnce for SessionRow {
 
         let dot = div().flex_none().w(px(DOT_COL)).mt(px(DOT_TOP)).child(status_dot((id.clone(), "dot"), s.state).pulse(s.pulse));
         let name_role = if self.nested { TextRole::Caption } else { TextRole::Body };
-        let name = div().flex_1().min_w(px(0.0)).ui(name_role).medium().text_color(p.ink).truncate().child(s.name.clone());
+        let name = div().flex_1().min_w(px(0.0)).ui(name_role, cx).medium().text_color(p.ink).truncate().child(s.name.clone());
         let time = div()
             .flex_none()
             .mt(px(TIME_TOP))
-            .mono(TextRole::Caption)
+            .mono(TextRole::Caption, cx)
             .font_weight(gpui::FontWeight::MEDIUM)
             .text_color(p.fg_muted)
             .hide_on_hover(!self.show_actions)
@@ -792,11 +792,11 @@ impl RenderOnce for SessionRow {
             items.insert(0, pin_mark(&p));
         }
         if !items.is_empty() {
-            lines = lines.child(meta_line(&p, TextRole::Caption, items));
+            lines = lines.child(meta_line(&p, TextRole::Caption, items, cx));
         }
         // `.meta .trunc{max-width}` applies to the activity sentence too.
         let activity_max = self.activity_max.or(Some(self.branch_max));
-        if let Some(activity) = activity_line(&p, &id, &s, TextRole::Caption, activity_max) {
+        if let Some(activity) = activity_line(&p, &id, &s, TextRole::Caption, activity_max, cx) {
             lines = lines.child(activity);
         }
 
@@ -1029,7 +1029,7 @@ impl RenderOnce for CompactSessionRow {
                         .min_w(px(0.0))
                         .max_w(relative(SR_TRAILING_MAX))
                         .truncate()
-                        .mono(TextRole::Caption)
+                        .mono(TextRole::Caption, cx)
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .text_color(trailing_ink)
                         .debug_selector(|| "compact-trailing".into())
@@ -1040,7 +1040,7 @@ impl RenderOnce for CompactSessionRow {
         // here. The context line keeps its line when empty, so every row in
         // a density is the same height in every state.
         if density == RowDensity::Two {
-            lines = lines.child(context_line(&p, &id, &s));
+            lines = lines.child(context_line(&p, &id, &s, cx));
         }
 
         // No `w_full`: at full width the 8 px margins overflow the column and
@@ -1064,7 +1064,7 @@ impl RenderOnce for CompactSessionRow {
             .rounded(px(scale::R_MD))
             .paint_states(StatePaint::new().selected(self.selected).pressable(false), &p)
             .hover_group()
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(text)
             .cursor_pointer();
         // The bounds-carrying hover report: the row's own rect travels with the

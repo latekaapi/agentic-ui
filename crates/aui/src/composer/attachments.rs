@@ -128,8 +128,8 @@ impl RenderOnce for DropOverlay {
                                     .justify_center()
                                     .child(icon(IconName::ArrowUp).size(px(TILE_GLYPH)).color(p.ink)),
                             )
-                            .child(div().ui(TextRole::Subtitle).font_weight(gpui::FontWeight::SEMIBOLD).text_color(p.ink).child(self.title))
-                            .child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(self.subtitle)),
+                            .child(div().ui(TextRole::Subtitle, cx).font_weight(gpui::FontWeight::SEMIBOLD).text_color(p.ink).child(self.title))
+                            .child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(self.subtitle)),
                     ),
             )
             .into_any_element()

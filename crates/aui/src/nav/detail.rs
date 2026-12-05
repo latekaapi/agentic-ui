@@ -360,7 +360,7 @@ impl RenderOnce for SessionDetail {
                 div()
                     .flex_1()
                     .min_w(px(0.0))
-                    .text_role(TextRole::Body).semibold()
+                    .text_role(TextRole::Body, cx).semibold()
                     .line_clamp(SESSION_DETAIL_TITLE_LINES)
                     .text_color(p.ink)
                     .debug_selector(|| "detail-title".into())
@@ -370,7 +370,7 @@ impl RenderOnce for SessionDetail {
                 header = header.child(
                     div()
                         .flex_none()
-                        .role_in(TextRole::Caption, cx)
+                        .text_role(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child(SharedString::from(age_text(updated).to_owned())),
                 );
@@ -414,7 +414,7 @@ impl RenderOnce for SessionDetail {
                 .pl(px(scale::SP_3));
             if let Some(ask) = ask {
                 quote = quote.child(
-                    div().w_full().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(SharedString::from(format!("“{ask}”"))),
+                    div().w_full().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(SharedString::from(format!("“{ask}”"))),
                 );
             }
             if let Some(reply) = reply {
@@ -423,7 +423,7 @@ impl RenderOnce for SessionDetail {
                         .w_full()
                         .min_w(px(0.0))
                         .truncate()
-                        .role_in(TextRole::Caption, cx)
+                        .text_role(TextRole::Caption, cx)
                         .medium()
                         .text_color(reply_ink(data.status.as_ref(), p))
                         .child(SharedString::from(reply)),
@@ -455,7 +455,7 @@ impl RenderOnce for SessionDetail {
                     .px(px(scale::SP_3))
                     .child(div().flex_none().child(icon(glyph).color(p.warning)))
                     .child(
-                        div().flex_1().min_w(px(0.0)).role_in(TextRole::Caption, cx).text_color(p.ink).child(
+                        div().flex_1().min_w(px(0.0)).text_role(TextRole::Caption, cx).text_color(p.ink).child(
                             StyledText::new(text).with_highlights([(0..label.len(), highlight)]),
                         ),
                     )),
@@ -490,7 +490,7 @@ impl RenderOnce for SessionDetail {
                     .min_w(px(0.0))
                     .items_center()
                     .gap(px(scale::SP_2))
-                    .role_in(TextRole::Caption, cx)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(icon(IconName::Git))
                     .child(
@@ -505,7 +505,7 @@ impl RenderOnce for SessionDetail {
                     .flex_none()
                     .items_center()
                     .gap(px(scale::SP_2))
-                    .role_in(TextRole::Caption, cx)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(icon(IconName::List))
                     .child(SharedString::from(turns.to_string())),
@@ -518,7 +518,7 @@ impl RenderOnce for SessionDetail {
                     .flex_none()
                     .items_center()
                     .gap(px(scale::SP_2))
-                    .role_in(TextRole::Caption, cx)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(icon(IconName::Clock))
                     .child(SharedString::from(updated.to_owned())),
@@ -542,7 +542,7 @@ impl RenderOnce for SessionDetail {
                     .w_full()
                     .items_center()
                     .gap(px(scale::SP_2))
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(icon(IconName::Folder))
                     .child(

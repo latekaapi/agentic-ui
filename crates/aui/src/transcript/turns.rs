@@ -459,7 +459,7 @@ fn human_size(bytes: u64) -> String {
 /// A 64 px picture tile: the picture (cover) when its path is known, else
 /// the image glyph on Raised; a video adds the play glyph over a 25 % black
 /// scrim and its length (`meta`) in a dark cap.
-fn picture_tile(p: &Palette, id: ElementId, attachment: &Attachment, video: bool) -> gpui::Stateful<gpui::Div> {
+fn picture_tile(p: &Palette, id: ElementId, attachment: &Attachment, video: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
     let mut tile = div()
         .id(id)
         .relative()
@@ -486,7 +486,7 @@ fn picture_tile(p: &Palette, id: ElementId, attachment: &Attachment, video: bool
                     .rounded(px(3.0))
                     .bg(p.media_scrim)
                     .font_family(scale::FONT_MONO)
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .line_height(relative(1.4))
                     .text_color(p.media_ink)
                     .child(length)
@@ -498,7 +498,7 @@ fn picture_tile(p: &Palette, id: ElementId, attachment: &Attachment, video: bool
 
 /// A 30 px file chip: Raised, radius 6, a `line` border; the file glyph, the name,
 /// `TYPE · size` in caption muted.
-fn file_chip(p: &Palette, id: ElementId, attachment: &Attachment) -> gpui::Stateful<gpui::Div> {
+fn file_chip(p: &Palette, id: ElementId, attachment: &Attachment, cx: &App) -> gpui::Stateful<gpui::Div> {
     let mut chip = h_flex()
         .id(id)
         .flex_none()
@@ -510,12 +510,12 @@ fn file_chip(p: &Palette, id: ElementId, attachment: &Attachment) -> gpui::State
         .bg(p.surface_3)
         .border_1()
         .border_color(p.line)
-        .ui(TextRole::Body)
+        .ui(TextRole::Body, cx)
         .text_color(p.ink)
         .child(icon(IconName::File).size(px(CHIP_GLYPH)).color(p.fg_muted))
         .child(div().max_w(px(240.0)).truncate().child(attachment.name.clone()));
     if let Some(meta) = file_meta(attachment) {
-        chip = chip.child(div().flex_none().ui(TextRole::Caption).text_color(p.fg_muted).child(meta));
+        chip = chip.child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(meta));
     }
     chip
 }
@@ -597,12 +597,12 @@ pub fn quote_source_line(code: Option<&str>, location: Option<&str>) -> String {
 /// for lines quoted from a file or a diff (`location`, docs/82 7.1). A
 /// click scrolls to the source.
 #[allow(clippy::too_many_arguments)]
-fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, location: Option<&str>, note: Option<&str>, source: Option<String>, on_quote: Option<QuoteHandler>) -> impl IntoElement {
+fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, location: Option<&str>, note: Option<&str>, source: Option<String>, on_quote: Option<QuoteHandler>, cx: &App) -> impl IntoElement {
     // Between FG and muted: the `code-ink` token (docs/43 §0).
     let code_ink = p.code_ink;
     let text = match code {
-        Some(_) => div().font_family(scale::FONT_MONO).role_size(TextRole::Caption).line_height(px(20.0)).text_color(code_ink).whitespace_nowrap().overflow_hidden().line_clamp(4).max_h(px(80.0)),
-        None => div().font_family(scale::FONT_UI).role_size(TextRole::Body).line_height(px(22.0)).text_color(p.fg_muted).line_clamp(3).max_h(px(66.0)).overflow_hidden(),
+        Some(_) => div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).line_height(px(20.0)).text_color(code_ink).whitespace_nowrap().overflow_hidden().line_clamp(4).max_h(px(80.0)),
+        None => div().font_family(scale::FONT_UI).role_size(TextRole::Body, cx).line_height(px(22.0)).text_color(p.fg_muted).line_clamp(3).max_h(px(66.0)).overflow_hidden(),
     };
     let source_line = quote_source_line(code, location);
     // The canvas: the quote 1 / 0 / 1 / 12 with 8 below it; the source line
@@ -620,9 +620,9 @@ fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, loca
                 .pl(px(QUOTE_PAD_L))
                 .child(text.child(words.to_owned())),
         )
-        .child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).font_family(scale::FONT_UI).role_size(TextRole::Caption).line_height(px(16.0)).text_color(p.ink_4).child(source_line))
+        .child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).font_family(scale::FONT_UI).role_size(TextRole::Caption, cx).line_height(px(16.0)).text_color(p.ink_4).child(source_line))
         // A comment on the quote: the person's note, in their ink.
-        .when_some(note, |block, note| block.child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).ui(TextRole::Body).text_color(p.ink).child(note.to_owned())));
+        .when_some(note, |block, note| block.child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).ui(TextRole::Body, cx).text_color(p.ink).child(note.to_owned())));
     if let (Some(source), Some(on_quote)) = (source, on_quote) {
         let words = words.to_owned();
         crate::data::record_ax_label("Show the quoted reply");
@@ -636,7 +636,7 @@ fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, loca
 }
 
 /// The annotation batch drawn inside the bubble.
-fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w: f32) -> impl IntoElement {
+fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w: f32, cx: &App) -> impl IntoElement {
     let mut col = v_flex().w_full().gap(px(8.0)).debug_selector(|| "user-annotation-batch".into());
     if let Some(shot) = batch.screenshot.as_ref().map(std::path::PathBuf::from).filter(|path| path.is_file()) {
         // The strip shows the page's top: the picture at the strip's width,
@@ -669,7 +669,7 @@ fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w
                     .flex()
                     .items_center()
                     .justify_center()
-                    .ui(TextRole::Micro)
+                    .ui(TextRole::Micro, cx)
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .text_color(p.bg)
                     .child(note.index.to_string()),
@@ -680,7 +680,7 @@ fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w
     let count = batch.notes.len();
     col = col.child(
         div()
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .child(format!("{count} annotation{} · {}", if count == 1 { "" } else { "s" }, batch.address)),
     );
@@ -701,7 +701,7 @@ fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w
                         .flex()
                         .items_center()
                         .justify_center()
-                        .ui(TextRole::Micro)
+                        .ui(TextRole::Micro, cx)
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(p.ink)
                         .child(note.index.to_string()),
@@ -710,8 +710,8 @@ fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w
                     v_flex()
                         .flex_1()
                         .min_w(px(0.0))
-                        .child(div().mono(TextRole::Micro).text_color(p.fg_muted).child(note.selector.clone()))
-                        .child(div().ui(TextRole::Caption).text_color(p.ink).child(note.note.clone())),
+                        .child(div().mono(TextRole::Micro, cx).text_color(p.fg_muted).child(note.selector.clone()))
+                        .child(div().ui(TextRole::Caption, cx).text_color(p.ink).child(note.note.clone())),
                 ),
         );
     }
@@ -744,9 +744,9 @@ impl RenderOnce for UserTurn {
                 let child_id: ElementId = (id.clone(), SharedString::from(format!("sent-{index}"))).into();
                 let video = is_video(attachment);
                 let mut el = if attachment.kind == AttachmentKind::Image || video {
-                    picture_tile(&p, child_id, attachment, video)
+                    picture_tile(&p, child_id, attachment, video, cx)
                 } else {
-                    file_chip(&p, child_id, attachment)
+                    file_chip(&p, child_id, attachment, cx)
                 };
                 if let Some(on_attachment) = self.on_attachment.clone() {
                     let label = format!("Open {}", attachment.name);
@@ -768,15 +768,15 @@ impl RenderOnce for UserTurn {
             .px(px(BUBBLE_PAD_X))
             .rounded(px(BUBBLE_RADIUS))
             .bg(p.surface_3)
-            .ui(TextRole::Read)
+            .ui(TextRole::Read, cx)
             .text_color(p.ink);
         for (index, quote) in quotes {
-            bubble = bubble.child(quote_block(&p, (id.clone(), SharedString::from(format!("quote-{index}"))).into(), &quote.name, quote_code(quote), quote_location(quote), quote_note(quote), quote.quote_of.clone(), self.on_quote.clone()));
+            bubble = bubble.child(quote_block(&p, (id.clone(), SharedString::from(format!("quote-{index}"))).into(), &quote.name, quote_code(quote), quote_location(quote), quote_note(quote), quote.quote_of.clone(), self.on_quote.clone(), cx));
         }
         let annotated = self.annotations.is_some();
         if let Some(batch) = &self.annotations {
             // An annotation batch is wide: the bubble takes the column.
-            bubble = bubble.w_full().child(annotation_body(&p, &id, batch, 600.0));
+            bubble = bubble.w_full().child(annotation_body(&p, &id, batch, 600.0, cx));
         }
         // The person's own words: the whole bubble, or under a batch the
         // words they added to it (harness docs/90 10.2, F-049: words typed
@@ -810,7 +810,7 @@ impl RenderOnce for UserTurn {
                 if let Some(on_span) = self.on_span.clone() {
                     body = body.on_span_event(move |event, window, cx| on_span(event, window, cx));
                 }
-                let lh = f32::from(TextRole::Read.line_height());
+                let lh = f32::from(TextRole::Read.line_height(cx));
                 div()
                     .w_full()
                     .when(annotated, |d| d.mt(px(ANNOTATION_WORDS_GAP)).debug_selector(|| "user-annotation-words".into()))
@@ -827,7 +827,7 @@ impl RenderOnce for UserTurn {
                         .h(px(CLAMP_ROW_H))
                         .gap(px(CLAMP_ROW_GAP))
                         .items_center()
-                        .ui(TextRole::Caption)
+                        .ui(TextRole::Caption, cx)
                         .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), &p)
                         .cursor_pointer()
                         .role(gpui::Role::Button)
@@ -856,7 +856,7 @@ impl RenderOnce for UserTurn {
                     .gap(px(4.0))
                     .items_center()
                     .child(icon(IconName::Branch).size(px(ACTS_GLYPH)).color(p.ink_4))
-                    .child(div().role_size(TextRole::Micro).text_color(p.ink_4).child(branches)),
+                    .child(div().role_size(TextRole::Micro, cx).text_color(p.ink_4).child(branches)),
             );
         }
 
@@ -889,7 +889,7 @@ impl RenderOnce for UserTurn {
         }
         rail = rail.child(buttons);
         if let Some(age) = self.age {
-            rail = rail.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Micro).line_height(relative(1.0)).text_color(p.ink_4).child(age));
+            rail = rail.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx).line_height(relative(1.0)).text_color(p.ink_4).child(age));
         }
         col.child(rail)
     }
@@ -1204,8 +1204,8 @@ impl RenderOnce for AssistantTurn {
             let measured = *bounds.borrow();
             match measured {
                 Some(b) if b.size.width > px(0.0) => {
-                    let font_size = TextRole::Read.size();
-                    let line_height = TextRole::Read.line_height();
+                    let font_size = TextRole::Read.size(cx);
+                    let line_height = TextRole::Read.line_height(cx);
                     last_block_runs(&self.markdown, &style, p.accent)
                         .and_then(|(text, runs)| last_line_width(window, text.into(), font_size, &runs, b.size.width))
                         .map(|x| {
@@ -1235,7 +1235,7 @@ impl RenderOnce for AssistantTurn {
             .id(id.clone())
             .relative()
             .w_full()
-            .ui(TextRole::Read)
+            .ui(TextRole::Read, cx)
             .text_color(p.ink)
             .hover_group();
         turn = turn.child(
@@ -1284,7 +1284,7 @@ impl RenderOnce for AssistantTurn {
                     div()
                         .mt(px(FOOTER_TOP))
                         .font_family(scale::FONT_MONO)
-                        .role_size(TextRole::Micro)
+                        .role_size(TextRole::Micro, cx)
                         .line_height(relative(1.0))
                         .text_color(p.ink_4)
                         .child(self.footer.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(" · ")),

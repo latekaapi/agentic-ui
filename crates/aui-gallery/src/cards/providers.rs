@@ -24,12 +24,12 @@ const FRAME_W: f32 = 664.0;
 const FRAME_H: f32 = 520.0;
 
 /// One labelled band: a caption over the component.
-fn band(caption: &'static str, content: impl IntoElement) -> AnyElement {
+fn band(caption: &'static str, content: impl IntoElement, cx: &App) -> AnyElement {
     v_flex()
         .gap(px(6.0))
         .child(
             div()
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
 
                 .child(caption),
         )
@@ -96,7 +96,7 @@ fn fake_terminal(lines: &'static str, cx: &App) -> AnyElement {
         .px(px(12.0))
         .py(px(10.0))
         .font_family(scale::FONT_MONO)
-        .role_size(TextRole::Micro)
+        .role_size(TextRole::Micro, cx)
         .line_height(px(19.0))
         .text_color(p.ink)
         .children(lines.lines().map(|line| div().child(SharedString::from(line))))
@@ -104,7 +104,7 @@ fn fake_terminal(lines: &'static str, cx: &App) -> AnyElement {
 }
 
 /// The connect screen in every board state.
-pub fn build_connect(_window: &mut Window, _cx: &mut App) -> AnyElement {
+pub fn build_connect(_window: &mut Window, cx: &mut App) -> AnyElement {
     let proposed = connect(
         "g-connect-proposed",
         vec![claude_connected(), row("codex", Provider::Codex, StatusLine::warn("Signed out"), Some(ProviderActionDef::sign_in())), get_muse()],
@@ -175,13 +175,13 @@ pub fn build_connect(_window: &mut Window, _cx: &mut App) -> AnyElement {
         vec![],
     );
     grid(vec![
-        band("First run · proposed", frame(proposed, FRAME_H)),
-        band("Nothing ready yet", frame(nothing, FRAME_H)),
-        band("Checking (first second)", frame(checking, FRAME_H)),
-        band("Too old · couldn’t check", frame(too_old, FRAME_H)),
-        band("Codex · signing in (in the row)", frame(codex_wait, FRAME_H)),
-        band("Codex · use a code instead", frame(codex_code, FRAME_H)),
-        band("Default picker open (Connected providers only)", frame(menu_open, FRAME_H)),
+        band("First run · proposed", frame(proposed, FRAME_H), cx),
+        band("Nothing ready yet", frame(nothing, FRAME_H), cx),
+        band("Checking (first second)", frame(checking, FRAME_H), cx),
+        band("Too old · couldn’t check", frame(too_old, FRAME_H), cx),
+        band("Codex · signing in (in the row)", frame(codex_wait, FRAME_H), cx),
+        band("Codex · use a code instead", frame(codex_code, FRAME_H), cx),
+        band("Default picker open (Connected providers only)", frame(menu_open, FRAME_H), cx),
     ])
 }
 
@@ -251,11 +251,11 @@ pub fn build_setup(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(sheet_scrim("g-muse-scrim", login("g-muse-sheet", LoginState::Choose).product("Muse").provider(Provider::Muse).sheet().on_intent(|_, _, _| {}), None))
         .into_any_element();
     grid(vec![
-        band("Setup sheet · Install", frame(install, FRAME_H)),
-        band("Setup sheet · Sign in to Claude Code", frame(signin, FRAME_H)),
-        band("Setup sheet · done", frame(done, FRAME_H)),
-        band("Muse · sign-in sheet", frame(muse, FRAME_H)),
-        band("Setup sheet · Codex installed, sign in next", frame(codex_next, FRAME_H)),
+        band("Setup sheet · Install", frame(install, FRAME_H), cx),
+        band("Setup sheet · Sign in to Claude Code", frame(signin, FRAME_H), cx),
+        band("Setup sheet · done", frame(done, FRAME_H), cx),
+        band("Muse · sign-in sheet", frame(muse, FRAME_H), cx),
+        band("Setup sheet · Codex installed, sign in next", frame(codex_next, FRAME_H), cx),
     ])
 }
 
@@ -359,19 +359,19 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .p(px(24.0))
         .gap(px(20.0))
         .text_color(p.fg_muted)
-        .child(band("Settings › Providers › Claude Code (Details open)", page(ok.into_any_element())))
-        .child(band("Details closed", page(closed.into_any_element())))
-        .child(band("API-key login (say it, don’t block)", page(key.into_any_element())))
-        .child(band("Too old — Update opens the setup sheet", page(old.into_any_element())))
-        .child(band("Not installed (Muse) — Get Muse ↗", page(missing.into_any_element())))
-        .child(band("Codex signing in (Settings)", page(codex_wait.into_any_element())))
-        .child(band("Codex signing in with a code (Settings)", page(codex_code.into_any_element())))
-        .child(band("Signed out mid-session (every provider)", banner))
+        .child(band("Settings › Providers › Claude Code (Details open)", page(ok.into_any_element()), cx))
+        .child(band("Details closed", page(closed.into_any_element()), cx))
+        .child(band("API-key login (say it, don’t block)", page(key.into_any_element()), cx))
+        .child(band("Too old — Update opens the setup sheet", page(old.into_any_element()), cx))
+        .child(band("Not installed (Muse) — Get Muse ↗", page(missing.into_any_element()), cx))
+        .child(band("Codex signing in (Settings)", page(codex_wait.into_any_element()), cx))
+        .child(band("Codex signing in with a code (Settings)", page(codex_code.into_any_element()), cx))
+        .child(band("Signed out mid-session (every provider)", banner, cx))
         .into_any_element()
 }
 
 /// The usage cards: empty, one window, two windows with a warning fill.
-pub fn build_usage(_window: &mut Window, _cx: &mut App) -> AnyElement {
+pub fn build_usage(_window: &mut Window, cx: &mut App) -> AnyElement {
     h_flex()
         .w_full()
         .items_start()
@@ -379,6 +379,7 @@ pub fn build_usage(_window: &mut Window, _cx: &mut App) -> AnyElement {
         .child(v_flex().gap(px(16.0)).child(band(
             "Empty — not reported yet",
             usage_card("gallery-usage-empty", Provider::Claude, vec![]).as_of("never"),
+            cx,
         )))
         .child(v_flex().gap(px(16.0)).child(band(
             "One window",
@@ -389,6 +390,7 @@ pub fn build_usage(_window: &mut Window, _cx: &mut App) -> AnyElement {
             )
             .plan("Pro")
             .as_of("2m ago"),
+            cx,
         )))
         .child(v_flex().gap(px(16.0)).child(band(
             "Two windows, one at warning",
@@ -402,13 +404,14 @@ pub fn build_usage(_window: &mut Window, _cx: &mut App) -> AnyElement {
             )
             .plan("Business")
             .as_of("just now"),
+            cx,
         )))
         .into_any_element()
 }
 
 /// A settled whole-JSON assistant message beside its streaming twin: the
 /// settled one is a single `json` code block, the streaming one stays prose.
-pub fn build_json(_window: &mut Window, _cx: &mut App) -> AnyElement {
+pub fn build_json(_window: &mut Window, cx: &mut App) -> AnyElement {
     let source: SharedString =
         "{\"name\": \"checkout-flow\", \"files\": [\"src/a.ts\", \"src/b.ts\"], \"ok\": true}".into();
     v_flex()
@@ -417,10 +420,12 @@ pub fn build_json(_window: &mut Window, _cx: &mut App) -> AnyElement {
         .child(band(
             "Settled — one json code block",
             assistant_turn("gallery-json-settled", source.clone()),
+            cx,
         ))
         .child(band(
             "Streaming — plain paragraph, never flips mid-chunk",
             assistant_turn("gallery-json-streaming", source).streaming(true),
+            cx,
         ))
         .into_any_element()
 }

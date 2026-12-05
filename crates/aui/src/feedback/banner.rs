@@ -247,7 +247,7 @@ impl RenderOnce for Banner {
             .pl(px(BANNER_PAD_LEFT))
             .pr(px(BANNER_PAD_RIGHT))
             .rounded(px(BANNER_RADIUS))
-            .text_role(TextRole::Body)
+            .text_role(TextRole::Body, cx)
             .text_color(p.ink)
             .child(row);
         // The plain ground is a flat block (a hairline only in light, where

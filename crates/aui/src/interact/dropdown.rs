@@ -400,7 +400,7 @@ pub fn dropdown_label(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .px(metrics.item_px)
         .flex()
         .items_center()
-        .role_in(TextRole::Caption, cx)
+        .text_role(TextRole::Caption, cx)
         .text_color(cx.aui().colors.fg_muted)
         .child(text.into())
         .into_any_element()
@@ -479,7 +479,7 @@ fn row_body(item: DropdownItem, lit: bool, row_px: Option<Pixels>, cx: &App) -> 
     let title = div()
         .min_w(px(0.0))
         .when(!item.wrap, |d| d.truncate())
-        .text_role(TextRole::Body)
+        .text_role(TextRole::Body, cx)
         .text_color(fg)
         .child(item.label);
     let text = match item.detail {
@@ -492,7 +492,7 @@ fn row_body(item: DropdownItem, lit: bool, row_px: Option<Pixels>, cx: &App) -> 
                     .min_w(px(0.0))
                     .when(item.detail_lines <= 1, |d| d.truncate())
                     .when(item.detail_lines > 1, |d| d.line_clamp(item.detail_lines))
-                    .role_in(TextRole::Caption, cx)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(detail),
             ),
@@ -501,13 +501,13 @@ fn row_body(item: DropdownItem, lit: bool, row_px: Option<Pixels>, cx: &App) -> 
     body = body.child(text);
     body = match item.trailing {
         DropdownTrailing::None => body,
-        DropdownTrailing::Value(text) => body.child(div().flex_none().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(text)),
+        DropdownTrailing::Value(text) => body.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(text)),
         // Shortcut hints: `t-micro` in `ink-4`, right-aligned (docs/83 §7).
-        DropdownTrailing::Keys(keys) => body.child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(keys)),
+        DropdownTrailing::Keys(keys) => body.child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(keys)),
         // The library has no right chevron glyph: the menus' "›" (Caption).
         DropdownTrailing::Submenu(value) => {
             let text: SharedString = if value.is_empty() { "›".into() } else { format!("{value} ›").into() };
-            body.child(div().flex_none().role_in(TextRole::Caption, cx).text_color(if on { p.fg } else { p.fg_muted }).child(text))
+            body.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(if on { p.fg } else { p.fg_muted }).child(text))
         }
         DropdownTrailing::Element(element) => body.child(div().flex_none().child(element)),
     };

@@ -22,23 +22,24 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     v_flex()
         .w_full()
         .gap(px(ROW_GAP))
-        .child(role_row(p, TextRole::Display, "Display", "Welcome back, Alex Rivera"))
-        .child(role_row(p, TextRole::Title, "Title", "Run schema and backfill in order"))
-        .child(role_row(p, TextRole::Subtitle, "Subtitle", "Tighten address validation and add coverage"))
+        .child(role_row(p, TextRole::Display, "Display", "Welcome back, Alex Rivera", cx))
+        .child(role_row(p, TextRole::Title, "Title", "Run schema and backfill in order", cx))
+        .child(role_row(p, TextRole::Subtitle, "Subtitle", "Tighten address validation and add coverage", cx))
         .child(role_row(
             p,
             TextRole::Body,
             "Body",
             "Focused tests pass. Running lint on the touched files before summarising the change.",
+            cx,
         ))
-        .child(role_row(p, TextRole::Caption, "Caption", "Secondary metadata · 49 m ago · Opus · Claude Max"))
-        .child(role_row(p, TextRole::Micro, "Micro", "Synced 2 min ago"))
-        .child(role_row(p, TextRole::Mono, "Mono", "src/checkout/validators.ts:12 · export function validateAddress"))
+        .child(role_row(p, TextRole::Caption, "Caption", "Secondary metadata · 49 m ago · Opus · Claude Max", cx))
+        .child(role_row(p, TextRole::Micro, "Micro", "Synced 2 min ago", cx))
+        .child(role_row(p, TextRole::Mono, "Mono", "src/checkout/validators.ts:12 · export function validateAddress", cx))
         .child(
             div()
                 .mt(px(6.0))
                 .max_w(px(NOTE_MEASURE))
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(
                     "Every size is a role: whole-pixel line heights, no global text scale, no px entry point. \
@@ -51,7 +52,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
 
 /// One role row: the mono key (`role · fs/lh · weight`, standard then
 /// compact), then the standard and compact samples side by side.
-fn role_row(p: Palette, role: TextRole, name: &'static str, sample: &'static str) -> impl IntoElement {
+fn role_row(p: Palette, role: TextRole, name: &'static str, sample: &'static str, cx: &App) -> impl IntoElement {
     let std = role.spec_in(Density::Comfortable, TextSize::Default);
     let compact = role.spec_in(Density::Compact, TextSize::Default);
     let (std_fs, std_lh, std_weight) = (std.size, std.line_height, std.weight);
@@ -65,7 +66,7 @@ fn role_row(p: Palette, role: TextRole, name: &'static str, sample: &'static str
                 .w(px(KEY_COL))
                 .flex_none()
                 .font_family(aui_tokens::scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(1.4))
                 .medium()
                 .text_color(p.fg_muted)

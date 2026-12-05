@@ -34,7 +34,7 @@ impl RenderOnce for Kbd {
             .bg(p.surface_2)
             .text_color(p.fg_muted)
             .font_family(scale::FONT_MONO)
-            .role_size(TextRole::Micro)
+            .role_size(TextRole::Micro, cx)
             .line_height(gpui::relative(1.0))
             .medium()
             .whitespace_nowrap()

@@ -58,7 +58,7 @@ pub enum ThumbState {
     Active,
 }
 pub use kit_theme::{theme_set_json, theme_set_value, KIT_THEME_DARK, KIT_THEME_LIGHT};
-pub use styled::{active_density, active_text_size, AuiStyled, TextRole, TextSize, TypeSpec};
+pub use styled::{AuiStyled, TextRole, TextSize, TypeSpec};
 pub use theme::{ActiveAui, AgentState, AuiTheme, Easing, ThemeKind, Tier};
 
 /// Raw JSON of `design/tokens/tokens.json`, embedded for tooling that wants the

@@ -84,7 +84,7 @@ impl RenderOnce for PanelHeader {
             .border_b_1()
             .border_color(p.line)
             .text_color(p.ink)
-            .ui(TextRole::Body);
+            .ui(TextRole::Body, cx);
         if self.grip {
             let mut grip = div().flex_none().w(px(GRIP_W)).h(px(GRIP_H)).relative().cursor_grab();
             let cols = (GRIP_W / GRIP_STEP) as usize;

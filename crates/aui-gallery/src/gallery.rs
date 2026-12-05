@@ -48,10 +48,10 @@ impl Gallery {
                 .items_center()
                 .gap(px(scale::SP_3))
                 .pr(px(scale::SP_4))
-                .child(div().text_role(TextRole::Body).medium().text_color(colors.ink).child("aui gallery"))
+                .child(div().text_role(TextRole::Body, cx).medium().text_color(colors.ink).child("aui gallery"))
                 .child(
                     div()
-                        .text_role(TextRole::Caption)
+                        .text_role(TextRole::Caption, cx)
                         .text_color(colors.fg_muted)
                         .child(format!("{} · {}", self.selected.group, self.selected.title)),
                 )
@@ -61,6 +61,7 @@ impl Gallery {
                     format!("Theme: {}", kind.label()),
                     &colors,
                     cx.listener(|_, _, window, cx| AuiTheme::toggle_kind(Some(window), cx)),
+                    cx,
                 ))
                 .child(chrome_button(
                     "density",
@@ -69,6 +70,7 @@ impl Gallery {
                     cx.listener(move |_, _, window, cx| {
                         AuiTheme::set_density(density.toggled(), Some(window), cx)
                     }),
+                    cx,
                 )),
         )
     }
@@ -93,7 +95,7 @@ impl Gallery {
                     .px(px(scale::SP_5))
                     .flex()
                     .items_center()
-                    .text_role(TextRole::Caption)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(colors.fg_muted)
                     .child(group),
             );
@@ -109,7 +111,7 @@ impl Gallery {
                         .flex()
                         .items_center()
                         .cursor_pointer()
-                        .text_role(TextRole::Body)
+                        .text_role(TextRole::Body, cx)
                         .when(selected, |d| d.medium())
                         .text_color(if selected { colors.ink } else { colors.fg_muted })
                         .when(selected, |d| d.bg(colors.surface_3))
@@ -135,7 +137,7 @@ impl Gallery {
             .overflow_hidden()
             .bg(colors.bg)
             .text_color(colors.ink)
-            .text_role(TextRole::Body)
+            .text_role(TextRole::Body, cx)
             .when(!entry.full_bleed(), |d| d.p(px(20.0)))
             .child((entry.build)(window, cx))
     }
@@ -155,11 +157,11 @@ impl Gallery {
             .child(
                 v_flex()
                     .gap(px(scale::SP_1))
-                    .child(div().text_role(TextRole::Title).text_color(colors.ink).child(entry.title))
-                    .child(div().text_role(TextRole::Caption).text_color(colors.fg_muted).child(entry.subtitle))
+                    .child(div().text_role(TextRole::Title, cx).text_color(colors.ink).child(entry.title))
+                    .child(div().text_role(TextRole::Caption, cx).text_color(colors.fg_muted).child(entry.subtitle))
                     .child(
                         div()
-                            .mono(TextRole::Micro).medium()
+                            .mono(TextRole::Micro, cx).medium()
                             .text_color(colors.fg_muted)
                             .child(format!("{} · {}×{} · {:?}", entry.id, entry.width, entry.height, entry.theme)),
                     ),
@@ -183,6 +185,7 @@ fn chrome_button(
     label: String,
     colors: &aui_tokens::Palette,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
 ) -> impl IntoElement {
     let (surface_2, surface_3, line_strong, ink) = (colors.surface_2, colors.surface_3, colors.line_strong, colors.ink);
     div()
@@ -196,8 +199,8 @@ fn chrome_button(
         .flex()
         .items_center()
         .cursor_pointer()
-        .text_role(TextRole::Body).medium()
-        .role_size(TextRole::Caption)
+        .text_role(TextRole::Body, cx).medium()
+        .role_size(TextRole::Caption, cx)
         .text_color(ink)
         .hover(move |d| d.bg(surface_3))
         .on_click(on_click)

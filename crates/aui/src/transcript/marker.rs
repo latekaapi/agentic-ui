@@ -88,7 +88,7 @@ impl RenderOnce for MarkerRow {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let rule = || div().flex_1().min_w(px(16.0)).h(px(1.0)).bg(p.line);
-        let mut row = h_flex().id(self.id.clone()).w_full().my(px(MARGIN_Y)).items_center().gap(px(GAP)).ui(TextRole::Caption).text_color(p.fg_muted).whitespace_nowrap().child(rule());
+        let mut row = h_flex().id(self.id.clone()).w_full().my(px(MARGIN_Y)).items_center().gap(px(GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).whitespace_nowrap().child(rule());
         if let Some((name, color)) = self.glyph {
             row = row.child(div().flex_none().child(icon(name).size(px(GLYPH)).color(color.unwrap_or(p.fg_muted))));
         }

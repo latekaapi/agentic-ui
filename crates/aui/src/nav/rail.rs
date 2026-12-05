@@ -49,7 +49,7 @@ impl gpui::Render for RailTip {
             .border_color(p.line_strong)
             .shadow(p.floating_shadow())
             .text_color(p.ink)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .max_w(px(TIP_MAX_W))
             .truncate()
             .child(self.0.clone())
@@ -307,7 +307,7 @@ impl RenderOnce for Rail {
                                 .map(|c| c.to_uppercase().to_string())
                                 .unwrap_or_else(|| "\u{b7}".to_owned());
                             cell = cell
-                                .ui(TextRole::Body)
+                                .ui(TextRole::Body, cx)
                                 .font_weight(gpui::FontWeight::SEMIBOLD)
                                 .child(initial)
                                 .child(

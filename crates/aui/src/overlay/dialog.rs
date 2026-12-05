@@ -89,7 +89,7 @@ type Handler = ModalIntent;
 /// A structured body drawn in place of the plain paragraph, built with the
 /// active palette at render time — for content (lists, marks) that shares
 /// its rendering with a transcript card.
-type RichBody = Rc<dyn Fn(&Palette) -> AnyElement>;
+type RichBody = Rc<dyn Fn(&Palette, &App) -> AnyElement>;
 
 /// A modal dialog. Build with [`dialog`].
 ///
@@ -153,8 +153,8 @@ impl Dialog {
     }
 
     /// A structured body drawn in place of the plain paragraph, built with
-    /// the active palette when the dialog renders.
-    pub fn rich_body(mut self, f: impl Fn(&Palette) -> AnyElement + 'static) -> Self {
+    /// the active palette and the `App` when the dialog renders.
+    pub fn rich_body(mut self, f: impl Fn(&Palette, &App) -> AnyElement + 'static) -> Self {
         self.rich = Some(Rc::new(f));
         self
     }
@@ -277,9 +277,9 @@ impl RenderOnce for Dialog {
 
         let mut text = v_flex().flex_1().min_w(px(0.0)).gap(px(CARD_GAP));
         if let Some(rich) = self.rich.clone() {
-            text = text.child(rich(&p));
+            text = text.child(rich(&p, cx));
         } else if let Some(body) = self.body.clone() {
-            text = text.child(div().w_full().role_in(TextRole::Body, cx).text_color(p.fg_muted).child(body));
+            text = text.child(div().w_full().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(body));
         }
         if let Some(detail) = self.detail.clone() {
             // A nested block: a fill one step up, no edge (docs/83 §1 rule 3).
@@ -290,7 +290,7 @@ impl RenderOnce for Dialog {
                     .px(px(DETAIL_PAD_X))
                     .rounded(px(R_ITEM))
                     .bg(p.surface_3)
-                    .mono(TextRole::Micro)
+                    .mono(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child(detail),
             );

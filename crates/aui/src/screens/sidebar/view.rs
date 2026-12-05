@@ -394,7 +394,7 @@ impl Ctx {
                     .items_center()
                     .justify_center()
                     .bg(p.surface(3))
-                    .role_in(TextRole::Micro, cx)
+                    .text_role(TextRole::Micro, cx)
                     .semibold()
                     .text_color(p.fg_muted)
                     .child(initial),
@@ -404,21 +404,21 @@ impl Ctx {
 
     /// A trailing count or age: Caption, muted, tabular.
     fn trailing(&self, text: impl Into<SharedString>, cx: &App) -> AnyElement {
-        div().flex_none().role_in(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text.into()).into_any_element()
+        div().flex_none().text_role(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text.into()).into_any_element()
     }
 
     /// A trailing shortcut chip: Micro, muted, no box.
     fn chip(&self, keys: &str, cx: &App) -> AnyElement {
-        div().flex_none().role_in(TextRole::Micro, cx).text_color(cx.aui().colors.fg_muted).child(keys.to_string()).into_any_element()
+        div().flex_none().text_role(TextRole::Micro, cx).text_color(cx.aui().colors.fg_muted).child(keys.to_string()).into_any_element()
     }
 
     /// The row title: compact Body at both densities, truncating.
-    fn title(&self, text: impl Into<SharedString>, _cx: &App) -> gpui::Div {
+    fn title(&self, text: impl Into<SharedString>, cx: &App) -> gpui::Div {
         div()
             .flex_1()
             .min_w(px(0.0))
             .truncate()
-            .text_role(TextRole::Body)
+            .text_role(TextRole::Body, cx)
             .child(text.into())
     }
 
@@ -461,7 +461,7 @@ impl Ctx {
             .items_center()
             .pl(px(ROW_PAD_X))
             .pr(px(scale::SP_2))
-            .role_in(TextRole::Caption, cx)
+            .text_role(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .child(div().child(label.to_string()));
         if let Some(count) = count {
@@ -524,10 +524,10 @@ impl Ctx {
             return self.rename_field(session, &editing.draft, window, cx);
         }
         let second = self.second_line(session);
-        let title = div().truncate().text_role(TextRole::Body).text_color(p.fg).child(session.name.clone());
+        let title = div().truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(session.name.clone());
         let mut text = v_flex().flex_1().min_w(px(0.0)).justify_center().child(title);
         if let Some(line) = second.clone() {
-            text = text.child(div().truncate().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(line));
+            text = text.child(div().truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(line));
         }
         let label: SharedString = format!("Open session {}", session.name).into();
         record_ax_label(&label);
@@ -664,7 +664,7 @@ impl Ctx {
                     .bg(rest)
                     .group_hover(HOVER_GROUP, move |s| s.bg(lit))
                     .rounded_r(px(R_ITEM))
-                    .when(quiet && !session.elapsed.is_empty(), |d| d.child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(session.elapsed.clone())))
+                    .when(quiet && !session.elapsed.is_empty(), |d| d.child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(session.elapsed.clone())))
                     .children(tasks)
                     .children(pages)
                     .child(wrap),
@@ -694,7 +694,7 @@ impl Ctx {
                 .role(gpui::Role::Button)
                 .aria_label(label)
                 .cursor_pointer()
-                .role_in(TextRole::Micro, cx)
+                .text_role(TextRole::Micro, cx)
                 .text_color(p.fg_muted)
                 .hover(move |style| style.text_color(p.fg))
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -729,7 +729,7 @@ impl Ctx {
                 .role(gpui::Role::Button)
                 .aria_label(label)
                 .cursor_pointer()
-                .role_in(TextRole::Micro, cx)
+                .text_role(TextRole::Micro, cx)
                 .text_color(p.fg_muted)
                 .hover(move |style| style.text_color(p.fg))
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -790,7 +790,7 @@ impl Ctx {
                 .min_w(px(0.0))
                 .items_center()
                 .text_color(p.fg)
-                .child(div().truncate().text_role(TextRole::Body).child(draft.clone()))
+                .child(div().truncate().text_role(TextRole::Body, cx).child(draft.clone()))
                 .child(div().flex_none().w(px(1.0)).h(metrics.icon).bg(p.fg))
                 .into_any_element(),
         };
@@ -805,7 +805,7 @@ impl Ctx {
                 .border_1()
                 .border_color(p.line)
                 .text_color(p.fg)
-                .text_role(TextRole::Body)
+                .text_role(TextRole::Body, cx)
                 .child(body),
         );
         let ctx = self.clone();
@@ -885,7 +885,7 @@ impl Ctx {
                 .bg(p.surface(3))
                 .border_1()
                 .border_color(p.line)
-                .role_in(TextRole::Caption, cx)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg)
                 .child(self.field_body(draft, cx)),
         );
@@ -964,7 +964,7 @@ impl Ctx {
             .gap(px(scale::SP_2))
             .pl(px(ROW_PAD_X))
             .pr(px(scale::SP_2))
-            .role_in(TextRole::Caption, cx)
+            .text_role(TextRole::Caption, cx)
             .text_color(if hovered { p.fg } else { p.fg_muted })
             .child(div().flex_shrink(1.0).min_w(px(0.0)).truncate().child(group.name.clone()))
             .when(hovered || !group.open, |d| d.child(self.label_chevron(format!("chevron-{}", group.id), group.open, hovered, window, cx)))
@@ -976,7 +976,7 @@ impl Ctx {
                     .min_w(px(0.0))
                     .max_w(px(scale::SP_7 * 3.0))
                     .truncate()
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(branch.clone()),
             );
@@ -1228,7 +1228,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                         .flex_1()
                         .min_w(px(0.0))
                         .overflow_hidden()
-                        .text_role(TextRole::Body)
+                        .text_role(TextRole::Body, cx)
                         .child(div().text_color(p.fg).child(browse.host.clone()))
                         .child(div().truncate().text_color(p.fg_muted).child(browse.path.clone())),
                 )
@@ -1370,7 +1370,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                     .items_center()
                     .gap(px(scale::SP_2))
                     .pl(px(ROW_PAD_X))
-                    .role_in(TextRole::Caption, cx)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(if lit { p.fg } else { p.fg_muted })
                     .child(div().child("Pinned"))
                     .when(lit || !model.pinned_open, |d| d.child(ctx.label_chevron("pinned-chevron".into(), model.pinned_open, lit, window, cx)));
@@ -1507,7 +1507,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_role(TextRole::Body)
+                        .text_role(TextRole::Body, cx)
                         .medium()
                         .text_color(p.fg_muted)
                         .child(match pin.favicon.as_ref() {
@@ -1636,18 +1636,18 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 .pl(px(ROW_PAD_X))
                 .pr(px(ROW_PAD_X))
                 .child(lead)
-                .child(div().flex_shrink(1.0).min_w(px(0.0)).truncate().text_role(TextRole::Body).text_color(if hovered { p.fg } else { p.fg_muted }).child(folder.name.clone()));
+                .child(div().flex_shrink(1.0).min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(if hovered { p.fg } else { p.fg_muted }).child(folder.name.clone()));
             let target = match &folder.kind {
                 FolderKind::Yours => {
                     head = head
-                        .child(div().flex_none().ml(px(scale::SP_2 + scale::SP_1) - metrics.gap).role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(folder.tabs.len().to_string()))
+                        .child(div().flex_none().ml(px(scale::SP_2 + scale::SP_1) - metrics.gap).text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(folder.tabs.len().to_string()))
                         .child(div().flex_1());
                     BrowseMenuTarget::Folder(folder.id.clone())
                 }
                 FolderKind::Task { state, status, needs_you, .. } => {
                     head = head.child(div().flex_1());
                     if !status.is_empty() {
-                        head = head.child(div().flex_none().role_in(TextRole::Caption, cx).text_color(if *needs_you { p.warning } else { p.fg_muted }).child(status.clone()));
+                        head = head.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(if *needs_you { p.warning } else { p.fg_muted }).child(status.clone()));
                     }
                     BrowseMenuTarget::TaskFolder { session: folder.id.clone(), running: *state == AgentState::Running }
                 }
@@ -1778,7 +1778,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 .px(metrics.item_px + px(scale::SP_1))
                 .flex()
                 .items_center()
-                .role_in(TextRole::Caption, cx)
+                .text_role(TextRole::Caption, cx)
                 .gap(px(scale::SP_1))
                 .text_color(if on { p.fg } else { p.fg_muted })
                 .child(space.name.clone())
@@ -2101,12 +2101,12 @@ impl RenderOnce for SidebarScreen {
                     .flex_shrink(1.0)
                     .min_w(px(0.0))
                     .truncate()
-                    .text_role(TextRole::Body)
+                    .text_role(TextRole::Body, cx)
                     .text_color(if checking { p.fg_muted } else { p.fg })
                     .child(account.name.clone()),
             )
             .when(!account.plan.is_empty(), |d| {
-                d.child(div().flex_none().ml(px(scale::SP_2)).role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("· {}", account.plan)))
+                d.child(div().flex_none().ml(px(scale::SP_2)).text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("· {}", account.plan)))
             });
         let foot_ctx = ctx.clone();
         let foot_label: SharedString = if account.plan.is_empty() {

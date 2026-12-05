@@ -52,7 +52,7 @@ impl gpui::Render for Tip {
             .border_color(p.line_strong)
             .shadow(p.floating_shadow())
             .text_color(p.fg)
-            .role_in(TextRole::Caption, cx)
+            .text_role(TextRole::Caption, cx)
             .whitespace_nowrap()
             .opacity(opacity)
             .child(self.text.clone());

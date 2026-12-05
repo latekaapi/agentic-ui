@@ -76,7 +76,7 @@ fn trigger(state: Entity<AnchoredCard>, index: usize, label: &'static str, x: f3
                 .border_1()
                 .border_color(p.line_strong)
                 .bg(p.surface_1)
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(label),
         )
@@ -106,7 +106,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     v_flex()
         .w_full()
         .child(
-            div().mb(px(NOTE_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child(
+            div().mb(px(NOTE_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(
                 "Every trigger menu seats below-start of its trigger, flips above near the window bottom, and slides to stay inside — all four through anchored_menu.",
             ),
         )

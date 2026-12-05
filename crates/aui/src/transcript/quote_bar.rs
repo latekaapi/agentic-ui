@@ -77,7 +77,7 @@ pub fn selection_bar(
             .items_center()
             .rounded(px(6.0))
             .font_family(scale::FONT_UI)
-            .role_size(TextRole::Body)
+            .role_size(TextRole::Body, cx)
             .text_color(p.fg)
             .paint_states(StatePaint::new(), &p)
             .child(icon(glyph).size(px(14.0)).color(p.fg_muted))

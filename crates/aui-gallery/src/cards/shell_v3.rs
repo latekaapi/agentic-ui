@@ -154,7 +154,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     } else {
         sessions_centre(s.open, &composer_state)
     };
-    let title_row = div().truncate().role_size(TextRole::Body).semibold().text_color(p.fg).child(TITLE);
+    let title_row = div().truncate().role_size(TextRole::Body, cx).semibold().text_color(p.fg).child(TITLE);
 
     let shell = app_shell("v3-shell")
         .traffic_lights(true)

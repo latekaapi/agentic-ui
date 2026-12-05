@@ -49,20 +49,20 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .items_start()
         .gap(px(WRAP_GAP))
         .child(rail("card21-rail", items).avatar("B"))
-        .child(legend(p));
+        .child(legend(p, cx));
     // One density at the sidebar's narrow end, Two at the wide end, then
     // the hover detail for the question row.
     let widths = h_flex()
         .w_full()
         .items_start()
         .gap(px(WRAP_GAP))
-        .child(status_panel(&p, "One-line density · 260 px", "card21-b260", NARROW_ROWS_W, RowDensity::One))
-        .child(status_panel(&p, "Two-line density · 420 px", "card21-b420", WIDE_ROWS_W, RowDensity::Two));
+        .child(status_panel(&p, "One-line density · 260 px", "card21-b260", NARROW_ROWS_W, RowDensity::One, cx))
+        .child(status_panel(&p, "Two-line density · 420 px", "card21-b420", WIDE_ROWS_W, RowDensity::Two, cx));
     v_flex()
         .w_full()
         .child(top)
         .child(div().mt(px(SECTION_GAP)).w_full().child(widths))
-        .child(div().mt(px(SECTION_GAP)).w_full().child(detail_example(&p)))
+        .child(div().mt(px(SECTION_GAP)).w_full().child(detail_example(&p, cx)))
         .into_any_element()
 }
 
@@ -104,7 +104,7 @@ fn status_sessions() -> Vec<SessionSummary> {
 /// age/state; Two adds the context line. The first row is the active one
 /// (filled ground, full-ink title); the running row pulses. Long lines
 /// truncate with an ellipsis at the panel's width.
-fn status_panel(p: &Palette, caption: &'static str, id: &'static str, width: f32, density: RowDensity) -> impl IntoElement {
+fn status_panel(p: &Palette, caption: &'static str, id: &'static str, width: f32, density: RowDensity, cx: &App) -> impl IntoElement {
     let mut list = v_flex()
         .w_full()
         .p(px(PANEL_PAD))
@@ -118,13 +118,13 @@ fn status_panel(p: &Palette, caption: &'static str, id: &'static str, width: f32
     v_flex()
         .flex_none()
         .w(px(width))
-        .child(div().mb(px(CAPTION_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child(caption))
+        .child(div().mb(px(CAPTION_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(caption))
         .child(list)
 }
 
 /// The hover detail for the question row: the truncated row beside the calm
 /// key/value card the app shows after one slow-token beat of hover.
-fn detail_example(p: &Palette) -> impl IntoElement {
+fn detail_example(p: &Palette, cx: &App) -> impl IntoElement {
     let row = SessionSummary::new("auth", "auth-session-refresh", AgentState::Waiting, "8m")
         .preview("Refresh the session tokens")
         .status(RowStatusKind::Asked, "Which bucket for staging?");
@@ -146,13 +146,13 @@ fn detail_example(p: &Palette) -> impl IntoElement {
         .branch("feature/auth-refresh")
         .turns(5)
         .updated("8m ago");
-    v_flex().w_full().gap(px(CAPTION_GAP)).child(div().ui(TextRole::Caption).text_color(p.fg_muted).child("Hover detail")).child(
+    v_flex().w_full().gap(px(CAPTION_GAP)).child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child("Hover detail")).child(
         h_flex().w_full().items_start().gap(px(WRAP_GAP)).child(list).child(card),
     )
 }
 
 /// The legend: 12 px fg-muted paragraphs led by an ink 600 word.
-fn legend(p: Palette) -> impl IntoElement {
+fn legend(p: Palette, cx: &App) -> impl IntoElement {
     let items = [
         ("Header", " holds the workspace switcher and three quiet actions. The sliders icon on the Workspaces row opens the view options (see Sidebar views)."),
         ("Groups", " collapse with a chevron on the swap spring; counts stay visible when closed so the sidebar is scannable at a glance."),
@@ -164,7 +164,7 @@ fn legend(p: Palette) -> impl IntoElement {
         .max_w(px(LEGEND_MEASURE))
         .pt(px(LEGEND_TOP))
         .gap(px(LEGEND_GAP))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.fg_muted);
     for (lead, rest) in items {
         col = col.child(crate::cards::rows::lead_paragraph(p, lead, rest));

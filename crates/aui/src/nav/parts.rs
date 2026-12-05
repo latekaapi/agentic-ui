@@ -122,7 +122,7 @@ impl RenderOnce for NavItem {
             .pr(px(NAV_PAD_RIGHT))
             .rounded(px(scale::R_SM))
             .paint_states(StatePaint::new().ink(p.fg_muted, p.ink), &p)
-            .ui(TextRole::Body)
+            .ui(TextRole::Body, cx)
             .medium()
             .cursor_pointer()
             .child(div().flex_none().w(px(LEADING_BOX)).flex().items_center().justify_center().child(icon(self.icon).color(p.fg_muted)))
@@ -130,7 +130,7 @@ impl RenderOnce for NavItem {
         if let Some(count) = self.count {
             row = row.child(div().flex_1()).child(
                 div()
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(if self.count_warning { p.warning } else { p.fg_muted })
                     .child(count),
@@ -192,7 +192,7 @@ impl RenderOnce for GroupRow {
             .gap(px(GROUP_GAP))
             .pl(px(NAV_LABEL_X))
             .pr(px(GROUP_PAD_RIGHT))
-            .child(div().text_role(TextRole::Caption).text_color(p.fg_muted).child(self.label.clone()))
+            .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(self.label.clone()))
             .child(div().flex_1());
         if let Some(h) = self.on_view_options {
             row = row.child(
@@ -274,7 +274,7 @@ impl RenderOnce for GroupHeader {
             .px(px(GROUP_PAD_RIGHT))
             .cursor_pointer()
             .child(chevron((id, "chevron"), self.open, p.fg_muted, window, cx))
-            .child(div().ui(TextRole::Caption).semibold().text_color(p.ink).whitespace_nowrap().child(self.label));
+            .child(div().ui(TextRole::Caption, cx).semibold().text_color(p.ink).whitespace_nowrap().child(self.label));
         if let Some(count) = self.count {
             row = row.child(tag(count));
         }
@@ -417,7 +417,7 @@ fn plan_natural_width(text: &SharedString, window: &mut Window, cx: &mut App) ->
         underline: None,
         strikethrough: None,
     };
-    window.text_system().layout_line(text, TextRole::Micro.size(), &[run], None).width
+    window.text_system().layout_line(text, TextRole::Micro.size(cx), &[run], None).width
 }
 
 impl IntoElement for PlanDrop {
@@ -509,7 +509,7 @@ impl RenderOnce for SidebarFooter {
             let mut plan_row = h_flex()
                 .items_center()
                 .gap(px(FOOTER_GAP))
-                .child(div().min_w(px(0.0)).truncate().ui(TextRole::Micro).text_color(ink).child(label.clone()));
+                .child(div().min_w(px(0.0)).truncate().ui(TextRole::Micro, cx).text_color(ink).child(label.clone()));
             if let Some(trailing) = self.plan_trailing {
                 plan_row = plan_row.child(div().flex_none().child(trailing));
             }
@@ -526,7 +526,7 @@ impl RenderOnce for SidebarFooter {
             let mut meter_row = h_flex().w_full().items_center().gap(px(FOOTER_GAP));
             if let Some(detail) = self.detail {
                 meter_row = meter_row.child(
-                    div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Micro).text_color(p.ink_4).child(detail),
+                    div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Micro, cx).text_color(p.ink_4).child(detail),
                 );
             } else {
                 meter_row = meter_row.child(div().flex_1());
@@ -545,7 +545,7 @@ impl RenderOnce for SidebarFooter {
             .py(px(self.pad_y))
             .px(px(FOOTER_PAD_X))
             .gap(px(FOOTER_GAP))
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .child(avatar(self.initial))
             .child(stack);
@@ -625,7 +625,7 @@ impl RenderOnce for SidebarSearch {
             .border_1()
             .border_color(p.line)
             .bg(p.surface_2)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .child(div().flex_none().child(icon(IconName::Search).size(px(SEARCH_GLYPH)).color(p.ink_4)))
             .child(div().flex_1().min_w(px(0.0)).overflow_hidden().child(self.field));

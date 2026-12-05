@@ -415,7 +415,7 @@ impl RenderOnce for Button {
             .rounded(px(R_ITEM))
             .paint_states(paint, cx)
             .font_family(scale::FONT_UI)
-            .role_size(self.size.text_role())
+            .role_size(self.size.text_role(), cx)
             .font_weight(gpui::FontWeight::MEDIUM)
             .line_height(gpui::relative(1.0))
             .whitespace_nowrap()

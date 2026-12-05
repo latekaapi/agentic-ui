@@ -320,7 +320,7 @@ impl RenderOnce for ImportPreview {
                         .child(
                             div()
                                 .flex_none()
-                                .ui(TextRole::Body)
+                                .ui(TextRole::Body, cx)
                                 .line_height(relative(1.0))
                                 .medium()
                                 .text_color(p.ink)
@@ -331,7 +331,7 @@ impl RenderOnce for ImportPreview {
                                 .flex_none()
                                 .w_full()
                                 .truncate()
-                                .ui(TextRole::Body)
+                                .ui(TextRole::Body, cx)
                                 .text_color(p.fg_muted)
                                 .child(row_model.description.clone()),
                         ),
@@ -347,7 +347,7 @@ impl RenderOnce for ImportPreview {
                     .w(px(IMPORT_TOK_W))
                     .flex()
                     .justify_end()
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .line_height(relative(1.0))
                     .medium()
                     .text_color(p.ink_4)
@@ -374,7 +374,7 @@ impl RenderOnce for ImportPreview {
                                 .pl(px(scale::SP_3))
                                 .border_l_1()
                                 .border_color(p.line)
-                                .ui(TextRole::Caption)
+                                .ui(TextRole::Caption, cx)
                                 .text_color(p.fg_muted)
                                 .children(lines),
                         ),
@@ -395,7 +395,7 @@ impl RenderOnce for ImportPreview {
                     .w_full()
                     .pt(px(12.0))
                     .px(px(24.0))
-                    .ui(TextRole::Body)
+                    .ui(TextRole::Body, cx)
                     .text_color(p.fg_muted)
                     .child(subtitle),
             );
@@ -410,7 +410,7 @@ impl RenderOnce for ImportPreview {
                     .px(px(12.0))
                     .py(px(10.0))
                     .rounded(px(scale::R_SM)), &p, p.surface_2)
-                    .ui(TextRole::Body)
+                    .ui(TextRole::Body, cx)
                     .text_color(p.fg_muted)
                     .child(summary),
             );
@@ -428,7 +428,7 @@ impl RenderOnce for ImportPreview {
             .border_t_1()
             .border_color(p.line);
         if let Some(hint) = self.hint {
-            foot = foot.child(div().flex_none().ui(TextRole::Caption).text_color(p.fg_muted).child(hint));
+            foot = foot.child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(hint));
         }
         foot = foot.child(div().flex_1());
         let mut cancel = crate::data::button((id.clone(), "cancel"), self.cancel_label.clone());
@@ -538,9 +538,9 @@ impl RenderOnce for MenuTwoLineRow {
 
         let mut sub = div().flex_none().w_full();
         if self.subtitle_mono {
-            sub = sub.mono(TextRole::Caption).text_color(p.fg_muted).child(self.subtitle.clone());
+            sub = sub.mono(TextRole::Caption, cx).text_color(p.fg_muted).child(self.subtitle.clone());
         } else {
-            sub = sub.ui(TextRole::Caption).line_height(relative(1.0)).text_color(p.fg_muted).child(self.subtitle.clone());
+            sub = sub.ui(TextRole::Caption, cx).line_height(relative(1.0)).text_color(p.fg_muted).child(self.subtitle.clone());
         }
         let aria = self
             .accessibility_label
@@ -564,7 +564,7 @@ impl RenderOnce for MenuTwoLineRow {
                     .child(
                         div()
                             .flex_none()
-                            .ui(TextRole::Body)
+                            .ui(TextRole::Body, cx)
                             .line_height(relative(1.0))
                             .text_color(p.ink)
                             .child(self.title.clone()),
@@ -574,7 +574,7 @@ impl RenderOnce for MenuTwoLineRow {
             .role(gpui::Role::MenuItem)
             .aria_label(aria);
         if let Some(trailing) = self.trailing {
-            row = row.child(div().flex_none().mt(px(2.0)).ui(TextRole::Caption).text_color(p.fg_muted).child(trailing));
+            row = row.child(div().flex_none().mt(px(2.0)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(trailing));
         }
         if let Some(handler) = self.on_activate {
             let key = self.key.unwrap_or_else(|| self.title.clone());

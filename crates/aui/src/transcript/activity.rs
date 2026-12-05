@@ -98,7 +98,7 @@ impl RenderOnce for ActivityGroup {
             ActivityState::Working => {
                 card = card
                     .header(spinner((id.clone(), "spinner")))
-                    .header(shimmer_text((id.clone(), "label"), self.summary.clone(), cx).role_size(TextRole::Caption).font_weight(gpui::FontWeight::MEDIUM));
+                    .header(shimmer_text((id.clone(), "label"), self.summary.clone(), cx).role_size(TextRole::Caption, cx).font_weight(gpui::FontWeight::MEDIUM));
             }
             ActivityState::Done => {
                 card = card.header(glyph_ok()).header(div().medium().child(self.summary.clone()));
@@ -117,7 +117,7 @@ impl RenderOnce for ActivityGroup {
         card = card
             .header(strip)
             .header(div().flex_1())
-            .header(div().mono(TextRole::Caption).font_weight(gpui::FontWeight::MEDIUM).text_color(p.fg_muted).child(self.elapsed.clone()));
+            .header(div().mono(TextRole::Caption, cx).font_weight(gpui::FontWeight::MEDIUM).text_color(p.fg_muted).child(self.elapsed.clone()));
 
         let count = self.steps.len();
         let mut timeline = v_flex().w_full().pt(px(TL_PAD_TOP)).px(px(TL_PAD_X)).pb(px(TL_PAD_BOTTOM));
@@ -147,7 +147,7 @@ impl RenderOnce for ActivityGroup {
                 .w_full()
                 .min_h(cx.aui().metrics.row)
                 .gap(px(ROW_GAP))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(if pending { p.fg_muted } else { p.ink })
                 .child(
                     // The rail: a 1 px line behind the node, half height on the first and last rows.
@@ -165,10 +165,10 @@ impl RenderOnce for ActivityGroup {
                         .flex_1()
                         .min_w(px(0.0))
                         .child(div().medium().mr(px(VERB_GAP)).whitespace_nowrap().child(step.verb.clone()))
-                        .child(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).text_color(p.fg_muted).child(one_line(&step.target))),
+                        .child(div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(one_line(&step.target))),
                 );
             if let Some(result) = &step.result {
-                row = row.child(div().flex_none().mono(TextRole::Caption).font_weight(gpui::FontWeight::MEDIUM).text_color(result_color).child(result.clone()));
+                row = row.child(div().flex_none().mono(TextRole::Caption, cx).font_weight(gpui::FontWeight::MEDIUM).text_color(result_color).child(result.clone()));
             }
             timeline = timeline.child(row);
         }

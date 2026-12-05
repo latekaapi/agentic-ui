@@ -8,7 +8,7 @@ use gpui::{div, prelude::*, px, AnyElement, App, IntoElement, SharedString, Wind
 use gpui_kit::base::{h_flex, v_flex};
 
 fn caption(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
-    div().role_in(TextRole::Caption, cx).medium().text_color(cx.aui().colors.fg_muted).child(text.into())
+    div().text_role(TextRole::Caption, cx).medium().text_color(cx.aui().colors.fg_muted).child(text.into())
 }
 
 fn section(title: &'static str, cx: &App, content: impl IntoElement) -> impl IntoElement {
@@ -37,7 +37,7 @@ pub fn build_states(_window: &mut Window, cx: &mut App) -> AnyElement {
             .h(metrics.control)
             .px(metrics.ctl_px)
             .items_center()
-            .role_in(TextRole::Body, cx)
+            .text_role(TextRole::Body, cx)
             .child("Archive")
     };
     let gap = cx.aui().metrics.gap;
@@ -70,7 +70,7 @@ pub fn build_states(_window: &mut Window, cx: &mut App) -> AnyElement {
 /// `interact/rows`: one-line and two-line rows with leading icons, counts,
 /// kbd, actions and depths 0–2.
 pub fn build_rows(_window: &mut Window, cx: &mut App) -> AnyElement {
-    let count = |text: &'static str, cx: &App| div().role_in(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text);
+    let count = |text: &'static str, cx: &App| div().text_role(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text);
     let lead = |glyph: IconName, cx: &App| icon(glyph).size(cx.aui().metrics.icon).color(cx.aui().colors.fg_muted);
     let action = |id: &'static str, glyph: IconName, cx: &App| {
         interactive(id, icon(glyph).size(cx.aui().metrics.icon).color(cx.aui().colors.fg_muted))
@@ -115,7 +115,7 @@ pub fn build_rows(_window: &mut Window, cx: &mut App) -> AnyElement {
 /// the one floating panel, beside the concentric pair (right: inner keeps
 /// `nested_radius`; wrong: inner repeats the outer radius).
 pub fn build_surfaces(_window: &mut Window, cx: &mut App) -> AnyElement {
-    let step_label = |text: &'static str, cx: &App| div().role_in(TextRole::Caption, cx).medium().text_color(cx.aui().colors.fg).child(text);
+    let step_label = |text: &'static str, cx: &App| div().text_role(TextRole::Caption, cx).medium().text_color(cx.aui().colors.fg).child(text);
     let pad = cx.aui().metrics.item_px;
     let steps = h_flex()
         .w_full()

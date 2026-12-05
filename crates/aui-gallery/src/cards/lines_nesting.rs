@@ -36,7 +36,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(user_turn("lines-long", long_text()))
         .child(
             div()
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("A single newline is a line break in a person's message and in an answer; a sub-list indented under its item draws nested with its own marker; a message over sixteen lines clamps to twelve with Show all."),
         )

@@ -16,7 +16,7 @@ use gpui_kit::base::{h_flex, v_flex};
 const W: f32 = 400.0;
 const H: f32 = 520.0;
 
-fn page_ground() -> Div {
+fn page_ground(cx: &App) -> Div {
     div()
         .relative()
         .flex_1()
@@ -24,8 +24,8 @@ fn page_ground() -> Div {
         .bg(gpui::white())
         .p(px(24.0))
         .text_color(gpui::rgb(0x18181B))
-        .child(div().role_size(TextRole::Display).font_weight(FontWeight::BOLD).child("Simple pricing"))
-        .child(div().mt(px(6.0)).role_size(TextRole::Subtitle).text_color(gpui::rgb(0x63636D)).child("Start free, upgrade when your team needs it."))
+        .child(div().role_size(TextRole::Display, cx).font_weight(FontWeight::BOLD).child("Simple pricing"))
+        .child(div().mt(px(6.0)).role_size(TextRole::Subtitle, cx).text_color(gpui::rgb(0x63636D)).child("Start free, upgrade when your team needs it."))
         .child(
             div()
                 .mt(px(20.0))
@@ -35,14 +35,14 @@ fn page_ground() -> Div {
                 .border_1()
                 .border_color(gpui::rgb(0xE4E4E7))
                 .child(div().font_weight(FontWeight::SEMIBOLD).child("Starter"))
-                .child(div().role_size(TextRole::Body).child("$0 / month"))
-                .child(div().mt(px(10.0)).px(px(10.0)).py(px(5.0)).rounded(px(6.0)).bg(gpui::rgb(0x18181B)).text_color(gpui::white()).role_size(TextRole::Caption).child("Try free")),
+                .child(div().role_size(TextRole::Body, cx).child("$0 / month"))
+                .child(div().mt(px(10.0)).px(px(10.0)).py(px(5.0)).rounded(px(6.0)).bg(gpui::rgb(0x18181B)).text_color(gpui::white()).role_size(TextRole::Caption, cx).child("Try free")),
         )
 }
 
 fn screen(label: &str, w: f32, body: impl IntoElement, cx: &App) -> Div {
     let p = cx.aui().colors;
-    v_flex().gap(px(6.0)).child(div().role_size(TextRole::Caption).text_color(p.fg_muted).child(label.to_string())).child(
+    v_flex().gap(px(6.0)).child(div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(label.to_string())).child(
         div()
             .w(px(w))
             .h(px(H))
@@ -70,7 +70,7 @@ fn screen_recent(label: &str, w: f32, body: impl IntoElement, cx: &App) -> Div {
         RecentRow::new("https://tailwindcss.com/docs/grid-template-columns", "", false),
     ];
     let menu = recent_pages_menu(SharedString::from(format!("{label}-menu")), &rows, w, std::rc::Rc::new(|_, _, _| {}), std::rc::Rc::new(|_, _, _| {}), std::rc::Rc::new(|_, _| {})).at_rest();
-    v_flex().gap(px(6.0)).child(div().role_size(TextRole::Caption).text_color(p.fg_muted).child(label.to_string())).child(
+    v_flex().gap(px(6.0)).child(div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(label.to_string())).child(
         div()
             .relative()
             .w(px(w))
@@ -98,7 +98,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     let with_pill = v_flex()
         .flex_1()
         .child(nav("d6-nav-1", W, false, None, cx))
-        .child(page_ground().child(div().absolute().left(px(0.0)).right(px(0.0)).bottom(px(16.0)).flex().justify_center().child(agent_pill("d6-pill", Provider::Muse, "Muse is clicking “Choose”", cx))));
+        .child(page_ground(cx).child(div().absolute().left(px(0.0)).right(px(0.0)).bottom(px(16.0)).flex().justify_center().child(agent_pill("d6-pill", Provider::Muse, "Muse is clicking “Choose”", cx))));
     let s1 = screen("Page + the agent pill", W, with_pill, cx);
 
     let notes = [
@@ -106,15 +106,15 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         PageNote { index: 2, selector: "button.try".into(), note: "Use the brand blue here.".into() },
     ];
     let annot = v_flex().flex_1().child(nav("d6-nav-2", W, true, None, cx)).child(
-        page_ground()
+        page_ground(cx)
             .child(div().absolute().left(px(22.0)).top(px(22.0)).child(annotate_outline(236.0, 38.0)))
-            .child(div().absolute().left(px(246.0)).top(px(10.0)).child(annotate_pin(1)))
-            .child(div().absolute().left(px(124.0)).top(px(178.0)).child(annotate_pin(2)))
+            .child(div().absolute().left(px(246.0)).top(px(10.0)).child(annotate_pin(1, cx)))
+            .child(div().absolute().left(px(124.0)).top(px(178.0)).child(annotate_pin(2, cx)))
             .child(div().absolute().left(px(8.0)).right(px(8.0)).bottom(px(8.0)).child(notes_panel("d6-notes", &notes, "Muse", None, None, false, cx))),
     );
     let s2 = screen("Annotating", W, annot, cx);
 
-    let loading = v_flex().flex_1().child(nav("d6-nav-3", W, false, Some(0.6), cx)).child(page_ground());
+    let loading = v_flex().flex_1().child(nav("d6-nav-3", W, false, Some(0.6), cx)).child(page_ground(cx));
     let s3 = screen("Loading", W, loading, cx);
 
     let empty = no_page_state(
@@ -125,11 +125,11 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     let s4 = screen("No page yet", W, empty, cx);
     let err = div().flex_1().child(page_error_state("d6-err", "localhost:3000", "refused the connection. Is the dev server running?", |_, _, _| {}, cx));
     let s5 = screen("Couldn’t load", W, err, cx);
-    let narrow = v_flex().flex_1().child(nav("d6-nav-4", 280.0, false, None, cx)).child(page_ground());
+    let narrow = v_flex().flex_1().child(nav("d6-nav-4", 280.0, false, None, cx)).child(page_ground(cx));
     let s6 = screen("Narrow 280", 280.0, narrow, cx);
-    let recent = v_flex().flex_1().child(nav("d6-nav-5", W, false, None, cx)).child(page_ground());
+    let recent = v_flex().flex_1().child(nav("d6-nav-5", W, false, None, cx)).child(page_ground(cx));
     let s7 = screen_recent("Recent pages", W, recent, cx);
-    let recent_narrow = v_flex().flex_1().child(nav("d6-nav-6", 280.0, false, None, cx)).child(page_ground());
+    let recent_narrow = v_flex().flex_1().child(nav("d6-nav-6", 280.0, false, None, cx)).child(page_ground(cx));
     let s8 = screen_recent("Recent pages, narrow", 280.0, recent_narrow, cx);
 
     v_flex()

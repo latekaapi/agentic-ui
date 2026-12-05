@@ -20,8 +20,8 @@ use crate::icons::{icon, IconName};
 use crate::util::ClickHandler;
 
 /// Row height: the shared row (`Metrics::control`, 32 / compact 28).
-pub fn quiet_row_h() -> gpui::Pixels {
-    aui_tokens::Metrics::active().control
+pub fn quiet_row_h(cx: &App) -> gpui::Pixels {
+    cx.aui().metrics.control
 }
 /// Side padding, and how far the row bleeds past the measure on each side.
 pub const QUIET_ROW_BLEED: f32 = 8.0;
@@ -139,14 +139,14 @@ impl RenderOnce for QuietRow {
         };
         let mut row = h_flex()
             .id(row_id)
-            .h(quiet_row_h())
+            .h(quiet_row_h(cx))
             .mx(px(-QUIET_ROW_BLEED))
             .px(px(QUIET_ROW_BLEED))
             .gap(px(GAP))
             .items_center()
             .text_color(p.fg_muted)
             .paint_states(paint, &p)
-            .text_role(TextRole::Body)
+            .text_role(TextRole::Body, cx)
             .whitespace_nowrap()
             .overflow_hidden()
             .children(lead)

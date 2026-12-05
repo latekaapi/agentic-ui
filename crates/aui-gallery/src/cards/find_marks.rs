@@ -29,7 +29,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     v_flex()
         .w_full()
         .gap(px(12.0))
-        .child(div().role_size(TextRole::Caption).text_color(p.fg_muted).child(format!("2 of {} · every match tinted, the current one stronger", marks.len())))
+        .child(div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("2 of {} · every match tinted, the current one stronger", marks.len())))
         .child(markdown("card-find-marks", SAMPLE, style).find_marks(Some(Rc::new(marks))))
         .into_any_element()
 }

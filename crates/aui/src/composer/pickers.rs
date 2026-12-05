@@ -308,7 +308,7 @@ impl PickerMenu {
 
 /// [`PickerMenu::note`]'s block: Caption, muted, wrapping at the panel's
 /// width, inset like the rows' text.
-fn picker_note(note: SharedString, p: &aui_tokens::Palette) -> gpui::AnyElement {
+fn picker_note(note: SharedString, p: &aui_tokens::Palette, cx: &App) -> gpui::AnyElement {
     div()
         .id("picker-note")
         .debug_selector(|| "picker-note".into())
@@ -316,7 +316,7 @@ fn picker_note(note: SharedString, p: &aui_tokens::Palette) -> gpui::AnyElement 
         .px(px(ROW_PAD_X + 2.0))
         .pt(px(6.0))
         .pb(px(8.0))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .role(gpui::Role::Status)
         .aria_label(note.clone())
@@ -325,28 +325,28 @@ fn picker_note(note: SharedString, p: &aui_tokens::Palette) -> gpui::AnyElement 
 }
 
 /// A row's trailing cluster: the meta in faint mono, the badges as tags.
-fn row_trailing(row: &PickerRow, p: &aui_tokens::Palette) -> Option<gpui::AnyElement> {
+fn row_trailing(row: &PickerRow, p: &aui_tokens::Palette, cx: &App) -> Option<gpui::AnyElement> {
     if row.meta.is_none() && row.badges.is_empty() {
         return None;
     }
     let mut trailing = h_flex().gap(px(ITEM_GAP)).items_center();
     if let Some(meta) = &row.meta {
-        trailing = trailing.child(div().flex_none().mono(TextRole::Micro).text_color(p.ink_4).child(meta.clone()));
+        trailing = trailing.child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).child(meta.clone()));
     }
     for badge in &row.badges {
-        trailing = trailing.child(div().flex_none().px(px(6.0)).rounded_full().bg(p.selected_overlay()).ui(TextRole::Micro).line_height(px(16.0)).text_color(p.fg_muted).child(badge.clone()));
+        trailing = trailing.child(div().flex_none().px(px(6.0)).rounded_full().bg(p.selected_overlay()).ui(TextRole::Micro, cx).line_height(px(16.0)).text_color(p.fg_muted).child(badge.clone()));
     }
     Some(trailing.into_any_element())
 }
 
 /// One picker row as a dropdown item.
-fn picker_item(row: &PickerRow, checked: bool, p: &aui_tokens::Palette) -> DropdownItem {
-    picker_item_placed(row, checked, p, None::<fn(gpui::Pixels, &mut App)>)
+fn picker_item(row: &PickerRow, checked: bool, p: &aui_tokens::Palette, cx: &App) -> DropdownItem {
+    picker_item_placed(row, checked, p, None::<fn(gpui::Pixels, &mut App)>, cx)
 }
 
 /// [`picker_item`], reporting the row's vertical centre each frame through
 /// `place` (a submenu's parent row).
-fn picker_item_placed(row: &PickerRow, checked: bool, p: &aui_tokens::Palette, place: Option<impl Fn(gpui::Pixels, &mut App) + 'static>) -> DropdownItem {
+fn picker_item_placed(row: &PickerRow, checked: bool, p: &aui_tokens::Palette, place: Option<impl Fn(gpui::Pixels, &mut App) + 'static>, cx: &App) -> DropdownItem {
     let mut item = DropdownItem::new(row.label.clone()).detail(row.detail.clone()).wrap().checked(checked);
     if let Some(provider) = row.mark {
         item = item.leading(div().size(px(16.0)).rounded(px(4.0)).overflow_hidden().child(aui_icons::provider_mark(provider).size(px(16.0))));
@@ -358,7 +358,7 @@ fn picker_item_placed(row: &PickerRow, checked: bool, p: &aui_tokens::Palette, p
             None => marker.into_any_element(),
         }
     };
-    match (row_trailing(row, p), &row.submenu) {
+    match (row_trailing(row, p, cx), &row.submenu) {
         (Some(trailing), Some(_)) => item = item.trailing(DropdownTrailing::Element(h_flex().gap(px(ITEM_GAP)).items_center().child(trailing).child(chevron_placed()).into_any_element())),
         (Some(trailing), None) => item = item.trailing(DropdownTrailing::Element(trailing)),
         (None, Some(_)) => item = item.trailing(DropdownTrailing::Element(chevron_placed())),
@@ -456,7 +456,7 @@ impl RenderOnce for PickerMenu {
                     })
                 }
             });
-            let mut item = picker_item_placed(row, index == self.selected, &p, place).detail_lines(self.detail_lines);
+            let mut item = picker_item_placed(row, index == self.selected, &p, place, cx).detail_lines(self.detail_lines);
             if let Some(handler) = self.on_pick.clone() {
                 let row_id = row.id.clone();
                 item = item.on_select(move |w, cx| handler(&row_id, w, cx));
@@ -464,7 +464,7 @@ impl RenderOnce for PickerMenu {
             panel = panel.entry(item);
         }
         if let Some(note) = self.note.clone() {
-            panel = panel.entry(DropdownEntry::Separator).entry(DropdownEntry::Static(picker_note(note, &p)));
+            panel = panel.entry(DropdownEntry::Separator).entry(DropdownEntry::Static(picker_note(note, &p, cx)));
         }
         let menu = div().id(id.clone()).absolute().max_w(px(self.max_width));
         let menu = if self.drop_down { menu.top(px(MENU_BOTTOM)) } else { menu.bottom(px(MENU_BOTTOM)) };
@@ -504,7 +504,7 @@ impl RenderOnce for PickerMenu {
                 let cap = window.viewport_size().height - px(2.0 * crate::overlay::SUBMENU_INSET);
                 subpanel = subpanel.max_height((cap - px(2.0)).max(px(0.0)));
                 for (i, row) in sub.rows.iter().enumerate() {
-                    let mut item = picker_item(row, sub.selected == Some(i), &p);
+                    let mut item = picker_item(row, sub.selected == Some(i), &p, cx);
                     if let Some(handler) = self.on_pick_nested.clone() {
                         let (parent, child) = (parent.clone(), row.id.clone());
                         item = item.on_select(move |w, cx| handler(&parent, &child, w, cx));
@@ -760,7 +760,7 @@ impl RenderOnce for EffortSliderMenu {
         let under = h_flex()
             .w_full()
             .mt(px(4.0))
-            .ui(TextRole::Micro)
+            .ui(TextRole::Micro, cx)
             .text_color(p.ink_4)
             .child(div().flex_1().child(ends(0)))
             .child(div().flex_none().child(ends(count.saturating_sub(1) / 2)))
@@ -775,13 +775,13 @@ impl RenderOnce for EffortSliderMenu {
                     .gap(px(6.0))
                     .items_baseline()
                     .mb(px(8.0))
-                    .child(div().flex_none().ui(TextRole::Body).semibold().text_color(p.ink).child(name))
-                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(meaning)),
+                    .child(div().flex_none().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(name))
+                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(meaning)),
             )
             .child(track)
             .child(under);
 
-        let mut default = picker_item(&self.default_row, self.current.is_none(), &p);
+        let mut default = picker_item(&self.default_row, self.current.is_none(), &p, cx);
         if let Some(handler) = self.on_pick.clone() {
             let row_id = self.default_row.id.clone();
             default = default.on_select(move |w, cx| handler(&row_id, w, cx));

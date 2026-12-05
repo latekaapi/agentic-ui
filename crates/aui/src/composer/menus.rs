@@ -199,7 +199,7 @@ impl RenderOnce for CommandMenu {
                 index += 1;
             }
         }
-        finish(id, sample, pop, footer(&p, "run"), cx)
+        finish(id, sample, pop, footer(&p, "run", cx), cx)
     }
 }
 
@@ -371,7 +371,7 @@ impl RenderOnce for MentionPicker {
                 index += 1;
             }
         }
-        finish(id, sample, pop, footer(&p, "insert"), cx)
+        finish(id, sample, pop, footer(&p, "insert", cx), cx)
     }
 }
 
@@ -570,7 +570,7 @@ fn menu_row(
         .px(px(ROW_PAD_X))
         .rounded(px(R_MENU_ROW))
         .paint_states(StatePaint::new().pointer(false).highlighted(on), cx)
-        .text_role(TextRole::Body)
+        .text_role(TextRole::Body, cx)
         .text_color(if on { p.fg } else { p.fg_muted })
         .cursor_pointer();
 
@@ -638,7 +638,7 @@ fn command_row(
                 .min_w(px(COMMAND_W))
                 .whitespace_nowrap()
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Caption)
+                .role_size(TextRole::Caption, cx)
                 .line_height(relative(COMMAND_LH))
                 .medium()
                 .text_color(if on { p.fg } else { p.fg_muted })
@@ -647,13 +647,13 @@ fn command_row(
         // One line: the row is `ROW_H` tall, so a description that outgrows
         // its column truncates (the full text belongs to `/help`), never
         // wraps onto the row below.
-        .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Caption).text_color(if on { p.fg } else { p.fg_muted }).child(item.description));
+        .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).text_color(if on { p.fg } else { p.fg_muted }).child(item.description));
 
     if let Some(key) = item.key {
-        row = row.child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(key));
+        row = row.child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(key));
     }
     if let Some(source) = item.source_tag {
-        row = row.child(div().flex_none().ui(TextRole::Caption).text_color(p.ink_4).child(source));
+        row = row.child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.ink_4).child(source));
     }
     if let Some(handler) = on_select.clone() {
         let item_id = item.id.clone();
@@ -682,7 +682,7 @@ fn mention_row(
 
     row = match item.icon {
         MentionIcon::Glyph(name) => row.child(icon(name).size(px(ROW_ICON)).color(p.fg_muted)),
-        MentionIcon::Symbol => row.child(div().flex_none().mono(TextRole::Micro).text_color(p.fg_muted).child("ƒ")),
+        MentionIcon::Symbol => row.child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.fg_muted).child("ƒ")),
         MentionIcon::Dot(state) => row.child(status_dot(dot_id, state)),
     };
 
@@ -710,13 +710,13 @@ fn mention_row(
     // location.
     let detail = div().flex_1().min_w(px(0.0)).flex().justify_end().truncate().text_color(p.fg_muted);
     row = row.child(if item.detail_mono {
-        detail.mono(TextRole::Micro).child(item.detail)
+        detail.mono(TextRole::Micro, cx).child(item.detail)
     } else {
-        detail.ui(TextRole::Caption).child(item.detail)
+        detail.ui(TextRole::Caption, cx).child(item.detail)
     });
 
     if let Some(key) = item.key {
-        row = row.child(div().flex_none().role_in(TextRole::Micro, cx).text_color(p.ink_4).child(key));
+        row = row.child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(key));
     }
     if let Some(handler) = on_select.clone() {
         let item_id = item.id.clone();
@@ -733,7 +733,7 @@ fn highlighted(p: &Palette, text: &SharedString, matched: &Option<Range<usize>>)
 
 /// The key hints under both caret menus: faint, over a 7 % rule, padded
 /// 6 / 10 / 2, 4 above (docs/41 §2.9).
-fn footer(p: &Palette, enter: &'static str) -> impl IntoElement {
+fn footer(p: &Palette, enter: &'static str, cx: &App) -> impl IntoElement {
     h_flex()
         .flex_none()
         .w_full()
@@ -744,7 +744,7 @@ fn footer(p: &Palette, enter: &'static str) -> impl IntoElement {
         .mt(px(FT_MARGIN_TOP))
         .border_t_1()
         .border_color(p.line)
-        .ui(TextRole::Micro)
+        .ui(TextRole::Micro, cx)
         .text_color(p.ink_4)
         .child("↑↓ move")
         .child(format!("⏎ {enter}"))

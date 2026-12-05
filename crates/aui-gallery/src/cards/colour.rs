@@ -16,14 +16,14 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .w_full()
                 .items_start()
                 .gap(px(16.0))
-                .child(theme_section("Dark · harness default", dark()))
-                .child(theme_section("Light · assistant default", light())),
+                .child(theme_section("Dark · harness default", dark(), cx))
+                .child(theme_section("Light · assistant default", light(), cx)),
         )
         .child(
             div()
                 .mt(px(12.0))
                 .max_w(px(632.0)) // 80ch at 12 px Geist
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(cx.aui().colors.fg_muted)
                 .child(
                     "The accent is ink on the ground (the one primary fill); accent-ring is the one blue, for focus, \
@@ -35,7 +35,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-fn theme_section(title: &'static str, p: Palette) -> impl IntoElement {
+fn theme_section(title: &'static str, p: Palette, cx: &App) -> impl IntoElement {
     v_flex()
         .flex_1()
         .min_w(px(0.0))
@@ -48,22 +48,22 @@ fn theme_section(title: &'static str, p: Palette) -> impl IntoElement {
         .child(
             div()
                 .mb(px(12.0))
-                .text_role(TextRole::Caption)
-                .role_size(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
+                .role_size(TextRole::Caption, cx)
 
                 .text_color(p.fg_muted)
                 .child(title),
         )
-        .child(swatches(p))
-        .child(surface_ladder(p))
-        .child(overlay_grid(p))
-        .child(labels_row(p))
-        .child(states(p, title))
-        .child(diff_pair(p))
+        .child(swatches(p, cx))
+        .child(surface_ladder(p, cx))
+        .child(overlay_grid(p, cx))
+        .child(labels_row(p, cx))
+        .child(states(p, title, cx))
+        .child(diff_pair(p, cx))
         .child(ansi_grid(p))
 }
 
-fn swatches(p: Palette) -> impl IntoElement {
+fn swatches(p: Palette, cx: &App) -> impl IntoElement {
     let rows: [[(&str, Hsla, Hsla); 4]; 3] = [
         [
             ("bg", p.bg, p.fg_muted),
@@ -101,7 +101,7 @@ fn swatches(p: Palette) -> impl IntoElement {
                     .px(px(6.0))
                     .py(px(5.0))
                     .font_family(scale::FONT_MONO)
-                    .role_size(TextRole::Micro)
+                    .role_size(TextRole::Micro, cx)
                     .line_height(relative(1.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(label)
@@ -114,7 +114,7 @@ fn swatches(p: Palette) -> impl IntoElement {
 }
 
 /// The eight-step surface ladder: one tile per step, each on its own ground.
-fn surface_ladder(p: Palette) -> impl IntoElement {
+fn surface_ladder(p: Palette, cx: &App) -> impl IntoElement {
     let mut row = h_flex().w_full().gap(px(4.0)).mb(px(12.0));
     for step in 1..=8u8 {
         row = row.child(
@@ -131,7 +131,7 @@ fn surface_ladder(p: Palette) -> impl IntoElement {
                 .px(px(6.0))
                 .py(px(5.0))
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.fg_muted)
@@ -144,7 +144,7 @@ fn surface_ladder(p: Palette) -> impl IntoElement {
             div()
                 .mb(px(4.0))
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.fg_muted)
@@ -155,7 +155,7 @@ fn surface_ladder(p: Palette) -> impl IntoElement {
 
 /// The state overlays: hover, selected and pressed tints over steps 2, 4
 /// and 6. Each cell is the step ground with the tint painted on top.
-fn overlay_grid(p: Palette) -> impl IntoElement {
+fn overlay_grid(p: Palette, cx: &App) -> impl IntoElement {
     let tints = [("hover", p.hover_overlay()), ("selected", p.selected_overlay()), ("pressed", p.pressed_overlay())];
     let mut grid = v_flex().w_full().gap(px(4.0)).mb(px(12.0));
     for (name, tint) in tints {
@@ -181,7 +181,7 @@ fn overlay_grid(p: Palette) -> impl IntoElement {
                             .px(px(6.0))
                             .py(px(5.0))
                             .font_family(scale::FONT_MONO)
-                            .role_size(TextRole::Micro)
+                            .role_size(TextRole::Micro, cx)
                             .line_height(relative(1.0))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(p.ink)
@@ -197,7 +197,7 @@ fn overlay_grid(p: Palette) -> impl IntoElement {
             div()
                 .mb(px(4.0))
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.fg_muted)
@@ -207,7 +207,7 @@ fn overlay_grid(p: Palette) -> impl IntoElement {
 }
 
 /// The label ramp: the eight project colours, red through pink.
-fn labels_row(p: Palette) -> impl IntoElement {
+fn labels_row(p: Palette, cx: &App) -> impl IntoElement {
     let names = ["label-1", "label-2", "label-3", "label-4", "label-5", "label-6", "label-7", "label-8"];
     let mut row = h_flex().w_full().gap(px(4.0)).mb(px(12.0));
     for (i, name) in names.into_iter().enumerate() {
@@ -222,7 +222,7 @@ fn labels_row(p: Palette) -> impl IntoElement {
                 .px(px(6.0))
                 .py(px(5.0))
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.bg)
@@ -235,7 +235,7 @@ fn labels_row(p: Palette) -> impl IntoElement {
             div()
                 .mb(px(4.0))
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.fg_muted)
@@ -244,7 +244,7 @@ fn labels_row(p: Palette) -> impl IntoElement {
         .child(row)
 }
 
-fn states(p: Palette, section: &'static str) -> impl IntoElement {
+fn states(p: Palette, section: &'static str, cx: &App) -> impl IntoElement {
     // `.dot.pulse` on running and needs-you only.
     let items = [
         ("running", p.accent, true),
@@ -258,7 +258,7 @@ fn states(p: Palette, section: &'static str) -> impl IntoElement {
         row = row.child(
             h_flex()
                 .gap(px(6.0))
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(pulse_ring(SharedString::from(format!("{section}-{label}")), px(7.0), color, pulse))
                 .child(label),
@@ -267,7 +267,7 @@ fn states(p: Palette, section: &'static str) -> impl IntoElement {
     row
 }
 
-fn diff_pair(p: Palette) -> impl IntoElement {
+fn diff_pair(p: Palette, cx: &App) -> impl IntoElement {
     let line = |bg: Hsla, gutter_color: Hsla, text: &'static str| {
         h_flex()
             .w_full()
@@ -287,7 +287,7 @@ fn diff_pair(p: Palette) -> impl IntoElement {
         .rounded(px(scale::R_SM))
         .overflow_hidden()
         .mb(px(12.0))
-        .text_role(TextRole::Mono)
+        .text_role(TextRole::Mono, cx)
         .text_color(p.ink)
         .child(line(p.diff_add, p.success, "+ if (!values.country) return { ok: false }"))
         .child(line(p.diff_del, p.danger, "- if (!values.country) return true;"))

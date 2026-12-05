@@ -132,7 +132,7 @@ impl RenderOnce for Citation {
             .justify_center()
             .rounded(px(scale::R_XS))
             .paint_states(StatePaint::new().on(p.accent_soft).ink(p.accent_ink, p.accent_ink), &p)
-            .mono(TextRole::Micro)
+            .mono(TextRole::Micro, cx)
             .line_height(relative(1.0))
             .semibold()
             .cursor_pointer()
@@ -221,7 +221,7 @@ const SPACE_SAMPLES: usize = 32;
 const SPACE_TIGHTEN: f32 = 0.66;
 
 /// Measures text in the answer's face, in real pixels.
-fn measure(text: &str, style: ProseStyle, window: &Window) -> gpui::Pixels {
+fn measure(text: &str, style: ProseStyle, window: &Window, cx: &App) -> gpui::Pixels {
     let run = TextRun {
         len: text.len(),
         font: font(scale::FONT_UI),
@@ -230,14 +230,14 @@ fn measure(text: &str, style: ProseStyle, window: &Window) -> gpui::Pixels {
         underline: None,
         strikethrough: None,
     };
-    window.text_system().layout_line(text, style.role.size(), &[run], None).width
+    window.text_system().layout_line(text, style.role.size(cx), &[run], None).width
 }
 
 /// The font's space advance at the answer's size, in real pixels.
-fn space_advance(style: ProseStyle, window: &Window) -> gpui::Pixels {
+fn space_advance(style: ProseStyle, window: &Window, cx: &App) -> gpui::Pixels {
     let dense: String = "n".repeat(SPACE_SAMPLES + 1);
     let spaced: String = vec!["n"; SPACE_SAMPLES + 1].join(" ");
-    (measure(&spaced, style, window) - measure(&dense, style, window)) / SPACE_SAMPLES as f32
+    (measure(&spaced, style, window, cx) - measure(&dense, style, window, cx)) / SPACE_SAMPLES as f32
 }
 
 /// An assistant answer with inline citation markers (`.a p`). Build with
@@ -279,7 +279,7 @@ impl RenderOnce for CitedAnswer {
         let p = cx.aui().colors;
         let caret = self.streaming.then(|| {
             let visible = crate::transcript::caret_visible((self.id.clone(), "caret"), window, cx);
-            let line_height = style.role.line_height();
+            let line_height = style.role.line_height(cx);
             let height = px(crate::transcript::CARET_H);
             h_flex().flex_none().h(line_height).ml(px(crate::transcript::CARET_MARGIN_LEFT)).child(
                 div()
@@ -292,14 +292,14 @@ impl RenderOnce for CitedAnswer {
         });
         // The gap between units is the font's own space advance, so the flex
         // row wraps where the browser's line breaker does.
-        let space = space_advance(style, window) - px(SPACE_TIGHTEN);
+        let space = space_advance(style, window, cx) - px(SPACE_TIGHTEN);
         let mut row = div()
             .id(self.id)
             .flex()
             .flex_wrap()
             .w_full()
             .gap_x(space)
-            .ui(style.role)
+            .ui(style.role, cx)
             .text_color(style.ink);
         for unit in units(&self.text) {
             let mut group = h_flex().flex_none().items_end();
@@ -450,7 +450,7 @@ fn header_counts(cited: Option<usize>, retrieved: Option<usize>) -> Option<Share
 }
 
 /// `.tier`: the label with the optional name after a separator.
-fn tier_label(p: &Palette, tier: &SourceTier) -> impl IntoElement {
+fn tier_label(p: &Palette, tier: &SourceTier, cx: &App) -> impl IntoElement {
     let text = match &tier.name {
         Some(name) => format!("{} · {}", tier.label, name),
         None => tier.label.to_string(),
@@ -460,13 +460,13 @@ fn tier_label(p: &Palette, tier: &SourceTier) -> impl IntoElement {
         .pt(px(TIER_PAD_TOP))
         .pb(px(TIER_PAD_BOTTOM))
         .px(px(TIER_PAD_X))
-        .text_role(TextRole::Caption)
+        .text_role(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .child(SharedString::from(text))
 }
 
 /// `.s .conf`: the 36 × 4 track with a success fill and the mono value.
-fn confidence(p: &Palette, value: f32) -> impl IntoElement {
+fn confidence(p: &Palette, value: f32, cx: &App) -> impl IntoElement {
     let fraction = value.clamp(0.0, 1.0);
     let text = format!("{:.2}", fraction);
     let text = text.strip_prefix('0').map(str::to_string).unwrap_or(text);
@@ -474,7 +474,7 @@ fn confidence(p: &Palette, value: f32) -> impl IntoElement {
         .flex_none()
         .ml_auto()
         .gap(px(CONF_GAP))
-        .mono(TextRole::Micro)
+        .mono(TextRole::Micro, cx)
         // The inline-flex `.conf` is as tall as its own line box, and the row
         // aligns it to the top, so the bar rides on the title's line.
         .medium()
@@ -514,7 +514,7 @@ fn source_row(
         .py(px(ROW_PAD_Y))
         .px(px(ROW_PAD_X))
         .paint_states(StatePaint::new(), &p)
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(if cited { p.ink } else { p.fg_muted })
         .cursor_pointer()
         .child(
@@ -524,7 +524,7 @@ fn source_row(
                 .h(px(NUM_SIZE))
                 .rounded(px(scale::R_XS))
                 .bg(num_bg)
-                .mono(TextRole::Micro)
+                .mono(TextRole::Micro, cx)
                 .line_height(px(NUM_SIZE))
                 .semibold()
                 .text_color(num_ink)
@@ -542,14 +542,14 @@ fn source_row(
                 .child(
                     div()
                         .w_full()
-                        .ui(TextRole::Micro)
-                        .line_height(TextRole::Caption.line_height())
+                        .ui(TextRole::Micro, cx)
+                        .line_height(TextRole::Caption.line_height(cx))
                         .text_color(p.fg_muted)
                         .child(source.meta.clone()),
                 ),
         );
     if let Some(value) = source.confidence {
-        row = row.child(confidence(&p, value));
+        row = row.child(confidence(&p, value, cx));
     }
     if let Some(card) = hover {
         // `.hover{z-index:2}`: the popover paints over the rows below it, which
@@ -570,10 +570,10 @@ impl RenderOnce for SourcesCard {
             .w_full()
             .overflow_hidden()
             .rounded(px(scale::R_LG)), &p, p.surface_2)
-            .child(header(&p, id.clone(), self.cited, self.retrieved, self.on_show_all.take()));
+            .child(header(&p, id.clone(), self.cited, self.retrieved, self.on_show_all.take(), cx));
         let mut row_index = 0usize;
         for (t, tier) in self.tiers.iter().enumerate() {
-            card = card.child(tier_label(&p, tier));
+            card = card.child(tier_label(&p, tier, cx));
             for (s, source) in tier.sources.iter().enumerate() {
                 let hover = match &self.hover {
                     Some((row, _)) if *row == row_index => self.hover.take().map(|(_, card)| card),
@@ -601,6 +601,7 @@ fn header(
     cited: Option<usize>,
     retrieved: Option<usize>,
     on_show_all: Option<ActionHandler>,
+    cx: &App,
 ) -> impl IntoElement {
     let mut show_all = button((id.clone(), "show-all"), "Show all").ghost().size(ButtonSize::Xs);
     if let Some(h) = on_show_all {
@@ -612,7 +613,7 @@ fn header(
         .flex_none()
         .gap(px(HEAD_GAP))
         .px(px(HEAD_PAD_X))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .semibold()
         .text_color(p.ink)
         .child(icon(IconName::Book).size(px(HEAD_ICON)).color(p.ink))
@@ -754,7 +755,7 @@ impl RenderOnce for SourceHoverCard {
             .border_1()
             .border_color(p.line_strong)
             .shadow(p.floating_shadow())
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .text_color(p.ink)
             .child(div().w_full().semibold().child(self.title.clone()))
             .child(
@@ -765,7 +766,7 @@ impl RenderOnce for SourceHoverCard {
                     .pl(px(QUOTE_PAD_LEFT))
                     .border_l(px(QUOTE_RAIL))
                     .border_color(p.accent)
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(StyledText::new(self.quote.clone()).with_runs(quote_runs(&self.quote, &self.highlight, &p))),
             )

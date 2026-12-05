@@ -29,7 +29,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     v_flex()
         .w_full()
-        .child(caps(p, "Centre header cell").mb(px(CAPS_BOTTOM)))
+        .child(caps(p, "Centre header cell", cx).mb(px(CAPS_BOTTOM)))
         .child(header_frame(p, centre_header("card30-hd-1", "checkout-flow-v2").provider(Provider::Claude).branch("feature/checkout-flow-v2")))
         .child(header_frame(
             p,
@@ -38,7 +38,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .branch("main")
                 .trailing(pill("waiting").variant(PillVariant::Warning).height(WAITING_PILL)),
         ))
-        .child(caps(p, "Marker rows").mt(px(CAPS2_TOP)).mb(px(CAPS2_BOTTOM)))
+        .child(caps(p, "Marker rows", cx).mt(px(CAPS2_TOP)).mb(px(CAPS2_BOTTOM)))
         .child(marker_row("card30-mk-1").glyph(IconName::Clock, None).text("Today · 09:14 · session started · Claude Code v2.1.174"))
         .child(
             marker_row("card30-mk-2")
@@ -52,15 +52,15 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
             div()
                 .mt(px(scale::SP_4))
                 .max_w(px(NOTE_MEASURE))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("There is no session header inside the transcript. The provider mark sits beside the worktree name in the centre header, the model and mode chips live in the composer, and facts like the CLI version or a hand-off appear once as marker rows when they change."),
         )
         .into_any_element()
 }
 
-fn caps(p: Palette, label: &'static str) -> Div {
-    div().text_role(TextRole::Caption).text_color(p.fg_muted).child(label)
+fn caps(p: Palette, label: &'static str, cx: &App) -> Div {
+    div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(label)
 }
 
 /// The card frames each header row like a cell: line border, radius 8,

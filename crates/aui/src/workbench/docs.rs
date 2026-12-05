@@ -201,7 +201,7 @@ impl RenderOnce for DocTabs {
                 .gap(px(TAB_GAP))
                 .px(px(TAB_PAD))
                 .paint_states(StatePaint::new().tint(false).ink(if active { p.ink } else { p.fg_muted }, p.ink), &p)
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .whitespace_nowrap()
                 .cursor_pointer();
             if let Some(glyph) = tab.icon {
@@ -233,7 +233,7 @@ impl RenderOnce for DocTabs {
 
 /// The "Saved" hint that sits at the right of the tab band (`.subtle`, 11 px).
 pub fn doc_saved_hint(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
-    div().flex_none().ui(TextRole::Micro).text_color(cx.aui().colors.fg_muted).child(text.into())
+    div().flex_none().ui(TextRole::Micro, cx).text_color(cx.aui().colors.fg_muted).child(text.into())
 }
 
 // ---------------------------------------------------------------------------
@@ -425,7 +425,7 @@ fn toolbar_select(id: impl Into<ElementId>, label: SharedString, chevron: bool, 
         .border_color(p.line)
         .bg(p.surface_2)
         .text_color(p.ink)
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .whitespace_nowrap()
         .cursor_pointer()
         .child(label);
@@ -451,7 +451,7 @@ fn mark_button(
 ) -> impl IntoElement {
     let p = cx.aui().colors;
     let id: ElementId = id.into();
-    let mut letter = div().ui(TextRole::Micro).line_height(relative(1.0)).child(mark.letter());
+    let mut letter = div().ui(TextRole::Micro, cx).line_height(relative(1.0)).child(mark.letter());
     letter = match mark {
         FormatMark::Bold => letter.semibold(),
         FormatMark::Italic => letter.italic(),
@@ -923,7 +923,7 @@ impl RenderOnce for DocPane {
         paper = paper.child(
                 div()
                     .mb(px(PAPER_TITLE_GAP))
-                    .ui(TextRole::Title)
+                    .ui(TextRole::Title, cx)
                     .line_height(relative(PAPER_TITLE_LH))
                     .font_weight(FontWeight::BOLD)
                     .child(self.page.title.clone()),
@@ -931,7 +931,7 @@ impl RenderOnce for DocPane {
             .child(
                 div()
                     .mb(px(PAPER_META_GAP))
-                    .ui(TextRole::Micro)
+                    .ui(TextRole::Micro, cx)
                     .line_height(relative(PAPER_META_LH))
                     .text_color(paper_palette().paper_muted)
                     .child(self.page.subtitle.clone()),
@@ -955,7 +955,7 @@ impl RenderOnce for DocPane {
         let mut body = v_flex()
             .w_full()
             .font_family(PAPER_FONT)
-            .role_size(TextRole::Caption)
+            .role_size(TextRole::Caption, cx)
             .line_height(relative(PAPER_LH));
         for (index, block) in self.page.blocks.iter().enumerate() {
             // CSS collapses adjacent vertical margins; the larger of the two wins.
@@ -1005,14 +1005,14 @@ impl RenderOnce for DocPane {
                     }
                     div()
                         .w_full()
-                        .ui(heading_text_role(*level))
+                        .ui(heading_text_role(*level), cx)
                         .font_weight(FontWeight::BOLD)
                         .child(doc_text_cell(&self.id, SelectionKey::heading("", index), text, text_runs, &sel))
                         .into_any_element()
                 }
                 DocBlock::Table(table) => {
                     let scroll_id: ElementId = (self.id.clone(), SharedString::from(format!("table-{index}-scroll"))).into();
-                    paint_table(table, ink, usable_width, scroll_id, &self.id, index, &sel)
+                    paint_table(table, ink, usable_width, scroll_id, &self.id, index, &sel, cx)
                 }
                 DocBlock::Image(image) => div()
                     .w_full()
@@ -1074,6 +1074,7 @@ impl RenderOnce for DocPane {
 /// computed width: `TABLE_MIN_COL_W` already holds the 8 px pads on each side
 /// plus the word "Female", so flooring the outer width at the minimum keeps
 /// the usable text readable instead of letting the pads eat the column.
+#[allow(clippy::too_many_arguments)]
 fn paint_table(
     table: &DocTable,
     ink: Hsla,
@@ -1082,6 +1083,7 @@ fn paint_table(
     pane_id: &ElementId,
     block: usize,
     sel: &DocSel,
+    cx: &App,
 ) -> AnyElement {
     if table.rows.is_empty() {
         return div().w_full().into_any_element();
@@ -1121,9 +1123,9 @@ fn paint_table(
                     run.font.family = ui.family.clone();
                     run.font.weight = FontWeight::SEMIBOLD;
                 }
-                el = el.bg(paper_palette().paper_head).ui(TextRole::Micro).font_weight(FontWeight::SEMIBOLD);
+                el = el.bg(paper_palette().paper_head).ui(TextRole::Micro, cx).font_weight(FontWeight::SEMIBOLD);
             } else {
-                el = el.font_family(PAPER_FONT).role_size(TextRole::Micro);
+                el = el.font_family(PAPER_FONT).role_size(TextRole::Micro, cx);
             }
             // The table's own border draws the outer edge; cells only rule
             // their inner sides.
@@ -1589,7 +1591,7 @@ impl RenderOnce for ArtifactStrip {
                 div()
                     .flex_none()
                     .mr(px(ARTS_LABEL_MARGIN))
-                    .text_role(TextRole::Caption)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(self.label.clone()),
             );
@@ -1615,7 +1617,7 @@ impl RenderOnce for ArtifactStrip {
                 .border_color(border)
                 .bg(bg)
                 .text_color(text)
-                .ui(TextRole::Micro)
+                .ui(TextRole::Micro, cx)
                 .whitespace_nowrap()
                 .cursor_pointer()
                 .child(icon(artifact.kind.icon()).size(px(CHIP_GLYPH)).color(artifact.kind.tint(&p).unwrap_or(text)))
@@ -1627,8 +1629,8 @@ impl RenderOnce for ArtifactStrip {
                 el = el.child(
                     div()
                         .flex_none()
-                        .mono(TextRole::Caption)
-                        .role_size(TextRole::Micro)
+                        .mono(TextRole::Caption, cx)
+                        .role_size(TextRole::Micro, cx)
                         .medium()
                         .text_color(p.fg_muted)
                         .child(version),
@@ -1650,7 +1652,7 @@ impl RenderOnce for ArtifactStrip {
                 .border_1()
                 .border_color(p.line)
                 .text_color(p.fg_muted)
-                .ui(TextRole::Micro)
+                .ui(TextRole::Micro, cx)
                 .whitespace_nowrap()
                 .cursor_pointer()
                 .child(format!("+{hidden}"));
@@ -1721,7 +1723,7 @@ impl RenderOnce for PaneStatusRow {
             .px(px(STATUS_PAD))
             .border_t_1()
             .border_color(p.line)
-            .ui(TextRole::Micro)
+            .ui(TextRole::Micro, cx)
             .text_color(p.fg_muted)
             .children(self.left.into_iter().map(item))
             .child(div().flex_1().min_w(px(0.0)))

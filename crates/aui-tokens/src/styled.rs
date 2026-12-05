@@ -1,13 +1,11 @@
 //! The type ladder: one mechanism for every text size (docs/83 §2.4).
 //!
 //! Every size in aui and its hosts resolves through a [`TextRole`]. A role
-//! fixes size, whole-pixel line height and weight for the active
-//! [`Density`] and [`TextSize`]; the face is the role's own (UI or mono) or
+//! fixes size, whole-pixel line height and weight for the [`Density`] and
+//! [`TextSize`] of the theme on the `App`; the face is the role's own (UI or mono) or
 //! the caller's via [`AuiStyled::ui`] / [`AuiStyled::mono`]. There is no
 //! px-size entry point and no global multiplier: the window rem follows the
 //! active Body size only so gpui-kit's own widgets (inputs, editors) match.
-
-use std::sync::atomic::{AtomicU8, Ordering};
 
 use gpui::{px, App, FontWeight, Pixels, Styled};
 
@@ -52,35 +50,6 @@ impl TextSize {
     }
 }
 
-/// The active density and text size, mirrored from [`crate::AuiTheme`] so a
-/// role resolves in code that holds no `App` (render helpers, measurement).
-/// Written only by `AuiTheme::init` / `set_density` / `set_text_size`, on the
-/// main thread; bit 0 = compact, bit 1 = large.
-static ACTIVE_TYPE: AtomicU8 = AtomicU8::new(0);
-
-pub(crate) fn set_active_type(density: Density, size: TextSize) {
-    let bits = u8::from(density == Density::Compact) | (u8::from(size == TextSize::Large) << 1);
-    ACTIVE_TYPE.store(bits, Ordering::Relaxed);
-}
-
-/// The density the type ladder and [`crate::Metrics::active`] resolve at.
-pub fn active_density() -> Density {
-    if ACTIVE_TYPE.load(Ordering::Relaxed) & 1 == 1 {
-        Density::Compact
-    } else {
-        Density::Comfortable
-    }
-}
-
-/// The text size the type ladder resolves at.
-pub fn active_text_size() -> TextSize {
-    if ACTIVE_TYPE.load(Ordering::Relaxed) & 2 == 2 {
-        TextSize::Large
-    } else {
-        TextSize::Default
-    }
-}
-
 /// The named text roles of the design (docs/83 §2.4). Each role fixes
 /// family, size, whole-pixel line height and weight; colour is applied
 /// separately from the palette.
@@ -112,7 +81,7 @@ pub enum TextRole {
     H3,
 }
 
-/// A resolved role: what [`TextRole::spec`] returns.
+/// A resolved role: what [`TextRole::spec_in`] returns.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TypeSpec {
     /// Font family.
@@ -244,58 +213,50 @@ impl TextRole {
         }
     }
 
-    /// The role at the active density and text size.
-    pub fn spec(self) -> TypeSpec {
-        self.spec_in(active_density(), active_text_size())
+    /// The role at the density and text size of `cx`'s theme.
+    pub fn spec(self, cx: &App) -> TypeSpec {
+        let theme = cx.aui();
+        self.spec_in(theme.density, theme.text_size)
     }
 
-    /// The role's size at the active density and text size.
-    pub fn size(self) -> Pixels {
-        px(self.spec().size)
+    /// The role's size at the density and text size of `cx`'s theme.
+    pub fn size(self, cx: &App) -> Pixels {
+        px(self.spec(cx).size)
     }
 
-    /// The role's line height at the active density and text size.
-    pub fn line_height(self) -> Pixels {
-        px(self.spec().line_height)
+    /// The role's line height at the density and text size of `cx`'s theme.
+    pub fn line_height(self, cx: &App) -> Pixels {
+        px(self.spec(cx).line_height)
     }
 }
 
 /// Fluent helpers for applying the type ladder. Every one takes a
 /// [`TextRole`]; there is no pixel-size entry point.
 pub trait AuiStyled: Styled + Sized {
-    /// The role's family, size, line height and weight at the active density.
-    fn text_role(self, role: TextRole) -> Self {
-        let s = role.spec();
-        self.font_family(s.family).text_size(px(s.size)).line_height(px(s.line_height)).font_weight(s.weight)
-    }
-
-    /// [`AuiStyled::text_role`], reading the density from `cx`'s theme.
-    /// Named `role_in` (rather than `role`) because gpui's interactive
-    /// elements already have an accessibility `role` method and this trait is
-    /// implemented for all of them.
-    fn role_in(self, role: TextRole, cx: &App) -> Self {
-        let theme = cx.aui();
-        let s = role.spec_in(theme.density, theme.text_size);
+    /// The role's family, size, line height and weight at the density and
+    /// text size of `cx`'s theme.
+    fn text_role(self, role: TextRole, cx: &App) -> Self {
+        let s = role.spec(cx);
         self.font_family(s.family).text_size(px(s.size)).line_height(px(s.line_height)).font_weight(s.weight)
     }
 
     /// The UI face at the role's size and line height; the weight is the
     /// caller's.
-    fn ui(self, role: TextRole) -> Self {
-        let s = role.spec();
+    fn ui(self, role: TextRole, cx: &App) -> Self {
+        let s = role.spec(cx);
         self.font_family(scale::FONT_UI).text_size(px(s.size)).line_height(px(s.line_height))
     }
 
     /// The mono face at the role's size and line height; the weight is the
     /// caller's.
-    fn mono(self, role: TextRole) -> Self {
-        let s = role.spec();
+    fn mono(self, role: TextRole, cx: &App) -> Self {
+        let s = role.spec(cx);
         self.font_family(scale::FONT_MONO).text_size(px(s.size)).line_height(px(s.line_height))
     }
 
     /// The role's size alone (face and line height inherited).
-    fn role_size(self, role: TextRole) -> Self {
-        self.text_size(role.size())
+    fn role_size(self, role: TextRole, cx: &App) -> Self {
+        self.text_size(role.size(cx))
     }
 
     /// Weight 500.

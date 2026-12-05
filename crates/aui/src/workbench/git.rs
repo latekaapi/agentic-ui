@@ -57,11 +57,11 @@ const DRAFT_MARGIN_BOTTOM: f32 = 8.0;
 const MESSAGE_PAD: f32 = 8.0;
 const MESSAGE_ROWS: f32 = 3.0;
 /// One message line: `TextRole::Caption`'s line.
-fn message_line_h() -> f32 {
-    TextRole::Caption.spec().line_height
+fn message_line_h(cx: &App) -> f32 {
+    TextRole::Caption.spec(cx).line_height
 }
-fn message_height() -> f32 {
-    MESSAGE_ROWS * message_line_h() + 2.0 * MESSAGE_PAD + 2.0
+fn message_height(cx: &App) -> f32 {
+    MESSAGE_ROWS * message_line_h(cx) + 2.0 * MESSAGE_PAD + 2.0
 }
 /// `.row{margin-top:8px;gap:6px;justify-content:flex-end}` — plus the 6 px of
 /// descender space CSS leaves under the inline-block textarea, which gpui's
@@ -239,7 +239,7 @@ impl RenderOnce for GitChanges {
             .border_b_1()
             .border_color(p.line)
             .text_color(p.ink)
-            .ui(TextRole::Body)
+            .ui(TextRole::Body, cx)
             .semibold()
             .child(icon(IconName::Git).color(p.ink))
             .child("Changes")
@@ -265,7 +265,7 @@ impl RenderOnce for GitChanges {
                 .gap(px(ROW_GAP))
                 .px(px(PAD_X))
                 .text_color(p.fg_muted)
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .cursor_pointer()
                 .child(row_checkbox((row_id.clone(), "check").into(), *on, &p, window, cx))
                 .child(
@@ -274,7 +274,7 @@ impl RenderOnce for GitChanges {
                         .w(px(STATUS_W))
                         .text_align(gpui::TextAlign::Center)
                         .font_family(scale::FONT_MONO)
-                        .role_size(TextRole::Micro)
+                        .role_size(TextRole::Micro, cx)
                         .semibold()
                         .text_color(colour)
                         .child(letter),
@@ -294,7 +294,7 @@ impl RenderOnce for GitChanges {
             .mt(px(DRAFT_MARGIN_TOP))
             .mb(px(DRAFT_MARGIN_BOTTOM))
             .text_color(p.accent_ink)
-            .ui(TextRole::Micro)
+            .ui(TextRole::Micro, cx)
             .child(icon(IconName::Sparkle).size(px(DRAFT_ICON)).color(p.accent_ink))
             .child(div().flex_none().child("Drafted from this turn ·"));
         let mut regenerate = div().id((id.clone(), "regenerate")).flex_none().underline().cursor_pointer().child("regenerate");
@@ -306,18 +306,18 @@ impl RenderOnce for GitChanges {
         let mut message = v_flex()
             .w_full()
             .flex_none()
-            .h(px(message_height()))
+            .h(px(message_height(cx)))
             .p(px(MESSAGE_PAD))
             .rounded(px(scale::R_SM))
             .border_1()
             .border_color(p.line)
             .bg(p.surface_2)
             .text_color(p.ink)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .overflow_hidden();
         for line in message_lines(&self.message) {
             message = message.child(if line.is_empty() {
-                div().flex_none().h(px(message_line_h()))
+                div().flex_none().h(px(message_line_h(cx)))
             } else {
                 div().w_full().flex_none().child(line)
             });
@@ -370,7 +370,7 @@ impl RenderOnce for GitChanges {
             .border_t_1()
             .border_color(p.line)
             .text_color(p.fg_muted)
-            .mono(TextRole::Micro)
+            .mono(TextRole::Micro, cx)
             .medium()
             .child(div().min_w(px(0.0)).truncate().child(format!("{BRANCH_GLYPH} {}", self.branch)))
             .child(div().flex_1())
@@ -508,12 +508,12 @@ impl PrForm {
 
 
 /// `.lbl`: a sentence-case Caption label over a field.
-fn field_label(label: &'static str, p: &Palette) -> impl IntoElement {
+fn field_label(label: &'static str, p: &Palette, cx: &App) -> impl IntoElement {
     div()
         .w_full()
         .flex_none()
         .mb(px(LABEL_MARGIN_BOTTOM))
-        .text_role(TextRole::Caption)
+        .text_role(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .child(label)
 }
@@ -532,7 +532,7 @@ impl RenderOnce for PrForm {
             .border_b_1()
             .border_color(p.line)
             .text_color(p.ink)
-            .ui(TextRole::Body)
+            .ui(TextRole::Body, cx)
             .semibold()
             .child(icon(IconName::Git).color(p.ink))
             .child("Create pull request")
@@ -556,8 +556,8 @@ impl RenderOnce for PrForm {
             .id((id.clone(), "base"))
             .cursor_pointer()
             .text_color(p.ink)
-            .ui(TextRole::Body)
-            .child(div().flex_none().font_family(scale::FONT_MONO).role_size(TextRole::Caption).child(self.base.clone()))
+            .ui(TextRole::Body, cx)
+            .child(div().flex_none().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).child(self.base.clone()))
             .child(div().flex_1())
             .child(icon(IconName::ChevronDown).size(px(FIELD_CHEVRON)).color(p.fg_muted));
         if let Some(handler) = self.on_action.clone() {
@@ -566,7 +566,7 @@ impl RenderOnce for PrForm {
 
         let title = field(h_flex().h(px(FIELD_H)).px(px(FIELD_PAD_X)).gap(px(FIELD_GAP)))
             .text_color(p.ink)
-            .ui(TextRole::Body)
+            .ui(TextRole::Body, cx)
             .child(div().min_w(px(0.0)).truncate().child(self.title.clone()));
 
         // Paragraphs of mixed runs: split text runs on blank lines, keep mono
@@ -598,14 +598,14 @@ impl RenderOnce for PrForm {
         }
         let mut description = field(v_flex().py(px(AREA_PAD_Y)).px(px(FIELD_PAD_X)))
             .text_color(p.fg_muted)
-            .ui(TextRole::Caption);
+            .ui(TextRole::Caption, cx);
         let count = paragraphs.len();
         for (n, (text, runs)) in paragraphs.into_iter().enumerate() {
             if text.is_empty() {
                 continue;
             }
             // A blank line between paragraphs, as the `<br><br>` in the card.
-            description = description.child(div().w_full().when(n + 1 < count, |d| d.mb(TextRole::Caption.line_height())).child(gpui::StyledText::new(text).with_runs(runs)));
+            description = description.child(div().w_full().when(n + 1 < count, |d| d.mb(TextRole::Caption.line_height(cx))).child(gpui::StyledText::new(text).with_runs(runs)));
         }
 
         let mut checks = v_flex()
@@ -614,7 +614,7 @@ impl RenderOnce for PrForm {
             .gap(px(CHECKS_GAP))
             .mb(px(FIELD_MARGIN_BOTTOM))
             .text_color(p.ink)
-            .ui(TextRole::Caption);
+            .ui(TextRole::Caption, cx);
         for (index, check) in self.checks.iter().enumerate() {
             let lead = if check.running {
                 spinner((id.clone(), SharedString::from(format!("check{index}")))).into_any_element()
@@ -662,13 +662,13 @@ impl RenderOnce for PrForm {
                     .overflow_hidden()
                     .overflow_y_scroll()
                     .p(px(FORM_PAD))
-                    .child(field_label("Base branch", &p))
+                    .child(field_label("Base branch", &p, cx))
                     .child(base)
-                    .child(field_label("Title", &p))
+                    .child(field_label("Title", &p, cx))
                     .child(title)
-                    .child(field_label("Description", &p))
+                    .child(field_label("Description", &p, cx))
                     .child(description)
-                    .child(field_label("Checks on last push", &p))
+                    .child(field_label("Checks on last push", &p, cx))
                     .child(checks)
                     .child(footer),
             )

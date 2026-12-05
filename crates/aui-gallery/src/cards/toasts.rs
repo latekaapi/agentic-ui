@@ -56,7 +56,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     v_flex()
         .w_full()
         .gap(px(FAN_SECTION_GAP))
-        .child(caps(p, "The corner stack · D4"))
+        .child(caps(p, "The corner stack · D4", cx))
         .child(
             v_flex()
                 .items_end()
@@ -75,7 +75,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
             v_flex()
                 .flex_none()
                 .w(px(STACK_COLUMN))
-                .child(caps(p, "Toast stack · newest in front"))
+                .child(caps(p, "Toast stack · newest in front", cx))
                 .child(
                     div()
                         .relative()
@@ -86,13 +86,14 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(note(
                     p,
                     "Older toasts tuck behind the newest, scaled and faded. Hovering the stack fans them out. The hairline at the bottom is the auto-dismiss timer; it pauses on hover.",
+                    cx,
                 )),
         )
         .child(
             v_flex()
                 .flex_1()
                 .min_w(px(0.0))
-                .child(caps(p, "Banners").mb(px(BANNERS_CAPS_BOTTOM)))
+                .child(caps(p, "Banners", cx).mb(px(BANNERS_CAPS_BOTTOM)))
                 .child(
                     v_flex()
                         .gap(px(BANNER_GAP))
@@ -144,13 +145,14 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(note(
                     p,
                     "Banners are one line, icon left, one action right. A banner that blocks something offers a second, quieter action to its left. Only waiting and error states carry a tint; everything else stays on the plain surface.",
+                    cx,
                 )),
         )
         )
         .child(
             v_flex()
                 .w_full()
-                .child(caps(p, "Fanned stack · one body wraps to two lines"))
+                .child(caps(p, "Fanned stack · one body wraps to two lines", cx))
                 .child(
                     div()
                         .relative()
@@ -162,17 +164,18 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
                 .child(note(
                     p,
                     "The fan holds the stack open and spaces the cards by measured heights with one 8 px gap: the wrapped \"No such file\" body no longer lands under its neighbour.",
+                    cx,
                 )),
         )
         .into_any_element()
 }
 
 /// `.caps`.
-fn caps(p: Palette, label: &'static str) -> Div {
-    div().text_role(TextRole::Caption).text_color(p.fg_muted).child(label)
+fn caps(p: Palette, label: &'static str, cx: &App) -> Div {
+    div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(label)
 }
 
 /// `.ds-note`.
-fn note(p: Palette, text: &'static str) -> Div {
-    div().mt(px(NOTE_TOP)).ui(TextRole::Caption).text_color(p.fg_muted).child(text)
+fn note(p: Palette, text: &'static str, cx: &App) -> Div {
+    div().mt(px(NOTE_TOP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(text)
 }

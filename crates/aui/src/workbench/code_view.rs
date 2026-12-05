@@ -283,11 +283,11 @@ impl RenderOnce for CodeView {
             let font_id = window.text_system().resolve_font(&gpui::font(scale::FONT_MONO));
             let advance = window
                 .text_system()
-                .advance(font_id, TextRole::Caption.size(), 'm')
+                .advance(font_id, TextRole::Caption.size(cx), 'm')
                 .map(|size| f32::from(size.width))
                 .ok()
                 .filter(|w| *w > 0.0)
-                .unwrap_or(f32::from(TextRole::Caption.size()) * 0.6);
+                .unwrap_or(f32::from(TextRole::Caption.size(cx)) * 0.6);
             let cols = ((width - GUTTER_W - GUTTER_GAP - PAD_RIGHT).max(0.0) / advance).floor() as usize;
             let cache = window.use_keyed_state((id.clone(), "wrap"), cx, |_, _| WrapCache::default());
             let key = (Arc::as_ptr(&self.lines) as usize, total, cols);
@@ -363,7 +363,7 @@ impl RenderOnce for CodeView {
             let band_ground = p.overlay_ink(if p.is_dark() { 0.07 } else { 0.05 });
             let advance = rows.as_ref().map(|_| {
                 let font_id = window.text_system().resolve_font(&gpui::font(scale::FONT_MONO));
-                window.text_system().advance(font_id, TextRole::Caption.size(), 'm').map(|s| f32::from(s.width)).unwrap_or(f32::from(TextRole::Caption.size()) * 0.6)
+                window.text_system().advance(font_id, TextRole::Caption.size(cx), 'm').map(|s| f32::from(s.width)).unwrap_or(f32::from(TextRole::Caption.size(cx)) * 0.6)
             });
             range
                 .map(|ix| {
@@ -409,7 +409,7 @@ impl RenderOnce for CodeView {
                                 .flex_none()
                                 .text_right()
                                 .font_family(scale::FONT_MONO)
-                                .role_size(TextRole::Caption)
+                                .role_size(TextRole::Caption, cx)
                                 .text_color(if banded { p.fg } else { p.ink_4 })
                                 // The number on a line's first row only.
                                 .when(first, |d| d.child(line_no.to_string())),
@@ -419,7 +419,7 @@ impl RenderOnce for CodeView {
                                 .flex_none()
                                 .pl(px(indent_px))
                                 .font_family(scale::FONT_MONO)
-                                .role_size(TextRole::Caption)
+                                .role_size(TextRole::Caption, cx)
                                 .line_height(px(LINE_H))
                                 .text_color(p.term_fg)
                                 .child(styled),

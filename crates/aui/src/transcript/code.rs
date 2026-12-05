@@ -433,7 +433,7 @@ struct BlockHeaderArgs {
 }
 
 /// The shared 30 px header of code and diff blocks.
-fn block_header(p: &Palette, args: BlockHeaderArgs) -> impl IntoElement {
+fn block_header(p: &Palette, args: BlockHeaderArgs, cx: &App) -> impl IntoElement {
     let BlockHeaderArgs { glyph, name, after, actions } = args;
     h_flex()
         .w_full()
@@ -445,7 +445,7 @@ fn block_header(p: &Palette, args: BlockHeaderArgs) -> impl IntoElement {
         .bg(crate::util::raised_lit(p, p.surface_2))
         .border_b_1()
         .border_color(p.line)
-        .mono(TextRole::Micro)
+        .mono(TextRole::Micro, cx)
         .line_height(relative(1.0))
         .medium()
         .text_color(p.fg_muted)
@@ -692,7 +692,7 @@ fn virtual_code_body(
         .overflow_hidden()
         .py(px(CODE_PAD_Y))
         .px(px(CODE_PAD_X))
-        .mono(TextRole::Caption)
+        .mono(TextRole::Caption, cx)
         .line_height(relative(CODE_LH))
         .text_color(cx.aui().colors.term_fg)
         .whitespace_nowrap()
@@ -733,7 +733,7 @@ impl RenderOnce for CodeBlock {
             .pl(px(HEADER_PAD_L))
             .pr(px(HEADER_PAD_R))
             .bg(p.surface_4)
-            .text_role(TextRole::Micro)
+            .text_role(TextRole::Micro, cx)
             .font_weight(gpui::FontWeight::NORMAL)
             .text_color(p.fg_muted)
             .child(icon(IconName::File).size(px(HEADER_GLYPH)))
@@ -784,7 +784,7 @@ impl RenderOnce for CodeBlock {
                 cx,
             )
         } else {
-            let mut body = v_flex().w_full().py(px(CODE_PAD_Y)).px(px(CODE_PAD_X)).mono(TextRole::Caption).line_height(relative(CODE_LH)).text_color(p.ink).when(!words, |body| body.whitespace_nowrap());
+            let mut body = v_flex().w_full().py(px(CODE_PAD_Y)).px(px(CODE_PAD_X)).mono(TextRole::Caption, cx).line_height(relative(CODE_LH)).text_color(p.ink).when(!words, |body| body.whitespace_nowrap());
             let mut base = 0usize;
             let shown = if folds { CODE_FOLD_AT } else { total };
             for (i, line) in self.code.lines().take(shown).enumerate() {
@@ -834,7 +834,7 @@ impl RenderOnce for CodeBlock {
                     .gap(px(FOLD_GAP))
                     .border_t_1()
                     .border_color(p.line)
-                    .ui(TextRole::Caption)
+                    .ui(TextRole::Caption, cx)
                     .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), &p)
                     .cursor_pointer()
                     .role(gpui::Role::Button)
@@ -928,8 +928,8 @@ impl Default for NoteInsets {
 }
 
 /// `.note`: the note under a diff line, saved or pending.
-pub fn diff_note(p: &Palette, id: ElementId, note: &DiffNote, on_action: Option<DiffHandler>) -> impl IntoElement {
-    diff_note_inset(p, id, note, NoteInsets::default(), on_action)
+pub fn diff_note(p: &Palette, id: ElementId, note: &DiffNote, on_action: Option<DiffHandler>, cx: &App) -> impl IntoElement {
+    diff_note_inset(p, id, note, NoteInsets::default(), on_action, cx)
 }
 
 /// [`diff_note`] with host-supplied margins and body metrics, so a pane that
@@ -937,7 +937,7 @@ pub fn diff_note(p: &Palette, id: ElementId, note: &DiffNote, on_action: Option<
 ///
 /// Every note card carries the same frame: a hairline `line` border all the way
 /// round on `surface-2` at `--r-sm`. Pending and saved differ only in content.
-pub fn diff_note_inset(p: &Palette, id: ElementId, note: &DiffNote, insets: NoteInsets, on_action: Option<DiffHandler>) -> impl IntoElement {
+pub fn diff_note_inset(p: &Palette, id: ElementId, note: &DiffNote, insets: NoteInsets, on_action: Option<DiffHandler>, cx: &App) -> impl IntoElement {
     let (mt, mr, mb, ml) = insets.margin;
     let mut el = crate::util::raised_block(v_flex()
         .id(id.clone())
@@ -948,10 +948,10 @@ pub fn diff_note_inset(p: &Palette, id: ElementId, note: &DiffNote, insets: Note
         .py(px(NOTE_PAD_Y))
         .px(px(NOTE_PAD_X))
         .rounded(px(scale::R_SM)), p, p.surface_2)
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .line_height(relative(insets.line_height))
         .text_color(p.ink)
-        .child(div().mb(px(insets.caps_gap)).text_role(TextRole::Caption).line_height(relative(insets.line_height)).text_color(p.accent_ink).child(format!("Note · line {}", note.line)))
+        .child(div().mb(px(insets.caps_gap)).text_role(TextRole::Caption, cx).line_height(relative(insets.line_height)).text_color(p.accent_ink).child(format!("Note · line {}", note.line)))
         .child(note.text.clone());
     if note.pending {
         let line = note.line;
@@ -1003,11 +1003,11 @@ impl RenderOnce for DiffBlock {
             text_button("open", "Open in Diff", false).on_click(emit(DiffBlockAction::OpenInDiff)).into_any_element(),
         ];
         let after: Vec<gpui::AnyElement> = vec![pill(format!("+{} −{}", self.diff.added, self.diff.removed)).variant(PillVariant::Success).height(COUNT_PILL_H).into_any_element()];
-        let header = block_header(&p, BlockHeaderArgs { glyph: IconName::Git, name: self.diff.path.clone().into(), after, actions });
+        let header = block_header(&p, BlockHeaderArgs { glyph: IconName::Git, name: self.diff.path.clone().into(), after, actions }, cx);
 
-        let mut body = v_flex().w_full().mono(TextRole::Micro).line_height(relative(DIFF_LH)).text_color(p.ink);
+        let mut body = v_flex().w_full().mono(TextRole::Micro, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
         for (h, hunk) in self.diff.hunks.iter().enumerate() {
-            body = body.child(div().w_full().py(px(HUNK_PAD_Y)).px(px(HUNK_PAD_X)).bg(p.surface_2).ui(TextRole::Micro).font_family(scale::FONT_MONO).text_color(p.fg_muted).child(hunk.header.clone()));
+            body = body.child(div().w_full().py(px(HUNK_PAD_Y)).px(px(HUNK_PAD_X)).bg(p.surface_2).ui(TextRole::Micro, cx).font_family(scale::FONT_MONO).text_color(p.fg_muted).child(hunk.header.clone()));
             for (i, line) in hunk.lines.iter().enumerate() {
                 let line_id: ElementId = (id.clone(), SharedString::from(format!("h{h}-l{i}"))).into();
                 let (bg, sign) = match line.kind {
@@ -1048,7 +1048,7 @@ impl RenderOnce for DiffBlock {
                 body = body.child(row);
                 for (n, note) in self.notes.iter().enumerate() {
                     if Some(note.line) == line.new_no {
-                        body = body.child(diff_note(&p, (id.clone(), SharedString::from(format!("note-{n}"))).into(), note, self.on_action.clone()));
+                        body = body.child(diff_note(&p, (id.clone(), SharedString::from(format!("note-{n}"))).into(), note, self.on_action.clone(), cx));
                     }
                 }
             }

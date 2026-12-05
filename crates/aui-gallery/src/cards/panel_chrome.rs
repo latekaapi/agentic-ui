@@ -51,7 +51,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                 .items_stretch()
                 .gap(px(COLUMN_GAP))
                 .child(pane(p).child(strip_row(active, active_state, cx)).child(
-                    body(p).child("Click the tabs. The indicator glides on the swap spring; the close affordance only appears on hover or on the active tab, so the strip stays quiet."),
+                    body(p, cx).child("Click the tabs. The indicator glides on the swap spring; the close affordance only appears on hover or on the active tab, so the strip stays quiet."),
                 ))
                 .child(
                     pane(p)
@@ -64,7 +64,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                                 .action("close", IconName::X, |_, _, _| {}),
                         )
                         .child(
-                            body(p)
+                            body(p, cx)
                                 .child("Dragging a tab over another panel shows five drop zones: centre to tab-merge, edges to split.")
                                 // `.zones i.c{opacity:.9;border-style:solid}`: the card shows the
                                 // resting overlay, so no zone is hot under the pointer.
@@ -73,7 +73,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
                         ),
                 ),
         )
-        .child(note(p))
+        .child(note(p, cx))
         .into_any_element()
 }
 
@@ -90,8 +90,8 @@ fn pane(p: Palette) -> Div {
 }
 
 /// `.body{padding:12px;height:150px;position:relative;font-size:12px;color:var(--ink-3)}`.
-fn body(p: Palette) -> Div {
-    div().relative().flex_none().h(px(BODY_HEIGHT)).p(px(BODY_PAD)).ui(TextRole::Caption).text_color(p.fg_muted)
+fn body(p: Palette, cx: &App) -> Div {
+    div().relative().flex_none().h(px(BODY_HEIGHT)).p(px(BODY_PAD)).ui(TextRole::Caption, cx).text_color(p.fg_muted)
 }
 
 /// The 34 px strip: the tab strip with the `+`, split and dots actions in
@@ -114,11 +114,11 @@ fn strip_row(active: usize, state: Entity<usize>, _cx: &mut App) -> impl IntoEle
 }
 
 /// `.ds-note{font-size:12px;color:var(--ink-3);margin-top:12px;max-width:80ch}`.
-fn note(p: Palette) -> impl IntoElement {
+fn note(p: Palette, cx: &App) -> impl IntoElement {
     div()
         .mt(px(NOTE_TOP))
         .max_w(px(NOTE_MEASURE))
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .child("In the app shell the right pane's tab strip sits in its 44 px header cell with a single close control; pane-specific actions (scope chips, split, search) live inside the pane body. The 36 px panel header with grip and actions is for floating and docked panels outside the shell.")
 }

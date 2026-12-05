@@ -99,7 +99,7 @@ impl RenderOnce for Pill {
             .bg(bg)
             .text_color(text)
             .font_family(scale::FONT_UI)
-            .role_size(TextRole::Micro)
+            .role_size(TextRole::Micro, cx)
             .line_height(gpui::relative(1.0))
             .medium()
             .whitespace_nowrap();

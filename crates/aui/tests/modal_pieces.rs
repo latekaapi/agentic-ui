@@ -103,7 +103,7 @@ fn dialog_probes(cx: &mut TestAppContext, with_leading: bool) -> (Option<Bounds<
         fn render(&mut self, _window: &mut Window, _cx: &mut gpui::Context<Self>) -> impl IntoElement {
             let text = self.text.clone();
             let mut card = dialog("crash", "Baaz stopped the agent")
-                .rich_body(move |_| probe(&text, 56.0).into_any_element())
+                .rich_body(move |_, _| probe(&text, 56.0).into_any_element())
                 .primary("Restart")
                 .at_rest();
             if let Some(lead) = &self.lead {

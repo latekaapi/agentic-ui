@@ -6,7 +6,7 @@
 
 use aui_tokens::{AuiStyled, Palette};
 use aui_tokens::TextRole;
-use gpui::{div, prelude::*, px, ElementId, SharedString};
+use gpui::{div, prelude::*, px, App, ElementId, SharedString};
 use gpui_kit::base::h_flex;
 
 use crate::interact::paint::{PaintStates, StatePaint};
@@ -31,12 +31,12 @@ pub enum ControlKind {
 
 /// One control labelled `label` (its accessible name too). The caller adds
 /// `on_click`.
-pub fn control(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: ControlKind, p: &Palette) -> gpui::Stateful<gpui::Div> {
-    control_with(id, None, label, kind, p)
+pub fn control(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: ControlKind, p: &Palette, cx: &App) -> gpui::Stateful<gpui::Div> {
+    control_with(id, None, label, kind, p, cx)
 }
 
 /// [`control`] with a leading 12 px glyph (Back's arrow).
-pub fn control_with(id: impl Into<ElementId>, glyph: Option<IconName>, label: impl Into<SharedString>, kind: ControlKind, p: &Palette) -> gpui::Stateful<gpui::Div> {
+pub fn control_with(id: impl Into<ElementId>, glyph: Option<IconName>, label: impl Into<SharedString>, kind: ControlKind, p: &Palette, cx: &App) -> gpui::Stateful<gpui::Div> {
     let label: SharedString = label.into();
     record_ax_label(label.as_ref());
     let base = h_flex()
@@ -48,7 +48,7 @@ pub fn control_with(id: impl Into<ElementId>, glyph: Option<IconName>, label: im
         .items_center()
         .justify_center()
         .rounded(px(CONTROL_RADIUS))
-        .ui(TextRole::Body)
+        .ui(TextRole::Body, cx)
         .whitespace_nowrap()
         .cursor_pointer()
         .role(gpui::Role::Button)
@@ -68,6 +68,6 @@ pub fn control_with(id: impl Into<ElementId>, glyph: Option<IconName>, label: im
 }
 
 /// `⏎ allow · ⎋ deny`: a footer's key hints in faint mono.
-pub fn key_hints(text: impl Into<SharedString>, p: &Palette) -> gpui::Div {
-    div().flex_none().mono(TextRole::Micro).text_color(p.ink_4).whitespace_nowrap().child(text.into())
+pub fn key_hints(text: impl Into<SharedString>, p: &Palette, cx: &App) -> gpui::Div {
+    div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).whitespace_nowrap().child(text.into())
 }

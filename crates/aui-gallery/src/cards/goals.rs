@@ -24,7 +24,7 @@ fn model(state: GoalPillState, check: Option<&str>, criteria: bool) -> GoalPillM
 /// `goals/pill`: the pill in each of its states.
 pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
-    let caption = |t: &str| div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(t.to_owned());
+    let caption = |t: &str| div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(t.to_owned());
     v_flex()
         .w(px(720.0))
         .p(px(scale::SP_6))

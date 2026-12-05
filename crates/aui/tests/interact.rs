@@ -65,11 +65,11 @@ fn interactive_and_row_carry_their_labels(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_flat_primitives_carry_their_labels(cx: &mut TestAppContext) {
     cx.update(|cx| aui::init(ThemeKind::Dark, cx));
-    let labels = drawn_labels(cx, |_, _| {
+    let labels = drawn_labels(cx, |_, cx| {
         div()
             .child(list_row("p-row", "Auth refresh"))
             .child(tabs("p-tabs", "Views", vec!["Changes".into(), "Files".into()], 0))
-            .child(card().title("Read file", None).section("body"))
+            .child(card().title("Read file", None, cx).section("body"))
             .child(section("General").row(settings_row("Theme").control(switch("p-sw", true, false).accessibility_label("Dark theme"))))
             .child(segmented("p-seg", vec!["Ask".into(), "Auto".into()], 1).accessibility_label("Approvals"))
             .child(banner("p-banner", "Signed out").action("Sign in", |_, _| {}))

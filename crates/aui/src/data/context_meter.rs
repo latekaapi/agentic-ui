@@ -273,7 +273,7 @@ fn breakdown(
             h_flex()
                 .w_full()
                 .pb(px(POP_HEAD_GAP))
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(div().flex_1().child(SharedString::from("Context window")))
                 .child(div().flex_none().text_color(pressure_color(p, state.pressure)).child(state.label())),
@@ -294,10 +294,10 @@ fn breakdown(
             h_flex()
                 .w_full()
                 .h(px(POP_ROW_H))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(div().flex_1().child(name))
-                .child(div().flex_none().mono(TextRole::Micro).text_color(p.fg_muted).child(value)),
+                .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.fg_muted).child(value)),
         );
     }
     if let Some(handler) = on_compact {

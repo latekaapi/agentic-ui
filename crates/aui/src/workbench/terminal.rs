@@ -208,7 +208,7 @@ fn output_line(p: &Palette, line: &str, base: gpui::Hsla) -> impl IntoElement {
     div().w_full().overflow_hidden().whitespace_nowrap().child(StyledText::new(text).with_runs(runs))
 }
 
-fn block(p: &Palette, root: &ElementId, b: &TermBlock, on_action: Option<ActionHandler>, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+fn block(p: &Palette, root: &ElementId, b: &TermBlock, on_action: Option<ActionHandler>, _window: &mut Window, cx: &mut App) -> impl IntoElement {
     let id: ElementId = (root.clone(), SharedString::from(format!("blk-{}", b.id))).into();
     let live = b.state == BlockState::Running;
     let failed = b.state == BlockState::Failed;
@@ -248,7 +248,7 @@ fn block(p: &Palette, root: &ElementId, b: &TermBlock, on_action: Option<ActionH
                 .flex_none()
                 .gap(px(WHO_GAP))
                 .pl(px(WHO_PAD))
-                .ui(TextRole::Micro)
+                .ui(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .medium()
                 .text_color(p.fg_muted)
@@ -258,7 +258,7 @@ fn block(p: &Palette, root: &ElementId, b: &TermBlock, on_action: Option<ActionH
     } else {
         cmd = cmd.child(div().flex_1());
     }
-    let mut dur = h_flex().flex_none().gap(px(scale::SP_2)).mono(TextRole::Micro).line_height(relative(1.0)).text_color(p.term_dim);
+    let mut dur = h_flex().flex_none().gap(px(scale::SP_2)).mono(TextRole::Micro, cx).line_height(relative(1.0)).text_color(p.term_dim);
     if live {
         dur = dur.child(spinner((id.clone(), "spinner")).size(px(LIVE_SPINNER)));
     }
@@ -294,7 +294,7 @@ fn block(p: &Palette, root: &ElementId, b: &TermBlock, on_action: Option<ActionH
                 .pr(px(OUT_PAD_RIGHT))
                 .pb(px(FOLD_PAD_BOTTOM))
                 .pl(px(OUT_PAD_LEFT))
-                .ui(TextRole::Micro)
+                .ui(TextRole::Micro, cx)
                 .line_height(relative(1.0))
                 .text_color(p.fg_muted)
                 .cursor_pointer()
@@ -348,7 +348,7 @@ impl RenderOnce for BlockTerminal {
             .py(px(SCROLL_PAD_Y))
             .px(px(SCROLL_PAD_X))
             .gap(px(BLOCK_GAP))
-            .mono(TextRole::Caption)
+            .mono(TextRole::Caption, cx)
             .line_height(relative(TERM_LH))
             .text_color(p.term_fg);
         if let Some(handle) = &self.scroll {
@@ -357,7 +357,7 @@ impl RenderOnce for BlockTerminal {
         if let Some(marker) = self.marker {
             let rule = || div().flex_1().h(px(1.0)).bg(p.line);
             scroll = scroll.child(
-                h_flex().w_full().gap(px(MARKER_GAP)).px(px(MARKER_PAD)).ui(TextRole::Micro).text_color(p.fg_muted).whitespace_nowrap().child(rule()).child(marker).child(rule()),
+                h_flex().w_full().gap(px(MARKER_GAP)).px(px(MARKER_PAD)).ui(TextRole::Micro, cx).text_color(p.fg_muted).whitespace_nowrap().child(rule()).child(marker).child(rule()),
             );
         }
         for b in &self.blocks {
@@ -375,12 +375,12 @@ impl RenderOnce for BlockTerminal {
                 .border_t_1()
                 .border_color(p.line)
                 .bg(p.surface_1)
-                .mono(TextRole::Caption)
+                .mono(TextRole::Caption, cx)
                 .text_color(p.term_fg)
                 .child(div().semibold().text_color(p.accent).child("$"))
                 .child(div().child(prompt.text))
                 .child(div().flex_none().w(px(CURSOR_W)).h(px(CURSOR_H)).bg(p.term_cursor).opacity(if on { 1.0 } else { 0.0 }));
-            let mut ctx = h_flex().flex_none().gap(px(CTX_GAP)).ui(TextRole::Micro).line_height(relative(1.0)).medium().text_color(p.fg_muted);
+            let mut ctx = h_flex().flex_none().gap(px(CTX_GAP)).ui(TextRole::Micro, cx).line_height(relative(1.0)).medium().text_color(p.fg_muted);
             for tag in prompt.context {
                 ctx = ctx.child(tag);
             }

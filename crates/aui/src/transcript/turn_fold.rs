@@ -166,7 +166,7 @@ impl RenderOnce for TurnFold {
                     .cursor_pointer()
                     .role(gpui::Role::Button)
                     .aria_label(label)
-                    .mono(TextRole::Caption)
+                    .mono(TextRole::Caption, cx)
                     .on_click(move |_, w, cx| {
                         cx.stop_propagation();
                         if let Some(h) = &open {
@@ -294,12 +294,12 @@ impl RenderOnce for LiveActivityRow {
         };
         let mut row = quiet_status_row(id.clone(), lead)
             .part(div().flex_none().child(verb))
-            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption).child(one_line(&self.target)));
+            .part(div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).child(one_line(&self.target)));
         if let Some(earlier) = earlier_label(self.earlier) {
             row = row.part(div().flex_none().text_color(p.ink_4).child(earlier));
         }
         if !self.waiting {
-            row = row.part(div().flex_none().mono(TextRole::Caption).text_color(p.ink_4).child(turn_fold_elapsed(self.elapsed_ms)));
+            row = row.part(div().flex_none().mono(TextRole::Caption, cx).text_color(p.ink_4).child(turn_fold_elapsed(self.elapsed_ms)));
         }
         if !self.children.is_empty() {
             row = row.body(fold_body(self.children));
@@ -316,7 +316,7 @@ impl RenderOnce for LiveActivityRow {
             Some(tail) => gpui_kit::base::v_flex()
                 .w_full()
                 .child(row)
-                .child(div().w_full().pl(px(LIVE_TAIL_INDENT)).pb(px(4.0)).mono(TextRole::Caption).text_color(p.ink_4).truncate().child(tail))
+                .child(div().w_full().pl(px(LIVE_TAIL_INDENT)).pb(px(4.0)).mono(TextRole::Caption, cx).text_color(p.ink_4).truncate().child(tail))
                 .into_any_element(),
             None => row.into_any_element(),
         }

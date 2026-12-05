@@ -132,7 +132,7 @@ impl RenderOnce for PlanCard {
                         .w_full()
                         .when(index > 0, |d| d.mt(px(SECTION_GAP_TOP)))
                         .mb(px(SECTION_GAP_BOTTOM))
-                        .text_role(aui_tokens::TextRole::Caption)
+                        .text_role(aui_tokens::TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child(SharedString::from(section.label.clone())),
                 );
@@ -146,10 +146,10 @@ impl RenderOnce for PlanCard {
                         .flex()
                         .justify_end()
                         // The marker sits on the item's first line box.
-                        .ui(TextRole::Body)
+                        .ui(TextRole::Body, cx)
                         .text_color(p.ink)
                         .child(format!("{}.", index + 1)),
-                ).child(div().flex_1().min_w(px(0.0)).child(prose((id.clone(), SharedString::from(format!("item-{index}"))), item, style))),
+                ).child(div().flex_1().min_w(px(0.0)).child(prose((id.clone(), SharedString::from(format!("item-{index}"))), item, style, cx))),
             );
         }
 
@@ -162,21 +162,21 @@ impl RenderOnce for PlanCard {
                     .gap(px(HEAD_GAP))
                     .py(px(HEAD_PAD_Y))
                     .px(px(HEAD_PAD_X))
-                    .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body).semibold().text_color(p.ink).child("Proposed plan"))
-                    .child(div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.line).ui(TextRole::Caption).text_color(p.fg_muted).child(state_tag(self.state))),
+                    .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child("Proposed plan"))
+                    .child(div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.line).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(state_tag(self.state))),
             )
             .child(list);
 
         if self.state == PlanState::Proposed {
-            let mut reject = control((id.clone(), "reject"), "Reject", ControlKind::Text, &p);
+            let mut reject = control((id.clone(), "reject"), "Reject", ControlKind::Text, &p, cx);
             if let Some(on_reject) = self.on_reject {
                 reject = reject.on_click(move |e, w, cx| on_reject(e, w, cx));
             }
-            let mut edit = control((id.clone(), "edit"), "Edit", ControlKind::Text, &p);
+            let mut edit = control((id.clone(), "edit"), "Edit", ControlKind::Text, &p, cx);
             if let Some(on_edit) = self.on_edit {
                 edit = edit.on_click(move |e, w, cx| on_edit(e, w, cx));
             }
-            let mut accept = control((id.clone(), "accept"), "Accept plan", ControlKind::Primary, &p);
+            let mut accept = control((id.clone(), "accept"), "Accept plan", ControlKind::Primary, &p, cx);
             if let Some(on_accept) = self.on_accept {
                 accept = accept.on_click(move |e, w, cx| on_accept(e, w, cx));
             }
@@ -189,7 +189,7 @@ impl RenderOnce for PlanCard {
                     .px(px(ACTIONS_PAD_X))
                     .border_t_1()
                     .border_color(p.line)
-                    .child(key_hints("⏎ accept · e edit · ⎋ reject", &p))
+                    .child(key_hints("⏎ accept · e edit · ⎋ reject", &p, cx))
                     .child(div().flex_1())
                     .child(reject)
                     .child(edit)

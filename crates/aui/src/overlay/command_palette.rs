@@ -383,7 +383,7 @@ impl RenderOnce for CommandPalette {
             // beneath never does. Mirrors the composer menus.
             .occlude()
             .on_scroll(|_, _, cx| cx.stop_propagation())
-            .child(query_row(&id, &p, &self.query, &self.placeholder, self.query_slot, self.on_dismiss.clone()));
+            .child(query_row(&id, &p, &self.query, &self.placeholder, self.query_slot, self.on_dismiss.clone(), cx));
         let sections = drawn_sections(self.sections);
         // The list scrolls inside a bounded body; the query row and the
         // footer stay put. Every section draws its group label, its optional
@@ -464,7 +464,7 @@ impl RenderOnce for CommandPalette {
                     .pt(px(SEC_PAD_TOP))
                     .px(px(CAPS_PAD_X))
                     .pb(px(CAPS_PAD_BOTTOM))
-                    .role_in(TextRole::Caption, cx)
+                    .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(section.title.clone()),
             );
@@ -499,7 +499,7 @@ impl RenderOnce for CommandPalette {
             }
         }
 
-        pal.child(body).child(footer(&p))
+        pal.child(body).child(footer(&p, cx))
     }
 }
 
@@ -517,7 +517,7 @@ fn empty_line(id: &ElementId, p: &Palette, text: SharedString, cx: &App) -> impl
         .items_center()
         .role(gpui::Role::Label)
         .aria_label(text.clone())
-        .role_in(TextRole::Body, cx)
+        .text_role(TextRole::Body, cx)
         .text_color(p.fg_muted)
         .child(text)
 }
@@ -530,6 +530,7 @@ fn query_row(
     placeholder: &SharedString,
     slot: Option<gpui::AnyElement>,
     on_dismiss: Option<DismissHandler>,
+    cx: &App,
 ) -> impl IntoElement {
     let empty = query.is_empty();
     let mut esc = div().id((id.clone(), "esc")).flex_none().ml_auto().child(kbd("esc"));
@@ -554,7 +555,7 @@ fn query_row(
         .px(px(Q_PAD_X))
         .border_b_1()
         .border_color(p.line)
-        .ui(TextRole::Subtitle)
+        .ui(TextRole::Subtitle, cx)
         .child(icon(IconName::Search).size(px(Q_ICON)).color(p.fg_muted))
         .child(text)
         .child(esc)
@@ -577,7 +578,7 @@ fn palette_row(
     on_select: &Option<SelectHandler>,
     on_hover: &Option<HoverHandler>,
     _window: &mut Window,
-    _cx: &mut App,
+    cx: &mut App,
 ) -> impl IntoElement {
     // The one lit row (the pointer's or the keys') paints the hover look
     // through the one model; the pointer's own refinement is off, so a
@@ -593,7 +594,7 @@ fn palette_row(
         .px(px(ITEM_PAD_X))
         .rounded(px(R_ITEM))
         .paint_states(StatePaint::new().pointer(false).highlighted(on).ink(p.fg_muted, p.ink), p)
-        .text_role(TextRole::Body)
+        .text_role(TextRole::Body, cx)
         .cursor_pointer();
     // The old per-section block ended in bottom padding; the flattened body
     // moves it onto the section's last row, so sections keep their spacing.
@@ -640,7 +641,7 @@ fn palette_row(
             div()
                 .map(|this| if context.chars().count() <= SHORT_CONTEXT { this.flex_none() } else { this.flex_shrink(1.0).min_w(px(0.0)) })
                 .truncate()
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(context),
         );
@@ -673,7 +674,7 @@ fn label(p: &Palette, text: &SharedString, matched: &[Range<usize>]) -> impl Int
 }
 
 /// `.ft`: the keys every palette answers to.
-fn footer(p: &Palette) -> impl IntoElement {
+fn footer(p: &Palette, cx: &App) -> impl IntoElement {
     h_flex()
         .flex_none()
         .w_full()
@@ -682,7 +683,7 @@ fn footer(p: &Palette) -> impl IntoElement {
         .px(px(FT_PAD_X))
         .border_t_1()
         .border_color(p.line)
-        .ui(TextRole::Micro)
+        .ui(TextRole::Micro, cx)
         .text_color(p.fg_muted)
         .child(footer_hint("↑↓", "navigate"))
         .child(footer_hint("↩", "open"))

@@ -22,10 +22,10 @@ fn labelled(id: &'static str, label: &'static str, text: &'static str, hint: Opt
     let mut column = v_flex()
         .w_full()
         .gap(px(scale::SP_2))
-        .child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(label))
-        .child(field(id, focused, cx).w_full().role_in(TextRole::Body, cx).text_color(p.ink).child(text));
+        .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(label))
+        .child(field(id, focused, cx).w_full().text_role(TextRole::Body, cx).text_color(p.ink).child(text));
     if let Some(hint) = hint {
-        column = column.child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child(hint));
+        column = column.child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(hint));
     }
     column
 }
@@ -36,7 +36,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let form = v_flex()
         .w_full()
         .gap(px(scale::SP_3))
-        .child(div().role_in(TextRole::Title, cx).text_color(p.ink).child("Add an MCP server"))
+        .child(div().text_role(TextRole::Title, cx).text_color(p.ink).child("Add an MCP server"))
         .child(labelled("card-mcp-add-name", "Name", "dataforseo", Some("Letters, digits, - and _ · how agents see its tools."), true, cx))
         .child(
             segmented("card-mcp-add-kind", vec![SharedString::from("Command"), SharedString::from("URL")], 0)
@@ -53,7 +53,7 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
         ))
         .child(
             div()
-                .role_in(TextRole::Caption, cx)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("Values are kept in your Keychain and reach a session only as its own environment, never a file or a command line."),
         )

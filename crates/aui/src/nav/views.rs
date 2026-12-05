@@ -668,7 +668,7 @@ pub(crate) fn fold_row(
         .mr(px(PJ_MARGIN_X))
         .rounded(px(scale::R_SM))
         .paint_states(StatePaint::new(), &p)
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .text_color(p.fg_muted)
         .cursor_pointer()
         .child(glyph)
@@ -1145,7 +1145,7 @@ fn branch_natural_width(text: &SharedString, window: &mut Window, cx: &mut App) 
         underline: None,
         strikethrough: None,
     };
-    window.text_system().layout_line(text, TextRole::Micro.size(), &[run], None).width
+    window.text_system().layout_line(text, TextRole::Micro.size(cx), &[run], None).width
 }
 
 impl IntoElement for BranchDrop {
@@ -1247,7 +1247,7 @@ impl RenderOnce for ProjectGroupRow {
                 .ml(px(PJ_MARGIN_X))
                 .mr(px(PJ_MARGIN_X))
                 .mt(px(PJ_MARGIN_TOP))
-                .ui(TextRole::Micro)
+                .ui(TextRole::Micro, cx)
                 .text_color(p.fg_muted)
                 .cursor_pointer()
                 .hover_group();
@@ -1335,7 +1335,7 @@ impl RenderOnce for ProjectGroupRow {
                 trailing.clone(),
                 div()
                     .min_w(px(0.0))
-                    .mono(TextRole::Micro)
+                    .mono(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .max_w(px(TRAIL_MAX))
                     .truncate()
@@ -1381,7 +1381,7 @@ impl RenderOnce for DateGroupHeader {
             .mt(px(scale::SP_3))
             .gap(px(DG_GAP))
             .px(px(DG_PAD_X))
-            .text_role(TextRole::Caption)
+            .text_role(TextRole::Caption, cx)
             .text_color(p.fg_muted)
             .child(div().flex_none().child(self.label.clone()))
             .child(div().flex_1().h(px(DG_RULE)).bg(p.line))

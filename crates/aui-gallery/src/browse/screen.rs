@@ -1341,7 +1341,7 @@ impl BrowseView {
                         .border_1()
                         .border_color(p.line)
                         .bg(p.overlay)
-                        .ui(TextRole::Caption)
+                        .ui(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .role(Role::Status)
                         .aria_label(text)
@@ -1368,7 +1368,7 @@ impl BrowseView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .ui(TextRole::Body)
+                .ui(TextRole::Body, cx)
                 .text_color(cx.aui().colors.fg_muted)
                 .role(Role::Label)
                 .aria_label("No tabs — ⌘T for a new tab")
@@ -1411,12 +1411,12 @@ impl BrowseView {
                 .child(
                     h_flex()
                         .size_full()
-                        .child(self.split_pane("left", left_title, render_page(&page, link, left_link, left_ask, left_done), cx))
+                        .child(self.split_pane("left", left_title, render_page(&page, link, left_link, left_ask, left_done, cx), cx))
                         .child(div().flex_none().w(px(1.0)).bg(line))
                         .child(self.split_pane(
                             "right",
                             right_title,
-                            render_page(&split_page, link, right_link, noop_ask, noop_done),
+                            render_page(&split_page, link, right_link, noop_ask, noop_done, cx),
                             cx,
                         )),
                 )
@@ -1446,7 +1446,7 @@ impl BrowseView {
                 .role(Role::Button)
                 .aria_label(format!("Page, {title}"))
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.page_takeover(cx)))
-                .child(render_page(&page, link, on_link, ask_more, done));
+                .child(render_page(&page, link, on_link, ask_more, done, cx));
             // Reading mode: the same page in a narrow centred column.
             let page_cell = if self.reader {
                 record_ax_label("Reader mode");
@@ -1543,7 +1543,7 @@ impl BrowseView {
                     .p(px(12.0))
                     .rounded(px(scale::R_SM))
                     .bg(cx.aui().colors.surface_2)
-                    .ui(TextRole::Body)
+                    .ui(TextRole::Body, cx)
                     .text_color(cx.aui().colors.ink)
                     .child(answer),
             ),
@@ -1623,7 +1623,7 @@ impl BrowseView {
             .border_color(p.line)
             .bg(p.overlay)
             .child(task_face(TaskFace::Done))
-            .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body).text_color(p.ink).child("Done — the comparison is ready"))
+            .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body, cx).text_color(p.ink).child("Done — the comparison is ready"))
             .child(button("browse-done-open", "Open answer").on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 let answer = this.story.tabs().iter().position(|t| t.page == StoryPage::Answer);
                 match answer {
@@ -1666,7 +1666,7 @@ impl BrowseView {
             .border_color(p.line)
             .bg(p.overlay)
             .child(task_face(TaskFace::Paused))
-            .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body).text_color(p.ink).child(label))
+            .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body, cx).text_color(p.ink).child(label))
             .child(
                 icon_button("browse-stopped-close", IconName::X)
                     .accessibility_label("Close")
@@ -1800,7 +1800,7 @@ impl BrowseView {
                     .min_h(px(0.0))
                     .w_full()
                     .overflow_y_scroll()
-                    .child(render_page(&self.peek_page, link, peek_link, noop, noop2)),
+                    .child(render_page(&self.peek_page, link, peek_link, noop, noop2, cx)),
             );
         {
             // The caption shows while the card is hovered.
@@ -1813,7 +1813,7 @@ impl BrowseView {
                     .flex()
                     .flex_row()
                     .justify_center()
-                    .ui(TextRole::Micro)
+                    .ui(TextRole::Micro, cx)
                     .text_color(p.fg_muted)
                     .child(caption),
             );
@@ -1855,7 +1855,7 @@ impl BrowseView {
                         .border_1()
                         .border_color(p.line)
                         .bg(p.overlay)
-                        .ui(TextRole::Caption)
+                        .ui(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .role(Role::Status)
                         .aria_label("Attach: Tab · File · Screenshot")

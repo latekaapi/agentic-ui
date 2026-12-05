@@ -17,11 +17,11 @@ use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::input::Textarea;
 
 /// The caps rule that separates the design grid from the provider shapes.
-fn section(label: &'static str, p: &Palette) -> impl IntoElement {
+fn section(label: &'static str, p: &Palette, cx: &App) -> impl IntoElement {
     div()
         .w_full()
         .mt(px(scale::SP_3))
-        .text_role(aui_tokens::TextRole::Caption)
+        .text_role(aui_tokens::TextRole::Caption, cx)
 
         .text_color(p.fg_muted)
         .child(label)
@@ -114,22 +114,22 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
             v_flex()
                 .w_full()
                 .gap(px(GRID_GAP))
-                .child(section("Server-minted choices", &p))
+                .child(section("Server-minted choices", &p, cx))
                 .child(muse_card("card35-stage-1", &muse[0]).on_choose(|_, _, _, _| {}).on_feedback_toggle(|_, _, _| {}))
                 .child(muse_card("card35-stage-2", &muse[1]).on_choose(|_, _, _, _| {}).on_feedback_toggle(|_, _, _| {}))
                 .child(
                     muse_card("card35-feedback", &muse[0])
                         .feedback_open(Some("deny".into()))
-                        .feedback_slot(Textarea::new(&feedback).role_size(TextRole::Caption))
+                        .feedback_slot(Textarea::new(&feedback).role_size(TextRole::Caption, cx))
                         .on_choose(|_, _, _, _| {})
                         .on_feedback_toggle(|_, _, _| {}),
                 )
                 .child(muse_card("card35-badges", &muse[2]).on_choose(|_, _, _, _| {}).on_feedback_toggle(|_, _, _| {}))
-                .child(section("Bodies by tool kind", &p))
+                .child(section("Bodies by tool kind", &p, cx))
                 .child(card("card35-kind-command", &kinds[0]).on_decide(|_, _, _| {}).into_any_element())
                 .child(card("card35-kind-file", &kinds[1]).on_decide(|_, _, _| {}).into_any_element())
                 .child(card("card35-kind-other", &kinds[2]).on_decide(|_, _, _| {}).into_any_element())
-                .child(section("Resolved without asking", &p))
+                .child(section("Resolved without asking", &p, cx))
                 .child(row(muse_card("card35-policy-allowed", &muse[3]).into_any_element(), muse_card("card35-policy-denied", &muse[4]).into_any_element()))
                 .child(row(muse_card("card35-judge-denied", &muse[5]).into_any_element(), muse_card("card35-user-denied", &muse[6]).into_any_element())),
         )
@@ -137,7 +137,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
             div()
                 .mt(px(scale::SP_4) - px(BLOCK_GAP))
                 .max_w(px(NOTE_MEASURE))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child("Pending is the only marked state: a plain 1 px border in the warning colour, nothing else. Buttons enter staggered by 40 ms on ease-out, primary on the right, keys on the left. The remembered rule is spelled out on the Always button so the person knows exactly what they are granting. Once resolved the card goes quiet and single-line."),
         )

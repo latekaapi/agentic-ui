@@ -41,8 +41,8 @@ const CTRL_C: &[u8] = b"\x03";
 /// `.scroll` on card 50 (`crates/aui/src/workbench/terminal.rs`) and `.tui`
 /// on the TUI pane (`crates/aui/src/workbench/tui.rs`) — so the cell grid is
 /// measured at that size.
-fn term_text() -> f32 {
-    aui_tokens::TextRole::Caption.spec().size
+fn term_text(cx: &App) -> f32 {
+    aui_tokens::TextRole::Caption.spec(cx).size
 }
 /// `.tui{font:…/1.5 mono}` — the TUI pane's line height.
 const TUI_LH: f32 = 1.5;
@@ -347,11 +347,11 @@ impl TerminalState {
 /// and the line height it is drawn at. The cell width is the mono font's
 /// advance for `0` at [`term_text`], measured through the window's own text system so
 /// it matches what will actually be painted.
-fn cells_for(bounds: Bounds<Pixels>, inset_x: f32, inset_y: f32, line_height: f32, window: &Window) -> (u16, u16) {
+fn cells_for(bounds: Bounds<Pixels>, inset_x: f32, inset_y: f32, line_height: f32, window: &Window, cx: &App) -> (u16, u16) {
     let text = window.text_system();
     let font_id = text.resolve_font(&gpui::font(aui_tokens::scale::FONT_MONO));
-    let advance = text.ch_advance(font_id, px(term_text())).map(f32::from).unwrap_or(0.0);
-    let row_h = term_text() * line_height;
+    let advance = text.ch_advance(font_id, px(term_text(cx))).map(f32::from).unwrap_or(0.0);
+    let row_h = term_text(cx) * line_height;
     if advance <= 0.0 || row_h <= 0.0 {
         return (MIN_COLS, MIN_ROWS);
     }
@@ -377,7 +377,7 @@ fn resize_probe(
     let state = state.clone();
     canvas(
         move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
-            let size = cells_for(bounds, inset_x, inset_y, line_height, window);
+            let size = cells_for(bounds, inset_x, inset_y, line_height, window, cx);
             if state.read(cx).cells() != size {
                 state.update(cx, |state, _| state.resize(size.0, size.1));
             }
@@ -448,9 +448,10 @@ impl RenderOnce for BlockTerminalView {
         // end, but only if the user was already at the end (within a line).
         // The handle's max offset is last frame's, i.e. before this output,
         // which is exactly the position to test against.
+        let line = px(term_text(cx) * BLOCK_LH);
         let scroll = self.state.update(cx, |state, _| {
             if std::mem::take(&mut state.follow) {
-                let at_end = (-state.scroll.offset().y) >= state.scroll.max_offset().y - px(term_text() * BLOCK_LH);
+                let at_end = (-state.scroll.offset().y) >= state.scroll.max_offset().y - line;
                 if at_end {
                     state.scroll.scroll_to_bottom();
                 }
@@ -615,7 +616,7 @@ impl RenderOnce for TuiGridView {
             .w_full()
             .py(px(TUI_PAD_Y))
             .px(px(TUI_PAD_X))
-            .mono(aui_tokens::TextRole::Caption)
+            .mono(aui_tokens::TextRole::Caption, cx)
             .line_height(relative(TUI_LH))
             .text_color(p.term_fg);
         for row in &grid.rows {

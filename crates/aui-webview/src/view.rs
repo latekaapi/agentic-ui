@@ -1940,7 +1940,7 @@ impl RenderOnce for WebviewPane {
         let base = if native {
             div().relative().flex_1().min_w(px(0.0)).overflow_hidden().rounded(corner_radius).bg(p.surface_1)
         } else {
-            page_body()
+            page_body(cx)
         };
         let mut page = base
             .id((id.clone(), "page"))
@@ -2053,7 +2053,7 @@ impl RenderOnce for WebviewPane {
             }
             // D6: the pin's centre sits on the element's top-right corner.
             let _ = is_selected;
-            page = page.child(div().absolute().left(px(info.origin.0 + info.size.0 - 12.0)).top(px(info.origin.1 - 12.0)).child(aui::workbench::annotate_pin(annotation.index)));
+            page = page.child(div().absolute().left(px(info.origin.0 + info.size.0 - 12.0)).top(px(info.origin.1 - 12.0)).child(aui::workbench::annotate_pin(annotation.index, cx)));
         }
 
         // The note popover sits inside the page area, clear of the pin. Over

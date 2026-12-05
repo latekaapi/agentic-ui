@@ -121,12 +121,12 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     v_flex()
         .flex_none()
         .w(px(PANEL_W))
-        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption).text_color(p.fg_muted).child("Virtualised sidebar · 200 sessions"))
+        .child(div().mb(px(TITLE_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).child("Virtualised sidebar · 200 sessions"))
         .child(panel)
         .child(
             div()
                 .mt(px(NOTE_TOP))
-                .ui(TextRole::Caption)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(format!("{last} rows built last frame · {total} total")),
         )

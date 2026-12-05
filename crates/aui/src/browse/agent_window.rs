@@ -442,7 +442,7 @@ pub fn ask_height(has_site_actions: bool, cx: &App) -> f32 {
 /// excluded), capped at [`ANSWER_MAX_LINES`].
 pub fn answer_lines(answer: &str, inner: f32, window: &Window, cx: &App) -> usize {
     let width = (inner - ROW_PAD_X * 2.0).max(40.0);
-    let size = TextRole::Body.size();
+    let size = TextRole::Body.size(cx);
     // The family the text actually draws in: the theme's, which gpui-kit's
     // Root (and a host's float) puts on the tree — not `FONT_UI`.
     let font = gpui::font(gpui_kit::component::ActiveTheme::theme(cx).font_family.clone());
@@ -561,7 +561,7 @@ impl RenderOnce for AgentLine {
                 let take_over = button((id.clone(), "take-over"), "Take over")
                     .when(!self.compact, |b| b.trailing(kbd("⌘.")))
                     .on_click(click(handler.clone(), LineIntent::TakeOver));
-                work_row(&id, *face, div().child(status.clone()), vec![take_over.into_any_element()], expand, &p)
+                work_row(&id, *face, div().child(status.clone()), vec![take_over.into_any_element()], expand, &p, cx)
                     .into_any_element()
             }
             LineState::YouDrive => {
@@ -571,8 +571,8 @@ impl RenderOnce for AgentLine {
                 let label = v_flex()
                     .gap(px(0.0))
                     .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child("You're driving"))
-                    .child(div().ui(TextRole::Caption).text_color(p.fg_muted).child("The agent is waiting"));
-                work_row(&id, TaskFace::Paused, label, vec![hand_back.into_any_element()], expand, &p)
+                    .child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child("The agent is waiting"));
+                work_row(&id, TaskFace::Paused, label, vec![hand_back.into_any_element()], expand, &p, cx)
                     .into_any_element()
             }
             LineState::NeedsYou { text, note } => {
@@ -585,8 +585,8 @@ impl RenderOnce for AgentLine {
                     let words = v_flex()
                         .flex_1()
                         .min_w(px(0.0))
-                        .child(div().ui(TextRole::Body).line_height(px(ANSWER_LH)).line_clamp(NEEDS_YOU_LINES).child(needs_you_words(text)))
-                        .children(note.clone().map(|note| div().h(px(SMALL_LH)).truncate().ui(TextRole::Caption).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(note)));
+                        .child(div().ui(TextRole::Body, cx).line_height(px(ANSWER_LH)).line_clamp(NEEDS_YOU_LINES).child(needs_you_words(text)))
+                        .children(note.clone().map(|note| div().h(px(SMALL_LH)).truncate().ui(TextRole::Caption, cx).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(note)));
                     return v_flex()
                         .id(id.clone())
                         .w_full()
@@ -607,8 +607,8 @@ impl RenderOnce for AgentLine {
                 let label = v_flex()
                     .min_w(px(0.0))
                     .child(div().truncate().child(needs_you_words(text)))
-                    .children(note.clone().map(|note| div().truncate().ui(TextRole::Caption).text_color(p.fg_muted).child(note)));
-                work_row(&id, TaskFace::NeedsYou, label, vec![stop.into_any_element(), done.into_any_element()], expand, &p)
+                    .children(note.clone().map(|note| div().truncate().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(note)));
+                work_row(&id, TaskFace::NeedsYou, label, vec![stop.into_any_element(), done.into_any_element()], expand, &p, cx)
                     .into_any_element()
             }
             LineState::Approval(data) => approval_card(&id, data, self.compact, handler, window, cx).into_any_element(),
@@ -634,7 +634,7 @@ impl RenderOnce for AgentLine {
                             .text_color(p.fg_muted)
                             .child(SharedString::from(format!("· {}", "not sent"))),
                     );
-                drafted_row(&id, label, vec![undo.into_any_element(), done.into_any_element()], &p).into_any_element()
+                drafted_row(&id, label, vec![undo.into_any_element(), done.into_any_element()], &p, cx).into_any_element()
             }
         }
     }
@@ -660,6 +660,7 @@ fn work_row(
     actions: Vec<gpui::AnyElement>,
     expand: Option<gpui::AnyElement>,
     p: &aui_tokens::Palette,
+    cx: &App,
 ) -> gpui::Stateful<gpui::Div> {
     h_flex()
         .id(id.clone())
@@ -677,7 +678,7 @@ fn work_row(
         .border_color(p.line_strong)
         .shadow(p.floating_shadow())
         .child(task_face(face))
-        .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body).text_color(p.ink).child(label))
+        .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).text_color(p.ink).child(label))
         .children(actions)
         .children(expand)
 }
@@ -757,7 +758,7 @@ fn ask_card(
                 .px(px(ROW_PAD_X))
                 .pt(px(ROW_GAP))
                 .gap(px(4.0))
-                .child(div().h(px(SITE_CAPTION_H)).ui(TextRole::Micro).line_height(px(SITE_CAPTION_H)).medium().text_color(p.fg_muted).child("ON THIS SITE"))
+                .child(div().h(px(SITE_CAPTION_H)).ui(TextRole::Micro, cx).line_height(px(SITE_CAPTION_H)).medium().text_color(p.fg_muted).child("ON THIS SITE"))
                 .child(actions),
         );
     }
@@ -766,7 +767,7 @@ fn ask_card(
 
 /// The landed-draft row: a ✓ tile in the face's place, the label, the actions.
 /// No expand: a draft is done, there is nothing to grow into.
-fn drafted_row(id: &ElementId, label: impl IntoElement, actions: Vec<gpui::AnyElement>, p: &aui_tokens::Palette) -> gpui::Stateful<gpui::Div> {
+fn drafted_row(id: &ElementId, label: impl IntoElement, actions: Vec<gpui::AnyElement>, p: &aui_tokens::Palette, cx: &App) -> gpui::Stateful<gpui::Div> {
     h_flex()
         .id(id.clone())
         .w_full()
@@ -783,7 +784,7 @@ fn drafted_row(id: &ElementId, label: impl IntoElement, actions: Vec<gpui::AnyEl
         .border_color(p.line_strong)
         .shadow(p.floating_shadow())
         .child(crate::data::glyph_ok())
-        .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body).child(label))
+        .child(div().flex_1().min_w(px(0.0)).ui(TextRole::Body, cx).child(label))
         .children(actions)
 }
 
@@ -812,7 +813,7 @@ fn answer_card(
             .gap(px(ROW_GAP))
             .px(px(ROW_PAD_X))
             .child(crate::data::spinner((id.clone(), "spin")))
-            .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body).text_color(p.fg_muted).child("Reading this page…"))
+            .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).text_color(p.fg_muted).child("Reading this page…"))
             .child(button((id.clone(), "stop"), "Stop").ghost().sm().on_click(click(handler.clone(), LineIntent::Stop)))
             .into_any_element(),
         Some(answer) => {
@@ -823,7 +824,7 @@ fn answer_card(
                 .child(
                     div()
                         .w_full()
-                        .ui(TextRole::Body)
+                        .ui(TextRole::Body, cx)
                         .line_height(px(ANSWER_LH))
                         .text_color(p.ink)
                         .line_clamp(ANSWER_MAX_LINES)
@@ -838,7 +839,7 @@ fn answer_card(
                         .gap(px(6.0))
                         .items_center()
                         .child(icon(IconName::File).size(px(CHIP_GLYPH)).color(p.fg_muted))
-                        .child(div().min_w(px(0.0)).truncate().ui(TextRole::Caption).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(format!("From {source}"))),
+                        .child(div().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(format!("From {source}"))),
                 );
             }
             // Narrow, the row holds Copy, this and ×: the short label fits.
@@ -875,7 +876,7 @@ fn answer_card(
             .gap(px(ROW_GAP))
             .px(px(ROW_PAD_X))
             .child(icon(IconName::Sparkle).size(px(FACE_GLYPH)).color(p.accent_ink))
-            .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body).text_color(p.fg_muted).child(question.clone()))
+            .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).text_color(p.fg_muted).child(question.clone()))
             .into_any_element(),
         Some(_) => ask_card(id, text, chips, &[], input, handler, cx).border_color(p.line).shadow(Vec::new()).into_any_element(),
     };
@@ -904,14 +905,14 @@ fn ask_input(id: impl Into<ElementId>, label: &SharedString, input: &Entity<Text
     crate::a11y_text::a11y_text_field(id, label.clone(), input, false, cx)
         .flex_1()
         .min_w(px(0.0))
-        .ui(TextRole::Body)
+        .ui(TextRole::Body, cx)
         .line_height(relative(1.4))
         .text_color(p.ink)
         .child(
             Textarea::new(input)
                 .appearance(false)
                 .bordered(false)
-                .role_size(TextRole::Body)
+                .role_size(TextRole::Body, cx)
                 .line_height(relative(1.4)),
         )
         .into_any_element()
@@ -937,13 +938,13 @@ fn chips_row(
     for c in chips {
         let leading: gpui::AnyElement = match c.kind {
             ComposerChipKind::Mention => div()
-                .mono(TextRole::Caption)
+                .mono(TextRole::Caption, cx)
                 .line_height(relative(1.0))
                 .text_color(p.accent_ink)
                 .child("@")
                 .into_any_element(),
             ComposerChipKind::Skill => div()
-                .mono(TextRole::Caption)
+                .mono(TextRole::Caption, cx)
                 .line_height(relative(1.0))
                 .text_color(p.accent_ink)
                 .child("$")
@@ -1037,7 +1038,7 @@ fn approval_card(
                 .min_w(px(0.0))
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 // The transcript approval's title: 13 px semibold in ink.
-                .ui(TextRole::Body)
+                .ui(TextRole::Body, cx)
                 .text_color(p.ink)
                 .line_height(px(TITLE_LH))
                 .when(compact, |d| d.line_clamp(2).max_h(px(TITLE_LH * 2.0)).overflow_hidden())
@@ -1087,7 +1088,7 @@ fn approval_card(
     let hint = div()
         .min_w(px(0.0))
         .truncate()
-        .ui(TextRole::Caption)
+        .ui(TextRole::Caption, cx)
         .line_height(px(SMALL_LH))
         .text_color(p.fg_muted)
         .child(data.hint.clone());
@@ -1124,10 +1125,10 @@ fn approval_detail(data: &ApprovalData, cx: &mut App) -> gpui::AnyElement {
             .min_w(px(0.0))
             .h(px(SMALL_LH))
             .gap(px(4.0))
-            .child(div().flex_none().mono(TextRole::Caption).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(data.host.clone()))
-            .child(div().min_w(px(0.0)).truncate().ui(TextRole::Caption).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(tail.to_string()))
+            .child(div().flex_none().mono(TextRole::Caption, cx).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(data.host.clone()))
+            .child(div().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(tail.to_string()))
             .into_any_element(),
-        None => div().h(px(SMALL_LH)).truncate().ui(TextRole::Caption).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(data.line.clone()).into_any_element(),
+        None => div().h(px(SMALL_LH)).truncate().ui(TextRole::Caption, cx).line_height(px(SMALL_LH)).text_color(p.fg_muted).child(data.line.clone()).into_any_element(),
     }
 }
 
@@ -1246,7 +1247,7 @@ fn card_header(
         .pr(px(ROW_GAP))
         .border_b_1()
         .border_color(p.line)
-        .child(div().flex_1().min_w(px(0.0)).truncate().font_weight(gpui::FontWeight::SEMIBOLD).ui(TextRole::Body).text_color(p.ink).child(transcript.title.clone()))
+        .child(div().flex_1().min_w(px(0.0)).truncate().font_weight(gpui::FontWeight::SEMIBOLD).ui(TextRole::Body, cx).text_color(p.ink).child(transcript.title.clone()))
         .child(
             icon_button((id.clone(), "handoff"), IconName::External)
                 .ghost()
@@ -1328,7 +1329,7 @@ fn agent_body(
                     .on_click(card_click(handler.clone(), CardIntent::Quick(action.clone()))),
             );
         }
-        body = body.child(v_flex().w_full().gap(px(ROW_GAP)).pt(px(ROW_GAP)).child(div().ui(TextRole::Caption).text_color(p.fg_muted).child("Ask about this page, or:")).child(row));
+        body = body.child(v_flex().w_full().gap(px(ROW_GAP)).pt(px(ROW_GAP)).child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child("Ask about this page, or:")).child(row));
     }
     for (i, item) in transcript.items.iter().enumerate() {
         let item_id = (id.clone(), SharedString::from(format!("item-{i}")));
@@ -1345,7 +1346,7 @@ fn agent_body(
                             .py(px(ROW_GAP))
                             .rounded(px(scale::R_LG))
                             .bg(p.surface_3)
-                            .ui(TextRole::Body)
+                            .ui(TextRole::Body, cx)
                             .text_color(p.ink)
                             .child(text.clone()),
                     ),
@@ -1360,7 +1361,7 @@ fn agent_body(
                         .items_center()
                         .gap(px(6.0))
                         .child(icon(IconName::Clock).size(px(12.0)).color(p.fg_muted))
-                        .child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(format!("{text} · queued"))),
+                        .child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("{text} · queued"))),
                 );
             }
             AgentItem::Answer(text) => {
@@ -1393,12 +1394,12 @@ fn agent_body(
                                 .child(
                                     h_flex()
                                         .gap(px(4.0))
-                                        .ui(TextRole::Body)
+                                        .ui(TextRole::Body, cx)
                                         .text_color(p.ink)
                                         .child(div().flex_none().child("Continued in"))
                                         .child(div().min_w(px(0.0)).truncate().font_weight(gpui::FontWeight::SEMIBOLD).child(title.clone())),
                                 )
-                                .child(div().ui(TextRole::Caption).text_color(p.fg_muted).child(detail.clone())),
+                                .child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(detail.clone())),
                         )
                         .child(
                             button((id.clone(), SharedString::from(format!("open-{i}"))), "Open")
@@ -1411,7 +1412,7 @@ fn agent_body(
                     .id(item_id)
                     .w_full()
                     .gap(px(6.0))
-                    .child(div().ui(TextRole::Body).text_color(p.ink).child(text.clone()));
+                    .child(div().ui(TextRole::Body, cx).text_color(p.ink).child(text.clone()));
                 for (n, choice) in choices.iter().enumerate() {
                     question = question.child(
                         button((id.clone(), SharedString::from(format!("item-{i}-choice-{n}"))), choice.clone())
@@ -1634,14 +1635,14 @@ fn multiline_input(
     crate::a11y_text::a11y_text_field(id, label, input, true, cx)
         .flex_1()
         .min_w(px(0.0))
-        .ui(TextRole::Body)
+        .ui(TextRole::Body, cx)
         .line_height(relative(1.55))
         .text_color(p.ink)
         .child(
             Textarea::new(input)
                 .appearance(false)
                 .bordered(false)
-                .role_size(TextRole::Body)
+                .role_size(TextRole::Body, cx)
                 .line_height(relative(1.55)),
         )
         .into_any_element()

@@ -152,14 +152,14 @@ impl RenderOnce for UsagePage {
             table = table.row(
                 settings_row(line.key.clone())
                     .description(line.detail.clone())
-                    .control(div().role_in(TextRole::Body, cx).text_color(p.fg).child(line.cost.clone())),
+                    .control(div().text_role(TextRole::Body, cx).text_color(p.fg).child(line.cost.clone())),
             );
         }
         let head = (!self.bare).then(|| {
             v_flex()
                 .gap(px(scale::SP_1))
-                .child(div().role_in(TextRole::Title, cx).text_color(p.ink).child("Usage"))
-                .child(div().role_in(TextRole::Body, cx).text_color(p.fg_muted).child(USAGE_BLURB))
+                .child(div().text_role(TextRole::Title, cx).text_color(p.ink).child("Usage"))
+                .child(div().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(USAGE_BLURB))
         });
         let pad = if self.bare { 0.0 } else { scale::SP_7 };
         let top = if self.bare { 0.0 } else { scale::SP_6 };
@@ -169,7 +169,7 @@ impl RenderOnce for UsagePage {
             .pt(px(top))
             .gap(px(scale::SP_7))
             .children(head)
-            .child(v_flex().gap(px(scale::SP_3)).child(div().role_in(TextRole::Caption, cx).text_color(p.fg_muted).child("Limits")).child(cards))
+            .child(v_flex().gap(px(scale::SP_3)).child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Limits")).child(cards))
             .child(h_flex().gap(px(scale::SP_3)).items_center().child(range).child(split))
             .child(table)
             .into_any_element()

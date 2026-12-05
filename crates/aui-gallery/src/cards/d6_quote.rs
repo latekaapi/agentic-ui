@@ -17,13 +17,14 @@ fn quote(name: &str, meta: Option<&str>) -> Attachment {
 
 pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
-    let label = |t: &'static str| div().role_size(TextRole::Caption).text_color(p.fg_muted).child(t);
+    let caption = TextRole::Caption.size(cx);
+    let label = move |t: &'static str| div().text_size(caption).text_color(p.fg_muted).child(t);
     let bar = quote_bar("d6-qbar", true, |_, _, _| {}, window, cx);
     let selected = div()
         .relative()
         .w(px(560.0))
         .pt(px(44.0))
-        .role_size(TextRole::Title)
+        .role_size(TextRole::Title, cx)
         .line_height(px(26.0))
         .text_color(p.fg)
         .child(div().absolute().left(px(0.0)).top(px(4.0)).children(bar))

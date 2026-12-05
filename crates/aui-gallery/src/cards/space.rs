@@ -30,21 +30,21 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     v_flex()
         .w_full()
-        .child(section_label(p, "Size ladder"))
-        .child(size_ladder(p))
-        .child(section_label(p, "Shape"))
-        .child(shape_demo(p))
-        .child(section_label(p, "Surface ladder"))
-        .child(surface_ladder(p))
-        .child(section_label(p, "Radius"))
-        .child(radius_row(p))
-        .child(section_label(p, "Elevation"))
-        .child(elevation_row(p))
+        .child(section_label(p, "Size ladder", cx))
+        .child(size_ladder(p, cx))
+        .child(section_label(p, "Shape", cx))
+        .child(shape_demo(p, cx))
+        .child(section_label(p, "Surface ladder", cx))
+        .child(surface_ladder(p, cx))
+        .child(section_label(p, "Radius", cx))
+        .child(radius_row(p, cx))
+        .child(section_label(p, "Elevation", cx))
+        .child(elevation_row(p, cx))
         .child(
             div()
                 .mt(px(scale::SP_4))
                 .max_w(px(NOTE_MEASURE))
-                .text_role(TextRole::Caption)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(
                     "One control height (36, compact 28) shared by controls and rows. \
@@ -56,10 +56,10 @@ pub fn build(_window: &mut Window, cx: &mut App) -> AnyElement {
 }
 
 /// A section heading.
-fn section_label(p: Palette, label: &'static str) -> impl IntoElement {
+fn section_label(p: Palette, label: &'static str, cx: &App) -> impl IntoElement {
     div()
         .mb(px(SECTION_LABEL_GAP))
-        .text_role(TextRole::Caption)
+        .text_role(TextRole::Caption, cx)
         .medium()
         .text_color(p.fg_muted)
         .child(label)
@@ -68,7 +68,7 @@ fn section_label(p: Palette, label: &'static str) -> impl IntoElement {
 /// The size ladder: control, row-2, bar and icon at both densities (bar and
 /// icon do not change with density), each
 /// as a labelled box drawn at its true height.
-fn size_ladder(p: Palette) -> impl IntoElement {
+fn size_ladder(p: Palette, cx: &App) -> impl IntoElement {
     let mut row = h_flex().w_full().items_end().mb(px(SECTION_GAP)).gap(px(SWATCH_GAP));
     for (name, std, compact) in [
         ("control", scale::CTL_DEFAULT, scale::CTL_COMPACT),
@@ -80,15 +80,15 @@ fn size_ladder(p: Palette) -> impl IntoElement {
             h_flex()
                 .items_end()
                 .gap(px(6.0))
-                .child(ladder_box(p, std, format!("{name} {std}")))
-                .child(ladder_box(p, compact, format!("{name}-c {compact}"))),
+                .child(ladder_box(p, std, format!("{name} {std}"), cx))
+                .child(ladder_box(p, compact, format!("{name}-c {compact}"), cx)),
         );
     }
     row
 }
 
 /// One labelled box drawn at its true height.
-fn ladder_box(p: Palette, height: f32, label: String) -> impl IntoElement {
+fn ladder_box(p: Palette, height: f32, label: String, cx: &App) -> impl IntoElement {
     v_flex()
         .flex_none()
         .gap(px(4.0))
@@ -104,7 +104,7 @@ fn ladder_box(p: Palette, height: f32, label: String) -> impl IntoElement {
         .child(
             div()
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(LH_FLAT))
                 .medium()
                 .text_color(p.fg_muted)
@@ -114,7 +114,7 @@ fn ladder_box(p: Palette, height: f32, label: String) -> impl IntoElement {
 
 /// The shape pair: a container (8) holding an item (6) at a 2 px inset, and
 /// beside it the wrong same-radius pair labelled accordingly.
-fn shape_demo(p: Palette) -> impl IntoElement {
+fn shape_demo(p: Palette, cx: &App) -> impl IntoElement {
     h_flex()
         .mb(px(SECTION_GAP))
         .gap(px(SWATCH_GAP))
@@ -139,7 +139,7 @@ fn shape_demo(p: Palette) -> impl IntoElement {
                                 .border_color(p.line),
                         ),
                 )
-                .child(shape_caption(p, "container 8 · item 6 · 2 px inset")),
+                .child(shape_caption(p, "container 8 · item 6 · 2 px inset", cx)),
         )
         .child(
             v_flex()
@@ -162,15 +162,15 @@ fn shape_demo(p: Palette) -> impl IntoElement {
                                 .border_color(p.danger),
                         ),
                 )
-                .child(shape_caption(p, "✗ same radius")),
+                .child(shape_caption(p, "✗ same radius", cx)),
         )
 }
 
 /// Mono caption under a shape tile.
-fn shape_caption(p: Palette, label: &'static str) -> impl IntoElement {
+fn shape_caption(p: Palette, label: &'static str, cx: &App) -> impl IntoElement {
     div()
         .font_family(scale::FONT_MONO)
-        .role_size(TextRole::Micro)
+        .role_size(TextRole::Micro, cx)
         .line_height(relative(LH_FLAT))
         .medium()
         .text_color(p.fg_muted)
@@ -178,7 +178,7 @@ fn shape_caption(p: Palette, label: &'static str) -> impl IntoElement {
 }
 
 /// The eight-step surface ladder as nested bars, each labelled with its hex.
-fn surface_ladder(p: Palette) -> impl IntoElement {
+fn surface_ladder(p: Palette, cx: &App) -> impl IntoElement {
     let hex_of = |step: u8| {
         let c: Rgba = p.surface(step).into();
         let ch = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -196,7 +196,7 @@ fn surface_ladder(p: Palette) -> impl IntoElement {
         .items_center()
         .px(px(8.0))
         .font_family(scale::FONT_MONO)
-        .role_size(TextRole::Micro)
+        .role_size(TextRole::Micro, cx)
         .line_height(relative(LH_FLAT))
         .medium()
         .text_color(p.fg_muted)
@@ -218,7 +218,7 @@ fn surface_ladder(p: Palette) -> impl IntoElement {
                     .child(
                         div()
                             .font_family(scale::FONT_MONO)
-                            .role_size(TextRole::Micro)
+                            .role_size(TextRole::Micro, cx)
                             .line_height(relative(LH_FLAT))
                             .medium()
                             .text_color(p.fg_muted)
@@ -232,7 +232,7 @@ fn surface_ladder(p: Palette) -> impl IntoElement {
 }
 
 /// `.rad`: six 56×40 tiles, one per radius step.
-fn radius_row(p: Palette) -> impl IntoElement {
+fn radius_row(p: Palette, cx: &App) -> impl IntoElement {
     let tiles = [
         (scale::R_XS, "4 chips"),
         (scale::R_SM, "6 controls"),
@@ -256,7 +256,7 @@ fn radius_row(p: Palette) -> impl IntoElement {
                 .items_center()
                 .justify_center()
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Micro)
+                .role_size(TextRole::Micro, cx)
                 .line_height(relative(LH_FLAT))
                 .medium()
                 .text_color(p.fg_muted)
@@ -269,17 +269,17 @@ fn radius_row(p: Palette) -> impl IntoElement {
 /// `.el`: the flat design's depth (docs/83 §2.3) — a nested block (fill +
 /// `line`), a float (overlay + `line-strong` + the float shadow) and a
 /// dialog (the dialog shadow).
-fn elevation_row(p: Palette) -> impl IntoElement {
+fn elevation_row(p: Palette, cx: &App) -> impl IntoElement {
     h_flex()
         .gap(px(18.0))
-        .child(elevation_tile(p, "nested · fill + line").bg(p.surface_2))
-        .child(elevation_tile(p, "float · menus, popovers").bg(p.overlay).border_color(p.line_strong).shadow(p.floating_shadow()))
-        .child(elevation_tile(p, "dialog · palette, dialogs").bg(p.overlay).border_color(p.line_strong).shadow(p.dialog_shadow()))
+        .child(elevation_tile(p, "nested · fill + line", cx).bg(p.surface_2))
+        .child(elevation_tile(p, "float · menus, popovers", cx).bg(p.overlay).border_color(p.line_strong).shadow(p.floating_shadow()))
+        .child(elevation_tile(p, "dialog · palette, dialogs", cx).bg(p.overlay).border_color(p.line_strong).shadow(p.dialog_shadow()))
 }
 
 /// One 120×64 elevation tile without its ground, so the caller can pick the
 /// surface and the shadow.
-fn elevation_tile(p: Palette, label: &'static str) -> Div {
+fn elevation_tile(p: Palette, label: &'static str, cx: &App) -> Div {
     div()
         .flex_none()
         .w(px(ELEVATION_TILE.0))
@@ -291,7 +291,7 @@ fn elevation_tile(p: Palette, label: &'static str) -> Div {
         .items_center()
         .justify_center()
         .font_family(scale::FONT_MONO)
-        .role_size(TextRole::Micro)
+        .role_size(TextRole::Micro, cx)
         .line_height(relative(LH_FLAT))
         .medium()
         .text_color(p.fg_muted)

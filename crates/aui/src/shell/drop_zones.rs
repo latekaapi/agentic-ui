@@ -137,7 +137,7 @@ impl RenderOnce for TabGhost {
             .border_color(p.line_strong)
             .shadow(p.floating_shadow())
             .text_color(p.ink)
-            .ui(TextRole::Caption)
+            .ui(TextRole::Caption, cx)
             .whitespace_nowrap();
         if let Some(glyph) = self.icon {
             g = g.child(icon(glyph).size(px(GHOST_ICON)).color(p.ink));
