@@ -19,9 +19,9 @@ use gpui::{
 use crate::looping::{looping, Loop};
 
 /// One sweep of the text shimmer.
-pub const TEXT_PERIOD: Duration = Duration::from_millis(1800);
+pub(crate) const TEXT_PERIOD: Duration = Duration::from_millis(1800);
 /// One sweep of the surface skeleton.
-pub const SKELETON_PERIOD: Duration = Duration::from_millis(1400);
+pub(crate) const SKELETON_PERIOD: Duration = Duration::from_millis(1400);
 
 /// A shimmering label: fg-muted base with an ink highlight sweeping left to right
 /// every 1.8 s (`.shimmer` in base.css). The caller applies size and weight.

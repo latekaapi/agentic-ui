@@ -21,23 +21,23 @@ use gpui_kit::base::TransitionId;
 
 /// The longest a smooth loop waits between redraws: 30 Hz, a quarter of a
 /// 120 Hz display's frames and smooth to the eye for ambient motion.
-pub const SMOOTH_TICK: Duration = Duration::from_millis(33);
+pub(crate) const SMOOTH_TICK: Duration = Duration::from_millis(33);
 
 /// Loop parameters.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Loop {
     /// One cycle.
-    pub period: Duration,
+    pub(crate) period: Duration,
     /// Easing per cycle (`None` = linear).
-    pub easing: Option<Easing>,
+    pub(crate) easing: Option<Easing>,
     /// Ping-pong instead of restarting.
-    pub alternate: bool,
+    pub(crate) alternate: bool,
     /// Phase reported under reduced motion.
-    pub resting: f32,
+    pub(crate) resting: f32,
     /// Discrete steps per cycle, when the caller only reads which step it is
     /// in (a caret's on/off, a spinner's glyph): the view wakes once per step
     /// instead of at [`SMOOTH_TICK`].
-    pub steps: Option<u32>,
+    pub(crate) steps: Option<u32>,
 }
 
 impl Loop {
@@ -126,7 +126,7 @@ thread_local! {
 /// rendering view at [`SMOOTH_TICK`]. Holds `resting` under reduced motion.
 /// Counted against the caller in [`crate::frames`], like [`looping`].
 #[track_caller]
-pub fn synced(period: Duration, resting: f32, window: &mut Window, cx: &mut App) -> f32 {
+pub(crate) fn synced(period: Duration, resting: f32, window: &mut Window, cx: &mut App) -> f32 {
     if cx.reduce_motion() {
         return resting;
     }

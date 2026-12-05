@@ -39,7 +39,7 @@ pub enum SpringKind {
 
 impl SpringKind {
     /// The physical parameters from the design tokens.
-    pub fn config(self) -> SpringConfig {
+    pub(crate) fn config(self) -> SpringConfig {
         match self {
             SpringKind::Press => springs::PRESS,
             SpringKind::Swap => springs::SWAP,
@@ -52,7 +52,8 @@ impl SpringKind {
     }
 
     /// Human-readable label, as printed on the motion card.
-    pub fn label(self) -> &'static str {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn label(self) -> &'static str {
         match self {
             SpringKind::Press => "press",
             SpringKind::Swap => "swap",
@@ -76,7 +77,7 @@ impl SpringKind {
     /// damping ratio ζ, with unit mass; the design describes it by stiffness
     /// `k`, damping coefficient `c` and mass `m`. They are the same oscillator:
     /// `ω₀ = √(k/m)`, `response = 2π/ω₀`, `ζ = c / (2√(km))`.
-    pub fn policy(self) -> Spring {
+    pub(crate) fn policy(self) -> Spring {
         let cfg = self.config();
         let (omega, zeta) = cfg.canonical();
         Spring::new(Duration::from_secs_f32(std::f32::consts::TAU / omega)).with_damping(zeta)
@@ -84,13 +85,14 @@ impl SpringKind {
 
     /// The policy for a value in pixels, with a coarser settling tolerance so
     /// sub-pixel motion stops requesting frames.
-    pub fn policy_px(self) -> Spring {
+    pub(crate) fn policy_px(self) -> Spring {
         self.policy().with_epsilon(0.1)
     }
 
     /// How long the spring takes to settle from rest to a unit step, for
     /// display and for choosing exit holds.
-    pub fn settle_time(self) -> Duration {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn settle_time(self) -> Duration {
         let cfg = self.config();
         cfg.settle_time(gpui::SpringState { position: 0.0, velocity: 0.0 }, 1.0, 0.001)
     }

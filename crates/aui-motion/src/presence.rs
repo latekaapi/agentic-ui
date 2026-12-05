@@ -101,7 +101,8 @@ impl PresenceStyle {
     }
 
     /// Whether the element is fully at rest and visible.
-    pub fn settled(sample: PresenceSample) -> bool {
+    #[expect(dead_code)]
+    pub(crate) fn settled(sample: PresenceSample) -> bool {
         matches!(sample.phase, PresencePhase::Present)
     }
 }

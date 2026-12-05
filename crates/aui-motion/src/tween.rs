@@ -12,11 +12,11 @@ use gpui_kit::base::{Interpolate, Transition, TransitionId};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tween {
     /// How long the value takes to reach its target.
-    pub duration: Duration,
+    pub(crate) duration: Duration,
     /// The easing curve.
-    pub easing: Easing,
+    pub(crate) easing: Easing,
     /// Delay before the value starts moving.
-    pub delay: Duration,
+    pub(crate) delay: Duration,
 }
 
 impl Tween {
@@ -25,20 +25,24 @@ impl Tween {
     pub const FAST: Tween = Tween::new(durations::FAST, Easing::STD);
     /// Deprecated v1 preset (180 ms, std easing — toggles, tabs). Pick a
     /// motion tier instead.
-    pub const BASE: Tween = Tween::new(durations::BASE, Easing::STD);
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) const BASE: Tween = Tween::new(durations::BASE, Easing::STD);
     /// Deprecated v1 preset (220 ms, ease-out — cards and menus entering).
     /// Pick a motion tier instead.
     pub const ENTER: Tween = Tween::new(durations::ENTER, Easing::OUT);
     /// Deprecated v1 preset (160 ms, std easing — dismissals). Pick a motion
     /// tier instead: [`Tween::exit`].
-    pub const EXIT: Tween = Tween::new(durations::EXIT, Easing::STD);
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) const EXIT: Tween = Tween::new(durations::EXIT, Easing::STD);
     /// Deprecated v1 preset (280 ms, ease-out — panel width). Pick a motion
     /// tier instead.
-    pub const SLOW: Tween = Tween::new(durations::SLOW, Easing::OUT);
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) const SLOW: Tween = Tween::new(durations::SLOW, Easing::OUT);
 
     /// The exit policy for a motion tier (60 / 120 / 160 ms, std easing):
     /// exits are always faster than enters.
-    pub fn exit(tier: Tier) -> Self {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn exit(tier: Tier) -> Self {
         Self::new(tier.exit(), Easing::STD)
     }
 
@@ -48,19 +52,20 @@ impl Tween {
     }
 
     /// Adds a start delay (used by staggers).
-    pub const fn with_delay(mut self, delay: Duration) -> Self {
+    pub(crate) const fn with_delay(mut self, delay: Duration) -> Self {
         self.delay = delay;
         self
     }
 
     /// Swaps the easing (a base-length slide that eases out).
-    pub const fn with_easing(mut self, easing: Easing) -> Self {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) const fn with_easing(mut self, easing: Easing) -> Self {
         self.easing = easing;
         self
     }
 
     /// The equivalent gpui-base policy.
-    pub fn policy(self) -> Transition {
+    pub(crate) fn policy(self) -> Transition {
         let easing = self.easing;
         Transition::new(self.duration)
             .delay(self.delay)
