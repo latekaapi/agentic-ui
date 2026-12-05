@@ -58,7 +58,7 @@ const VK_RWIN: i32 = 0x5C;
 ///
 /// Returns `None` for `KEYUP`/`CHAR` events (only `RAWKEYDOWN`/`KEYDOWN` are
 /// converted) and for bare modifier presses.
-pub fn keystroke_of(event: &KeyEvent) -> Option<String> {
+pub(crate) fn keystroke_of(event: &KeyEvent) -> Option<String> {
     keystroke_of_fields(
         event.type_ == KeyEventType::RAWKEYDOWN || event.type_ == KeyEventType::KEYDOWN,
         event.modifiers,
@@ -68,7 +68,7 @@ pub fn keystroke_of(event: &KeyEvent) -> Option<String> {
 }
 
 /// The conversion over plain fields, so it is unit-testable without CEF.
-pub fn keystroke_of_fields(
+pub(crate) fn keystroke_of_fields(
     is_key_down: bool,
     modifiers: u32,
     windows_key_code: i32,
@@ -221,14 +221,15 @@ pub fn set_key_router(
 }
 
 /// Removes the router; nothing is consumed afterwards.
-pub fn clear_key_router() {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn clear_key_router() {
     ROUTER.with(|slot| *slot.borrow_mut() = None);
 }
 
 /// The pure routing decision: a claimed keystroke is consumed and queued for
 /// later delivery; anything else passes through to Chromium. Unit-testable
 /// without a run loop (`defer` cannot run in a unit test).
-pub fn decide_consume(keystroke: &str, claims: &dyn Fn(&str) -> bool) -> Option<String> {
+pub(crate) fn decide_consume(keystroke: &str, claims: &dyn Fn(&str) -> bool) -> Option<String> {
     claims(keystroke).then(|| keystroke.to_owned())
 }
 
@@ -248,7 +249,7 @@ pub(crate) fn claim_keystroke(keystroke: &str) -> Option<String> {
 /// keydown and did nothing (B1b, live). The handler runs them on the focused
 /// frame instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EditCommand {
+pub(crate) enum EditCommand {
     Cut,
     Copy,
     Paste,
@@ -258,7 +259,7 @@ pub enum EditCommand {
 }
 
 /// The [`EditCommand`] a keystroke (as [`keystroke_of`] spells it) stands for.
-pub fn edit_command_of(keystroke: &str) -> Option<EditCommand> {
+pub(crate) fn edit_command_of(keystroke: &str) -> Option<EditCommand> {
     match keystroke {
         "cmd-x" => Some(EditCommand::Cut),
         "cmd-c" => Some(EditCommand::Copy),
@@ -335,7 +336,7 @@ const OPEN_IN_NEW: &[i32] = &[
 /// the same family outside the menu range). Everything else — new
 /// window/tab, task manager, feedback, close tab/window, find, bookmarks,
 /// print, exit, fullscreen, … — is blocked.
-pub fn chrome_command_allowed(id: i32) -> bool {
+pub(crate) fn chrome_command_allowed(id: i32) -> bool {
     if OPEN_IN_NEW.contains(&id) || id == 57316 {
         return false;
     }
@@ -355,7 +356,7 @@ pub fn chrome_command_allowed(id: i32) -> bool {
 /// puts context-menu tabs, and a "new window"/incognito choice degrades to a
 /// normal background tab — Baaz owns no other window to put it in. Pure, so
 /// the mapping is unit-testable without a browser.
-pub fn context_menu_open_foreground(command_id: i32) -> Option<bool> {
+pub(crate) fn context_menu_open_foreground(command_id: i32) -> Option<bool> {
     if OPEN_IN_NEW.contains(&command_id) || command_id == 57316 {
         Some(false)
     } else {

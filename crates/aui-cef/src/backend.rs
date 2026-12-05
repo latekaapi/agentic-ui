@@ -69,7 +69,9 @@ use serde_json::{json, Value};
 
 unsafe extern "C" {
     fn aui_cef_place(parent: *mut c_void, child: *mut c_void, x: f64, y: f64, w: f64, h: f64) -> i32;
+    #[cfg(not(test))]
     fn aui_cef_retain_view(view: *mut c_void);
+    #[cfg(not(test))]
     fn aui_cef_release_view(view: *mut c_void);
     fn aui_cef_set_hidden(child: *mut c_void, hidden: i32);
     fn aui_cef_set_corner_radius(child: *mut c_void, radius: f64);
@@ -214,17 +216,18 @@ fn locked<T>(slot: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 type Page = Arc<Mutex<Shared>>;
 
 /// A popup page the opener queued for the host to tab.
-pub struct PopupTab {
+pub(crate) struct PopupTab {
     /// The popup as its own backend: a frameless child-window host over the
     /// opener's parent, starting hidden at zero size. The host tabs it by
     /// pushing bounds and visibility, like any page.
-    pub backend: CefBackend,
+    pub(crate) backend: CefBackend,
     /// Where the popup points.
-    pub url: String,
+    pub(crate) url: String,
     /// Where the opener pointed when the popup was made.
-    pub opener_url: String,
+    #[expect(dead_code, reason = "the popup retains its opener alongside its destination")]
+    pub(crate) opener_url: String,
     /// Whether the popup asked for the foreground tab.
-    pub foreground: bool,
+    pub(crate) foreground: bool,
 }
 
 /// A popup page waiting on its opener: the page plus what
@@ -784,7 +787,7 @@ fn eval_answer(result: &Value) -> Result<String, String> {
 // ------------------------------------------------------------------ page state (pure)
 
 /// Chrome's zoom menu steps, in percent.
-pub const ZOOM_STEPS: [u16; 17] = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
+pub(crate) const ZOOM_STEPS: [u16; 17] = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
 
 /// Tell every open page's window that Chromium's theme changed, as macOS
 /// does on an appearance or display change — `CefWindow::ThemeChanged`. A
@@ -800,7 +803,7 @@ pub fn notify_theme_changed() {
 }
 
 /// Snaps `percent` to the nearest Chrome zoom step (ties go to the smaller step).
-pub fn snap_zoom_percent(percent: u16) -> u16 {
+pub(crate) fn snap_zoom_percent(percent: u16) -> u16 {
     let mut best = ZOOM_STEPS[0];
     for step in ZOOM_STEPS {
         if step.abs_diff(percent) < best.abs_diff(percent) {
@@ -812,13 +815,14 @@ pub fn snap_zoom_percent(percent: u16) -> u16 {
 
 /// CEF zoom levels are log base 1.2 of the scale factor: this maps a percent
 /// (snapped to [`ZOOM_STEPS`]) to the level [`WebBackend::set_zoom`] pushes.
-pub fn zoom_percent_to_level(percent: u16) -> f64 {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn zoom_percent_to_level(percent: u16) -> f64 {
     (f64::from(snap_zoom_percent(percent)) / 100.0).ln() / 1.2_f64.ln()
 }
 
 /// Maps a CEF zoom level back to a Chrome step percent (100 is normal).
 /// Non-finite levels read as 100.
-pub fn zoom_level_to_percent(level: f64) -> u16 {
+pub(crate) fn zoom_level_to_percent(level: f64) -> u16 {
     if !level.is_finite() {
         return 100;
     }
@@ -992,7 +996,7 @@ fn push_security_deduped(shared: &mut Shared, security: PageSecurity) {
 /// notifications, clipboard, MIDI, then the rest by bit, one [`PermissionKind::Other`]
 /// per unknown set bit). Pure, so the mapping is unit-testable without a
 /// browser.
-pub fn permission_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
+pub(crate) fn permission_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
     let camera = PermissionRequestTypes::CAMERA_STREAM.get_raw() | PermissionRequestTypes::CAMERA_PAN_TILT_ZOOM.get_raw();
     let microphone = PermissionRequestTypes::MIC_STREAM.get_raw();
     let geolocation = PermissionRequestTypes::GEOLOCATION.get_raw();
@@ -1031,7 +1035,7 @@ pub fn permission_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
 /// desktop video capture read as camera, device and desktop audio capture as
 /// microphone, anything else as [`PermissionKind::Other`]. Pure, so the
 /// mapping is unit-testable without a browser.
-pub fn media_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
+pub(crate) fn media_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
     let audio =
         MediaAccessPermissionTypes::DEVICE_AUDIO_CAPTURE.get_raw() | MediaAccessPermissionTypes::DESKTOP_AUDIO_CAPTURE.get_raw();
     let video =
@@ -1599,7 +1603,7 @@ fn cef_navigation_allowed(url: &str) -> bool {
 /// under the profile root. Chromium opens a profile on disk only there ("Cannot
 /// create profile at path" otherwise, and a throwaway in-memory one that loses
 /// every sign-in at quit), and a name with a path in it could leave the root.
-pub fn profile_name_ok(name: &str) -> bool {
+pub(crate) fn profile_name_ok(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && name != "Default" && !name.contains(['/', '\\'])
 }
 
@@ -2730,7 +2734,7 @@ impl CefBackend {
 
     /// Takes the popup pages queued on this page since the last call, oldest
     /// first. The host wraps each in a tab next to the opener.
-    pub fn take_popups(&mut self) -> Vec<PopupTab> {
+    pub(crate) fn take_popups(&mut self) -> Vec<PopupTab> {
         std::mem::take(&mut locked(&self.page).popups)
             .into_iter()
             .map(|queued| {

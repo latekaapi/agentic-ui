@@ -31,7 +31,7 @@ unsafe extern "C" {
 
 /// Where the runtime is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
+pub(crate) enum State {
     /// No framework in the bundle (or [`preload`] not called): use WebKit.
     Unavailable,
     /// The framework is mapped; `CefInitialize` has not run.
@@ -80,7 +80,7 @@ thread_local! {
 
 /// The framework binary inside a bundle whose executable is `exe`
 /// (`App.app/Contents/MacOS/App` → `App.app/Contents/Frameworks/…`).
-pub fn framework_path(exe: &Path) -> PathBuf {
+pub(crate) fn framework_path(exe: &Path) -> PathBuf {
     exe.parent()
         .unwrap_or(Path::new("."))
         .join("../Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework")
@@ -117,7 +117,7 @@ pub fn configure(config: Config) {
 }
 
 /// Where the runtime is.
-pub fn state() -> State {
+pub(crate) fn state() -> State {
     STATE.get()
 }
 
@@ -139,11 +139,11 @@ extern "C" fn pump_work() {
 /// Chromium features every Baaz page runs without (see
 /// `on_before_command_line_processing`): the macOS media-key and Now
 /// Playing integrations that trigger the Apple Music privacy prompt.
-pub const DISABLED_FEATURES: &str = "HardwareMediaKeyHandling";
+pub(crate) const DISABLED_FEATURES: &str = "HardwareMediaKeyHandling";
 
 /// `existing` (a comma list) with every name in `add` appended once, order
 /// kept, blanks dropped.
-pub fn merge_features(existing: &str, add: &[&str]) -> String {
+pub(crate) fn merge_features(existing: &str, add: &[&str]) -> String {
     let mut out: Vec<String> = Vec::new();
     for name in std::iter::once(existing).chain(add.iter().copied()).flat_map(|list| list.split(',')) {
         let name = name.trim();
@@ -232,7 +232,7 @@ pub(crate) fn kick_pump() {
 /// "about:blank" window with a toolbar, the rest hidden) outside the host.
 /// A profile is `Default` or a folder in the root with a `Preferences` file.
 /// Returns the paths it removed.
-pub fn discard_chromium_session(cache_dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+pub(crate) fn discard_chromium_session(cache_dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     let mut profiles = vec![cache_dir.join("Default")];
     if let Ok(entries) = std::fs::read_dir(cache_dir) {
         profiles.extend(entries.flatten().map(|e| e.path()).filter(|p| !p.ends_with("Default") && p.join("Preferences").is_file()));
@@ -258,7 +258,7 @@ pub fn discard_chromium_session(cache_dir: &std::path::Path) -> Vec<std::path::P
 
 /// Initialises CEF once, lazily. Must run on the main thread after the app's
 /// run loop has started.
-pub fn ensure_initialized() -> Result<(), String> {
+pub(crate) fn ensure_initialized() -> Result<(), String> {
     match state() {
         State::Ready => return Ok(()),
         State::Loaded => {}
