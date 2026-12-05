@@ -16,7 +16,8 @@ use crate::backend::{TermEvent, TerminalBackend};
 
 /// Replay runs this much faster than the session was recorded: a
 /// twenty-second transcript lands inside a four-second screenshot delay.
-pub const REPLAY_SPEED: f64 = 5.0;
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) const REPLAY_SPEED: f64 = 5.0;
 
 /// One recorded burst of output: the bytes, and how far into the session they
 /// arrived.
@@ -42,7 +43,8 @@ impl ScriptChunk {
 /// the output arrive one burst after another. [`write`](TerminalBackend::write)
 /// and [`resize`](TerminalBackend::resize) are accepted and ignored: a
 /// recording cannot answer.
-pub struct FakePty {
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) struct FakePty {
     script: Vec<ScriptChunk>,
     next: usize,
     /// Wall-clock instant the replay started; `None` until the first poll.
@@ -52,12 +54,14 @@ pub struct FakePty {
 
 impl FakePty {
     /// A fake replaying `script`.
-    pub fn new(script: Vec<ScriptChunk>) -> Self {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn new(script: Vec<ScriptChunk>) -> Self {
         Self { script, next: 0, origin: None, speed: REPLAY_SPEED }
     }
 
     /// The script being replayed, so a test can drive it without a timer.
-    pub fn script(&self) -> &[ScriptChunk] {
+    #[expect(dead_code)]
+    pub(crate) fn script(&self) -> &[ScriptChunk] {
         &self.script
     }
 }
