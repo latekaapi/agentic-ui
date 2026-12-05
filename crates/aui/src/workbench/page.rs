@@ -125,7 +125,7 @@ pub struct PageNavExtras {
     /// "Keep this tab".
     pub keep_tab: bool,
     /// The host has a page menu ([`page_menu`]) the row's `⋯` opens: under
-    /// [`PAGE_NAV_COMPACT`] Annotate, Screenshot, Send and Keep move there.
+    /// `PAGE_NAV_COMPACT` Annotate, Screenshot, Send and Keep move there.
     pub page_menu: bool,
 }
 
@@ -197,7 +197,7 @@ pub fn page_address(id: impl Into<ElementId>, url: &str, cx: &App) -> gpui::Stat
 /// The address's frame, for the host's editing input to sit in. A press on
 /// it is the address's own, at rest as while editing: it marks the press as
 /// a text control's (`GlobalState::suppress_text_selection`), so a window
-/// drag region behind a title bar ([`crate::shell::drag_region`]) never
+/// drag region behind a title bar (`drag_region`) never
 /// moves the window from it.
 pub fn address_frame(id: impl Into<ElementId>, cx: &App) -> gpui::Stateful<gpui::Div> {
     let p = cx.aui().colors;
@@ -414,7 +414,7 @@ type Click = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 /// The notes panel (docs/43 §2.7): Floating r 10, padding 6, 8 in from the
 /// page's bottom and sides; rows 13.2 (number cap 18 at 9 %, selector mono
 /// 12.1 muted, the note); a footer over a rule: "Click an element to pin a
-/// note" faint, Clear, **Send N to <agent>**. In the app's theme, like the
+/// note" faint, Clear, **Send N to &lt;agent&gt;**. In the app's theme, like the
 /// agent pill.
 #[allow(clippy::too_many_arguments)]
 pub fn notes_panel(
@@ -656,7 +656,7 @@ pub fn recent_pages_menu(
 }
 
 /// The page menu's controls the nav row had no room for (docs/90 8.6):
-/// under [`PAGE_NAV_COMPACT`] Annotate and Screenshot (and Send page / Keep
+/// under `PAGE_NAV_COMPACT` Annotate and Screenshot (and Send page / Keep
 /// this tab where the host offers them) stand here, above Recent pages.
 #[derive(Clone)]
 pub struct PageMenuTools {

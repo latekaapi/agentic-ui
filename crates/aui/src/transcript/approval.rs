@@ -196,7 +196,7 @@ impl ApprovalCard {
     }
 
     /// What a file write would change, one entry per file, drawn under the
-    /// subject: the first [`CHANGE_FOLD`] lines, then "Show N more lines".
+    /// subject: the first `CHANGE_FOLD` lines, then "Show N more lines".
     pub fn changes(mut self, changes: Vec<Diff>) -> Self {
         self.changes = changes;
         self

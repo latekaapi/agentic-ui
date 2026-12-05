@@ -56,9 +56,9 @@ pub(crate) const USAGE_SPLITS: [&str; 4] = ["Day", "Model", "Project", "Provider
 pub struct UsagePageModel {
     /// Each connected provider's limits.
     pub limits: Vec<UsageLimits>,
-    /// Index into [`USAGE_RANGES`].
+    /// Index into `USAGE_RANGES`.
     pub range: usize,
-    /// Index into [`USAGE_SPLITS`].
+    /// Index into `USAGE_SPLITS`.
     pub split: usize,
     /// The table, already split and summed.
     pub lines: Vec<UsageLine>,
@@ -69,9 +69,9 @@ pub struct UsagePageModel {
 /// What the page's controls ask for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UsageIntent {
-    /// A range was picked (index into [`USAGE_RANGES`]).
+    /// A range was picked (index into `USAGE_RANGES`).
     Range(usize),
-    /// A split was picked (index into [`USAGE_SPLITS`]).
+    /// A split was picked (index into `USAGE_SPLITS`).
     Split(usize),
 }
 

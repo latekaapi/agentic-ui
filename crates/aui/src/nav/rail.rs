@@ -56,8 +56,8 @@ impl gpui::Render for RailTip {
     }
 }
 
-/// One cell of the rail. Build with [`RailItem::nav`], [`RailItem::separator`]
-/// or [`RailItem::session`].
+/// One cell of the rail. Build with `RailItem::nav`, `RailItem::separator`
+/// or `RailItem::session`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RailItem {
     /// A primary nav glyph, optionally carrying the warning badge.
@@ -176,7 +176,7 @@ impl RailItem {
 type SelectHandler = std::rc::Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type ActionHandler = std::rc::Rc<dyn Fn(&str, &mut Window, &mut App)>;
 
-/// The collapsed sidebar. Build with [`rail`].
+/// The collapsed sidebar. Build with `rail`.
 #[derive(IntoElement)]
 pub struct Rail {
     id: ElementId,

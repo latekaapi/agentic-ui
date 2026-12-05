@@ -134,7 +134,7 @@ impl RenderOnce for ViewMenu {
     }
 }
 
-/// The 170 px submenu of the `Group by` row. Build with [`view_submenu`], or
+/// The 170 px submenu of the `Group by` row. Build with `view_submenu`, or
 /// with [`view_submenu_rows`] for rows that carry their own checks (the
 /// project colour swatches).
 #[derive(IntoElement)]

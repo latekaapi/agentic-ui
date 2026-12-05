@@ -288,7 +288,7 @@ impl CodeBlock {
     /// Fills the parent's height: the virtual list drops its fixed 320 px
     /// box for `flex-1` / `min-h-0` and becomes the pane's only scroller.
     /// Off by default, which keeps the transcript's fixed strip exactly as
-    /// before. Only affects blocks past [`CODE_VIRTUALIZE_AT`] lines.
+    /// before. Only affects blocks past `CODE_VIRTUALIZE_AT` lines.
     pub fn fill(mut self, fill: bool) -> Self {
         self.fill = fill;
         self

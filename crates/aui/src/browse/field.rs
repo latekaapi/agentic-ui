@@ -10,15 +10,15 @@
 //! receives intents back. The card carries [`crate::keys::MENU_CONTEXT`] and
 //! the host wires it the way the palette hosts do: `↑`/`↓`
 //! ([`crate::keys::SelectPrev`]/[`crate::keys::SelectNext`]) move the
-//! highlight with wrap (see [`select_next`]/[`select_prev`]), `↩`
+//! highlight with wrap (see [`select_next`](crate::browse::field::select_next)/[`select_prev`](crate::browse::field::select_prev)), `↩`
 //! ([`crate::keys::Confirm`]) confirms the selected row, `esc`
 //! ([`crate::keys::Cancel`]) closes.
 //!
 //! The modified keys are the host's to interpret from the same model: `⌘↩`
 //! confirms as background work (the `Task` row), `⌥↩` confirms as an exact
-//! search (the `Search` row), and `⇥` accepts [`completion`] into the query.
+//! search (the `Search` row), and `⇥` accepts [`completion`](crate::browse::field::completion) into the query.
 //! The grey completion is also clickable, which reports through
-//! [`Field::on_query_change`].
+//! [`Field::on_query_change`](crate::browse::field::Field::on_query_change).
 
 use std::cell::RefCell;
 use std::rc::Rc;

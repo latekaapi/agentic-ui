@@ -279,7 +279,7 @@ impl DetailSection {
 pub enum SkillDetailIntent {
     /// The state control picked `state`.
     SetState(SkillState),
-    /// A footer action was pressed; the argument is [`DetailAction::id`].
+    /// A footer action was pressed; the argument is `DetailAction::id`.
     Action(SharedString),
 }
 

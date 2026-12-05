@@ -248,7 +248,7 @@ impl AppShell {
     /// sidebar column opens and closes instantly (the right column is the
     /// host's, and a native page in it cannot follow a per-frame resize),
     /// and the fill itself comes and goes in one frame. With the shell
-    /// [`draggable`](Self::draggable), the right column's top row — its
+    /// `draggable`, the right column's top row — its
     /// screens' title bars, with no window header left above them — moves
     /// the window like a header. Only while [`right_open`](Self::right_open).
     pub fn right_fill(mut self, fill: bool) -> Self {
@@ -299,7 +299,7 @@ impl AppShell {
     }
 
     /// Reports the chrome's rects over the centre every frame they paint
-    /// (see [`OverlayBoundsHandler`]); an empty list when none shows.
+    /// (see `OverlayBoundsHandler`); an empty list when none shows.
     pub fn on_overlay_bounds(mut self, f: impl Fn(Vec<(gpui::Bounds<Pixels>, Pixels)>, &mut Window, &mut App) + 'static) -> Self {
         self.on_overlay_bounds = Some(std::rc::Rc::new(f));
         self
@@ -315,7 +315,7 @@ impl AppShell {
         self
     }
 
-    /// The bar's lead — the host's sidebar toggle, drawn at x [`CHROME_LEAD`]
+    /// The bar's lead — the host's sidebar toggle, drawn at x `CHROME_LEAD`
     /// in both states. Resting the pointer on it while the sidebar is closed
     /// arms the peek, like the window's left strip.
     pub fn chrome_lead(mut self, el: impl IntoElement) -> Self {
@@ -323,7 +323,7 @@ impl AppShell {
         self
     }
 
-    /// The mode switch, ending [`CHROME_SWITCH_INSET`] before the sidebar's
+    /// The mode switch, ending `CHROME_SWITCH_INSET` before the sidebar's
     /// right edge (its resting width, whether or not the column shows, so
     /// it never moves).
     pub fn chrome_switch(mut self, el: impl IntoElement) -> Self {

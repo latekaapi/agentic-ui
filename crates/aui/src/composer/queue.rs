@@ -259,7 +259,7 @@ pub fn queue_strip(id: impl Into<ElementId>, rows: Vec<QueueStripRow>) -> QueueS
 }
 
 impl QueueStrip {
-    /// Intent handler; the first argument is the row's [`QueueStripRow::id`].
+    /// Intent handler; the first argument is the row's `QueueStripRow::id`.
     pub fn on_intent(mut self, f: impl Fn(&SharedString, QueueIntent, &mut Window, &mut App) + 'static) -> Self {
         self.on_intent = Some(std::rc::Rc::new(f));
         self

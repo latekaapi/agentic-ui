@@ -142,7 +142,7 @@ pub struct SelectionEndpoint {
 /// entering or leaving the viewport mid-drag cannot drop the span.
 ///
 /// A span whose ends share a cell behaves exactly like the legacy
-/// [`TextSelection`] over that range (see [`single_cell`](Self::single_cell));
+/// [`TextSelection`] over that range (see `single_cell`);
 /// equal ends are a caret and are never stored — [`new`](Self::new) returns
 /// `None` for them, mirroring the single-cell rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -261,7 +261,7 @@ impl MessageSelection {
     }
 }
 
-/// One cross-cell selection event from a [`SelectableText`] cell (or a code
+/// One cross-cell selection event from a `SelectableText` cell (or a code
 /// block line, translated to block-wide offsets): the app folds these into
 /// its held span through [`SpanSession::apply`].
 #[derive(Debug, Clone, PartialEq, Eq)]

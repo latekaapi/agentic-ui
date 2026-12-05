@@ -571,7 +571,7 @@ impl RenderOnce for HandoffCard {
 ///
 /// Built on the existing modal ([`dialog`]): the title names the destination
 /// and the structured body carries the destination row with the provider
-/// mark, the [`carried_list`] / [`lost_list`] rows the card draws, the pack
+/// mark, the `carried_list` / `lost_list` rows the card draws, the pack
 /// size, and the honest note as its own paragraph in fg-muted. Actions are
 /// Cancel (secondary) and Continue (primary); the host owns what they do
 /// through the dialog's own handlers.

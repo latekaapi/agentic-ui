@@ -4,7 +4,7 @@
 //! A screen owns the window ground and centres its own content on it, so an
 //! app can hand a window straight to one before its shell exists. The
 //! screens so far are [`login`], the two-method sign-in (also drawn as a
-//! sheet), the provider surfaces in [`providers`] — the first-run connect
+//! sheet), the provider surfaces in `providers` — the first-run connect
 //! screen, the Settings provider card, the signed-out banner and the usage
 //! card — and the [`setup_sheet`] every install and CLI sign-in happens in.
 //! [`sidebar`] is the Baaz sidebar redesigned on the v2 tokens: a view model

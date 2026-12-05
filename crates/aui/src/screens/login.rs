@@ -226,7 +226,7 @@ impl Login {
     }
 
     /// Draws the sign-in as a sheet (D5 B3): the setup sheet's frame at 460
-    /// wide — the product mark and "Sign in to <product>" in the header with
+    /// wide — the product mark and `Sign in to <product>` in the header with
     /// a ✕ ([`LoginIntent::Close`]), no masthead, no subtitle — for the host
     /// to lay over its own screen on a [`sheet_scrim`](super::sheet_scrim).
     pub fn sheet(mut self) -> Self {

@@ -307,7 +307,7 @@ pub enum TabAction {
     CopyLink,
     /// Pin tab / Unpin tab.
     TogglePin,
-    /// Move to folder › <folder id>.
+    /// Move to folder › `<folder id>`.
     MoveToFolder(SharedString),
     /// Move to folder › New folder.
     MoveToNewFolder,
@@ -432,7 +432,7 @@ pub struct RowMenuOffers {
     /// The host's own rows that only the open session has (the header's
     /// ⋯: Run, Undo last turn, Move back to project folder, Open project
     /// in …), drawn after the menu's own rows under a line, in this order;
-    /// row `n` reports [`RowAction::Host`]`(n)`. Empty in a row's menu.
+    /// row `n` reports [`RowAction::Host`](crate::nav::RowAction::Host)`(n)`. Empty in a row's menu.
     pub host_rows: Vec<SharedString>,
 }
 

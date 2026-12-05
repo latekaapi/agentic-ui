@@ -268,7 +268,7 @@ const SEG_PAD_X: f32 = 10.0;
 type SelectHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 /// The segmented control (docs/83 §7): a `surface-4` track on radius 8
-/// ([`R_ITEM`]), the active segment on [`segment_on`] (radius 8 − 2, the
+/// ([`R_ITEM`]), the active segment on `segment_on` (radius 8 − 2, the
 /// concentric rule), the others hovering with the one model. No sliding
 /// thumb: the active segment is a fill, not a motion. Build with
 /// [`segmented`].

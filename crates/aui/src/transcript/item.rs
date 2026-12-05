@@ -62,8 +62,8 @@ pub struct GenericItemCard {
 ///
 /// This is the whole card on purpose: a client that invented a richer rendering
 /// for a kind it does not model would be guessing at the provider's meaning.
-/// Collapsed by default (chevron, header + [`GENERIC_PREVIEW_LINES`] preview
-/// lines); expanded the body is capped at [`GENERIC_BODY_CAP`] lines with an
+/// Collapsed by default (chevron, header + `GENERIC_PREVIEW_LINES` preview
+/// lines); expanded the body is capped at `GENERIC_BODY_CAP` lines with an
 /// `N more lines` row that unfolds the rest in place.
 pub fn generic_item_card(id: impl Into<ElementId>, kind: impl Into<SharedString>, status: impl Into<SharedString>, text: impl Into<SharedString>) -> GenericItemCard {
     GenericItemCard { id: id.into(), kind: kind.into(), status: status.into(), text: text.into(), open: false, on_intent: None }
@@ -71,7 +71,7 @@ pub fn generic_item_card(id: impl Into<ElementId>, kind: impl Into<SharedString>
 
 impl GenericItemCard {
     /// Whether the capped body is shown. Collapsed (the default) shows the
-    /// header plus [`GENERIC_PREVIEW_LINES`] preview lines.
+    /// header plus `GENERIC_PREVIEW_LINES` preview lines.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self

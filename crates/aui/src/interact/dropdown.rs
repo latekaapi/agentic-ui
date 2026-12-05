@@ -7,7 +7,7 @@
 //! - **Panel:** [`menu_panel`] — `overlay`, 1 px `line-strong`, radius 10,
 //!   the one float shadow, 4 px padding (docs/83 §7); `Role::Menu` and its
 //!   accessible name.
-//! - **Rows:** [`MENU_ROW_H`] (28) tall, radius [`R_MENU_ROW`] (6), an
+//! - **Rows:** [`MENU_ROW_H`] (28) tall, radius `R_MENU_ROW` (6), an
 //!   optional 16 px icon on its own axis, labels muted at rest and lit to
 //!   the foreground; a second line (Caption, muted) for two-line rows;
 //!   checked rows with the check; the current row of a single choice on
@@ -16,7 +16,7 @@
 //!   refinement off: the pointer and the keys light ONE row — the row the
 //!   pointer last moved over, or the keyboard's ([`Dropdown::highlighted`])
 //!   after an arrow press — never two.
-//! - **Separators:** 1 px `line-strong`, inset [`MENU_SEPARATOR_INSET`] (8)
+//! - **Separators:** 1 px `line-strong`, inset `MENU_SEPARATOR_INSET` (8)
 //!   from the panel's sides, 4 px above and below. **Group labels:**
 //!   Caption, muted, sentence case, [`MENU_ROW_H`] tall. **Shortcut hints:**
 //!   Micro in `ink-4`, right-aligned.
@@ -24,8 +24,8 @@
 //!   over spring.fast's 80 ms; exit = back over spring.fast.exit's 60 ms
 //!   ([`EnterExit::POPUP`]): the menu appearing, not its hover.
 //!
-//! The host keeps rendering a closing menu with [`Dropdown::open`]`(false)`
-//! until [`dropdown_present`] says the exit has finished.
+//! The host keeps rendering a closing menu with `Dropdown::open``(false)`
+//! until `dropdown_present` says the exit has finished.
 
 use std::rc::Rc;
 

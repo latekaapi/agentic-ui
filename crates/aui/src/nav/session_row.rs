@@ -342,7 +342,7 @@ impl SessionRow {
         self
     }
 
-    /// Which actions the tray carries; [`RowAction::ALL`] when unset.
+    /// Which actions the tray carries; `RowAction::ALL` when unset.
     pub fn actions(mut self, actions: Vec<RowAction>) -> Self {
         self.actions = Some(actions);
         self

@@ -163,7 +163,7 @@ impl CommandMenu {
         self
     }
 
-    /// A row was clicked; the argument is its [`CommandItem::id`].
+    /// A row was clicked; the argument is its `CommandItem::id`.
     pub fn on_select(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(f));
         self
@@ -300,7 +300,7 @@ pub struct MentionPicker {
 
 /// The mention picker at the width of its container. `query` is what has been
 /// typed after the `@`; a row that carries no explicit
-/// [`MentionItem::matched`] range highlights the query wherever it occurs in
+/// `MentionItem::matched` range highlights the query wherever it occurs in
 /// the label. `selected` indexes the rows of all sections in order.
 pub fn mention_picker(id: impl Into<ElementId>, query: impl Into<SharedString>, sections: Vec<MentionSection>, selected: usize) -> MentionPicker {
     MentionPicker {
@@ -339,7 +339,7 @@ impl MentionPicker {
         self
     }
 
-    /// A row was clicked; the argument is its [`MentionItem::id`].
+    /// A row was clicked; the argument is its `MentionItem::id`.
     pub fn on_select(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(f));
         self

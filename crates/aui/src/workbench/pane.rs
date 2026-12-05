@@ -69,7 +69,7 @@ type BoundsHandler = Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static>
 /// One tab of the pane's tab row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaneTab {
-    /// Reported by [`PaneTabs::on_select`] and [`PaneTabs::on_close_tab`].
+    /// Reported by [`PaneTabs::on_select`] and `PaneTabs::on_close_tab`.
     pub id: SharedString,
     /// The visible label (`Changes`, `Files`, `Page`, a file's name).
     pub label: SharedString,
@@ -318,7 +318,7 @@ impl RenderOnce for PaneControls {
 /// full output, image): ← (label "Back to …") when the host wires it, the
 /// title (`t-caption`, `fg-muted`: a file's path), ≤ 2 actions at the right.
 /// As the pane's title bar it ends in the pane's controls
-/// ([`PushedRow::trailing`]); under a tab row ✕ lives there.
+/// (`PushedRow::trailing`); under a tab row ✕ lives there.
 #[derive(IntoElement)]
 pub struct PushedRow {
     id: ElementId,
@@ -696,7 +696,7 @@ pub(crate) fn field_border(focused: bool, cx: &App) -> gpui::Hsla {
 
 /// Files' filter (owner 2026-10-21, canvas `D6OneBar`; docs/83 §6): while
 /// filtering, Files' sub-header IS the field — the Well (28, r 6, a
-/// [`field_border`]; the focus colour while focused), search glyph 12, the
+/// `field_border`; the focus colour while focused), search glyph 12, the
 /// query, the match count faint mono at the right — then a 1 × 16 hairline
 /// and ✕, which closes the filter (as Esc does).
 pub fn filter_bar(
