@@ -5,8 +5,8 @@
 //!
 //! | module | what it does |
 //! |---|---|
-//! | [`backend`] | the [`TerminalBackend`] trait and its [`TermEvent`] stream |
-//! | [`fake`] | [`FakePty`], a scripted transcript for tests and benches |
+//! | `backend` | the [`TerminalBackend`] trait and its [`TermEvent`] stream |
+//! | `fake` | `FakePty`, a scripted transcript for tests and benches |
 //! | `pty` | a real login shell over `portable-pty` (feature `pty`) |
 //! | `grid` | `TerminalSession` and the `terminal_grid` element (feature `tui`) |
 //! | `marks` | nonce-checked OSC 133 `Mark`s and `Block`s over the grid (feature `tui`) |
@@ -15,31 +15,30 @@
 //! Nothing here holds a colour or a hard-coded font size: everything visible
 //! comes from `aui`, `aui-tokens`, `aui-icons` and `aui-motion`.
 
+#![warn(unreachable_pub)]
+
 #![warn(missing_docs)]
 
-pub mod backend;
-pub mod fake;
+pub(crate) mod backend;
+pub(crate) mod fake;
 #[cfg(feature = "tui")]
-pub mod grid;
+pub(crate) mod grid;
 #[cfg(feature = "tui")]
-pub mod keys;
+pub(crate) mod keys;
 #[cfg(feature = "tui")]
-pub mod marks;
+pub(crate) mod marks;
 #[cfg(feature = "pty")]
-pub mod pty;
+pub(crate) mod pty;
 
 pub use backend::{Readiness, TermEvent, TerminalBackend};
-pub use fake::{FakePty, ScriptChunk};
+pub use fake::ScriptChunk;
 #[cfg(feature = "tui")]
 pub use grid::{
-    encode_sgr, terminal_grid, MouseReport, SessionEvent, SessionEventProxy, SgrKind, TerminalGrid,
-    TerminalGridIntent, TerminalSession,
+    terminal_grid, SessionEventProxy, TerminalGrid, TerminalGridIntent, TerminalSession,
 };
-#[cfg(feature = "tui")]
-pub use keys::{encode, KeyInput, KeyModifiers, KeyModes, SpecialKey};
 #[cfg(feature = "tui")]
 pub use marks::{
-    assemble_blocks, Block, BlockAuthor, Mark, MarkKind, MarkScanner, ScanSegment, TextCursor,
+    Block, BlockAuthor, Mark, MarkKind, TextCursor,
 };
 #[cfg(feature = "pty")]
-pub use pty::{bash_integration, generate_nonce, login_shell, zsh_integration, Pty, PtyConfig};
+pub use pty::{generate_nonce, Pty, PtyConfig};

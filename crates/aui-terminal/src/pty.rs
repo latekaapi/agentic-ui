@@ -526,7 +526,7 @@ fn assert_valid_nonce(nonce: &str) {
 /// throwaway `ZDOTDIR` by [`Pty`], after the user's own files.
 ///
 /// Panics if `nonce` is not a safe token (see `assert_valid_nonce`).
-pub fn zsh_integration(nonce: &str) -> String {
+pub(crate) fn zsh_integration(nonce: &str) -> String {
     assert_valid_nonce(nonce);
     ZSH_TEMPLATE.replace(NONCE_PLACEHOLDER, nonce)
 }
@@ -541,7 +541,7 @@ pub fn zsh_integration(nonce: &str) -> String {
 /// files inside it.
 ///
 /// Panics if `nonce` is not a safe token (see `assert_valid_nonce`).
-pub fn bash_integration(nonce: &str) -> String {
+pub(crate) fn bash_integration(nonce: &str) -> String {
     assert_valid_nonce(nonce);
     BASH_TEMPLATE.replace(NONCE_PLACEHOLDER, nonce)
 }
@@ -579,11 +579,11 @@ pub fn generate_nonce() -> String {
 #[derive(Debug, Clone)]
 pub struct PtyConfig {
     /// The shell binary to spawn, e.g. `/bin/zsh`.
-    pub shell: String,
+    pub(crate) shell: String,
     /// The directory the shell starts in.
-    pub cwd: PathBuf,
+    pub(crate) cwd: PathBuf,
     /// Extra environment variables for the child, installed as-is.
-    pub env: Vec<(String, String)>,
+    pub(crate) env: Vec<(String, String)>,
     /// The per-session token every emitted marker carries as `k=<nonce>`.
     ///
     /// Private so every nonce passes through `assert_valid_nonce`: use
@@ -595,7 +595,7 @@ pub struct PtyConfig {
     /// with only the integration hooks and a plain `~ %` prompt: for a
     /// terminal the host owns, where the user's prompt theme and rc noise
     /// would only get in the way. `PATH` then comes from [`env`](Self::env).
-    pub user_rc: bool,
+    pub(crate) user_rc: bool,
 }
 
 impl PtyConfig {
@@ -611,14 +611,15 @@ impl PtyConfig {
     }
 
     /// The user's login shell, or `/bin/zsh` when `$SHELL` is unset or empty.
-    pub fn default_shell() -> String {
+    pub(crate) fn default_shell() -> String {
         std::env::var("SHELL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| DEFAULT_SHELL.to_string())
     }
 
     /// Pins the nonce, e.g. to replay a fixed session in a test.
     ///
     /// Panics if `nonce` is not a safe token (see `assert_valid_nonce`).
-    pub fn with_nonce(mut self, nonce: impl Into<String>) -> Self {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn with_nonce(mut self, nonce: impl Into<String>) -> Self {
         let nonce = nonce.into();
         assert_valid_nonce(&nonce);
         self.nonce = nonce;
@@ -650,7 +651,8 @@ impl PtyConfig {
 /// The user's login shell, or `/bin/zsh` when `$SHELL` is not set — the
 /// argument [`spawn`](TerminalBackend::spawn) wants. A thin wrapper over
 /// [`PtyConfig::default_shell`] so existing callers do not break.
-pub fn login_shell() -> String {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn login_shell() -> String {
     PtyConfig::default_shell()
 }
 
@@ -693,7 +695,7 @@ impl Pty {
     /// replay a fixed session in a test.
     ///
     /// Panics if `nonce` is not a safe token (see `assert_valid_nonce`).
-    pub fn with_nonce(nonce: impl Into<String>) -> Self {
+    pub(crate) fn with_nonce(nonce: impl Into<String>) -> Self {
         let nonce = nonce.into();
         assert_valid_nonce(&nonce);
         Self {
@@ -714,7 +716,8 @@ impl Pty {
     }
 
     /// This session's nonce: the `k=<nonce>` every emitted marker carries.
-    pub fn nonce(&self) -> &str {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn nonce(&self) -> &str {
         &self.nonce
     }
 
@@ -730,13 +733,15 @@ impl Pty {
 
     /// The throwaway `ZDOTDIR` this session's shell was started with, while
     /// the session lasts.
-    pub fn zdotdir(&self) -> Option<&Path> {
+    #[expect(dead_code)]
+    pub(crate) fn zdotdir(&self) -> Option<&Path> {
         self.zdotdir.as_ref().map(|d| d.path())
     }
 
     /// The directory holding this session's generated bash `--rcfile`, while
     /// the session lasts.
-    pub fn bash_dir(&self) -> Option<&Path> {
+    #[expect(dead_code)]
+    pub(crate) fn bash_dir(&self) -> Option<&Path> {
         self.bash_dir.as_ref().map(|d| d.path())
     }
 
@@ -763,7 +768,7 @@ impl Pty {
     /// the thread is detached rather than blocking the UI thread; it ends on
     /// its own as soon as the read fails, and it can no longer reach this
     /// `Pty` because the channel receiver has gone.
-    pub fn shutdown(&mut self) {
+    pub(crate) fn shutdown(&mut self) {
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
             let _ = child.wait();

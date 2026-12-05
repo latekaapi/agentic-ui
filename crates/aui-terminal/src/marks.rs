@@ -94,21 +94,21 @@ pub struct Mark {
     /// Which marker was seen.
     pub kind: MarkKind,
     /// Exit status for [`MarkKind::CommandDone`]; `None` for the other kinds.
-    pub exit: Option<i32>,
+    pub(crate) exit: Option<i32>,
     /// When the session accepted the marker; blocks read durations off this.
-    pub at: Instant,
+    pub(crate) at: Instant,
     /// The command text carried on [`MarkKind::OutputStart`], decoded from
     /// the `C` marker's `cmd=` payload (see
     /// `decode_command`). `None` when
     /// the emitter sent none (an OSC 133 emitter that is not ours) or when
     /// the payload was rejected; the block then falls back to the grid
     /// scrape. `None` for the other kinds.
-    pub command: Option<String>,
+    pub(crate) command: Option<String>,
     /// Monotonic sequence number minted by [`MarkScanner::push_mark`] when
     /// the mark is accepted. Never renumbered; a block's `id` is the `seq`
     /// of the mark that opened it, so identity comes from the event, not
     /// from geometry, and two blocks sharing a start anchor never collide.
-    pub seq: u64,
+    pub(crate) seq: u64,
 }
 
 /// Who started a [`Block`]: the human at the keyboard, or an agent driving
@@ -136,14 +136,15 @@ pub enum BlockAuthor {
 #[derive(Debug, Clone)]
 pub struct Block {
     /// Absolute lines holding the prompt: the `A` line up to the `B` line.
-    pub prompt: (i32, i32),
+    pub(crate) prompt: (i32, i32),
     /// Absolute lines holding the echoed command: the `B` line up to the `C` line.
-    pub command_line: (i32, i32),
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) command_line: (i32, i32),
     /// Absolute lines holding the output: the `C` line up to `end`.
-    pub output: (i32, i32),
+    pub(crate) output: (i32, i32),
     /// Absolute line where the block ended (the `D` line, or the live tail
     /// while running).
-    pub end: i32,
+    pub(crate) end: i32,
     /// Exit status; `None` while the block is still running.
     pub exit: Option<i32>,
     /// The block's command text. Our own shell integration carries it as a
@@ -169,7 +170,7 @@ pub struct Block {
     /// state across by this id — not by index, which pruning shifts, and
     /// not by start anchor, which two live blocks may share — and a host
     /// can hold it as a stable reference.
-    pub id: u64,
+    pub(crate) id: u64,
 }
 
 impl Block {
@@ -183,7 +184,7 @@ impl Block {
 /// The state a block header reports: running reads as in-progress, failed
 /// as a failure, succeeded quietly. Earned from state, never decoration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BlockStatus {
+pub(crate) enum BlockStatus {
     /// The block is still running: no `D` has arrived.
     Running,
     /// The block finished with a non-zero exit status.
@@ -193,7 +194,8 @@ pub enum BlockStatus {
 }
 
 /// The header state of `block` (see [`BlockStatus`]).
-pub fn block_status(block: &Block) -> BlockStatus {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn block_status(block: &Block) -> BlockStatus {
     if block.running() {
         BlockStatus::Running
     } else if block.exit.is_some_and(|exit| exit != 0) {
@@ -206,7 +208,7 @@ pub fn block_status(block: &Block) -> BlockStatus {
 /// The existing token name a header state resolves to: running is the
 /// in-progress accent, failed is danger, succeeded is a quiet success.
 /// Every name is a member of the palette in both themes.
-pub fn block_status_token(status: BlockStatus) -> &'static str {
+pub(crate) fn block_status_token(status: BlockStatus) -> &'static str {
     match status {
         BlockStatus::Running => "accent",
         BlockStatus::Failed => "danger",
@@ -242,7 +244,7 @@ impl TextCursor {
 
 /// One piece of a chunk after [`MarkScanner::split_feed`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ScanSegment {
+pub(crate) enum ScanSegment {
     /// Raw bytes — program text and escapes that are not accepted markers.
     /// Feed them to the emulator verbatim, in order.
     Emit(Vec<u8>),
@@ -280,7 +282,7 @@ pub enum ScanSegment {
 /// whose `k=` is missing or does not equal the nonce never become
 /// [`ScanSegment::Marker`]s — their bytes still flow through as
 /// [`ScanSegment::Emit`], so the emulator sees the identical stream.
-pub struct MarkScanner {
+pub(crate) struct MarkScanner {
     /// The `k=<nonce>` every accepted marker must carry. Empty matches
     /// nothing: a session that has not pinned its nonce records no marks.
     nonce: String,
@@ -310,17 +312,17 @@ fn alt_switch_len(seq: &[u8]) -> Option<usize> {
 
 impl MarkScanner {
     /// A scanner expecting `nonce`. Empty matches nothing (see the type docs).
-    pub fn new(nonce: impl Into<String>) -> Self {
+    pub(crate) fn new(nonce: impl Into<String>) -> Self {
         Self { nonce: nonce.into(), pending: Vec::new(), marks: Vec::new(), next_seq: 0 }
     }
 
     /// Pins (or re-pins) the expected nonce. Marks accepted so far are kept.
-    pub fn set_nonce(&mut self, nonce: &str) {
+    pub(crate) fn set_nonce(&mut self, nonce: &str) {
         self.nonce = nonce.to_string();
     }
 
     /// The accepted marks, in stream order.
-    pub fn marks(&self) -> &[Mark] {
+    pub(crate) fn marks(&self) -> &[Mark] {
         &self.marks
     }
 
@@ -328,7 +330,7 @@ impl MarkScanner {
     /// The session calls this once per [`ScanSegment::Marker`]. The mark's
     /// identity is minted here: any `seq` on the way in is overwritten with
     /// the next monotonic sequence number.
-    pub fn push_mark(&mut self, mut mark: Mark) {
+    pub(crate) fn push_mark(&mut self, mut mark: Mark) {
         mark.seq = self.next_seq;
         self.next_seq += 1;
         self.marks.push(mark);
@@ -339,7 +341,7 @@ impl MarkScanner {
     /// line) or lies inside one of `keep` (absolute `start..=end` ranges of
     /// blocks that straddle the boundary). Straddling blocks keep their marks
     /// so their ranges — and their ids — survive the prune.
-    pub fn prune_before(&mut self, floor: i32, keep: &[(i32, i32)]) {
+    pub(crate) fn prune_before(&mut self, floor: i32, keep: &[(i32, i32)]) {
         self.marks
             .retain(|m| m.line >= floor || keep.iter().any(|&(s, e)| s <= m.line && m.line <= e));
     }
@@ -351,7 +353,7 @@ impl MarkScanner {
     /// with every [`ScanSegment::Marker::raw`] and every
     /// [`ScanSegment::AltSwitch::raw`], in order, reproduces the input
     /// stream exactly.
-    pub fn split_feed(&mut self, bytes: &[u8]) -> Vec<ScanSegment> {
+    pub(crate) fn split_feed(&mut self, bytes: &[u8]) -> Vec<ScanSegment> {
         let mut buf = std::mem::take(&mut self.pending);
         buf.extend_from_slice(bytes);
         let mut segments: Vec<ScanSegment> = Vec::new();
@@ -598,7 +600,7 @@ fn close(open: &Open, line: i32, at: Instant, exit: i32, command_text: &dyn Fn(i
 /// `pty.rs`): the payload above replaced it. The existing guards stay: a
 /// `B` that arrives after the block's `C` (or while already reading the
 /// command line) is ignored rather than rewinding the phase.
-pub fn assemble_blocks(
+pub(crate) fn assemble_blocks(
     marks: &[Mark],
     tail: i32,
     command_text: &dyn Fn(i32, i32) -> String,

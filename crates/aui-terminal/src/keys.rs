@@ -7,7 +7,7 @@
 /// A key that is not printable text: return, arrows, function keys and the
 /// navigation block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SpecialKey {
+pub(crate) enum SpecialKey {
     /// Return / enter.
     Enter,
     /// Tab.
@@ -43,7 +43,7 @@ pub enum SpecialKey {
 /// What was pressed: printable text (already resolved through the layout and
 /// the IME) or a special key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeyInput {
+pub(crate) enum KeyInput {
     /// Printable text, usually a single character.
     Text(char),
     /// A non-printable key.
@@ -53,27 +53,28 @@ pub enum KeyInput {
 /// The modifiers held with the key. `meta` is the platform key (Super on
 /// macOS); `alt` is Option, which the host may treat as Meta instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct KeyModifiers {
+pub(crate) struct KeyModifiers {
     /// Shift.
-    pub shift: bool,
+    pub(crate) shift: bool,
     /// Alt / Option.
-    pub alt: bool,
+    pub(crate) alt: bool,
     /// Control.
-    pub ctrl: bool,
+    pub(crate) ctrl: bool,
     /// Platform / Super / Command.
-    pub meta: bool,
+    pub(crate) meta: bool,
 }
 
 impl KeyModifiers {
     /// No modifiers.
-    pub fn none() -> Self {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn none() -> Self {
         Self::default()
     }
 
     /// The xterm modifier parameter: `1 + shift + 2*alt + 4*ctrl + 8*meta`.
     /// Returns `None` when no modifier is held, since unmodified keys keep
     /// their short form.
-    pub fn param(&self) -> Option<u8> {
+    pub(crate) fn param(&self) -> Option<u8> {
         let mut m = 1u8;
         if self.shift {
             m += 1;
@@ -93,12 +94,12 @@ impl KeyModifiers {
 
 /// The terminal modes that change what a key sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct KeyModes {
+pub(crate) struct KeyModes {
     /// DECCKM application-cursor mode: arrows (and Home/End) send `SS3`
     /// `O` sequences instead of `CSI` `[` ones.
-    pub app_cursor: bool,
+    pub(crate) app_cursor: bool,
     /// Keypad application mode: Enter sends the keypad result.
-    pub app_keypad: bool,
+    pub(crate) app_keypad: bool,
 }
 
 /// Encodes one key press into the bytes the program expects.
@@ -113,7 +114,7 @@ pub struct KeyModes {
 ///   F5+ take the `CSI [{n};{mod}~` form); F1–F4 are `SS3` unmodified.
 /// - `⇧Tab` is `CSI Z`; other modified Tab/Enter/Backspace use the
 ///   `CSI {u}` form; keypad Enter follows `app_keypad`.
-pub fn encode(
+pub(crate) fn encode(
     input: &KeyInput,
     mods: &KeyModifiers,
     modes: &KeyModes,

@@ -49,13 +49,16 @@ pub trait TerminalBackend {
 /// the session thread (see [`TerminalBackend::readiness`]).
 #[derive(Default)]
 pub struct Readiness {
+    #[cfg(feature = "tui")]
     ready: std::sync::Mutex<bool>,
+    #[cfg(feature = "tui")]
     changed: std::sync::Condvar,
 }
 
 impl Readiness {
     /// Mark output ready and wake a waiter.
-    pub fn signal(&self) {
+    #[cfg(feature = "pty")]
+    pub(crate) fn signal(&self) {
         if let Ok(mut ready) = self.ready.lock() {
             *ready = true;
             self.changed.notify_one();
@@ -63,7 +66,8 @@ impl Readiness {
     }
 
     /// Wait until signalled or `timeout` passes, then clear the signal.
-    pub fn wait(&self, timeout: std::time::Duration) {
+    #[cfg(feature = "tui")]
+    pub(crate) fn wait(&self, timeout: std::time::Duration) {
         let Ok(ready) = self.ready.lock() else { return };
         if let Ok((mut ready, _)) = self.changed.wait_timeout_while(ready, timeout, |ready| !*ready) {
             *ready = false;

@@ -43,7 +43,7 @@ use crate::marks::{finished_label, live_label, live_label_holds};
 /// but owned here: the overlay is the only consumer, so the module lives
 /// under the grid rather than beside it. The grid's own rows never call it.
 #[path = "syntax.rs"]
-pub mod syntax;
+pub(crate) mod syntax;
 
 /// Lines of scrollback behind the visible screen (decision D44).
 const SCROLLBACK: usize = 10_000;
@@ -80,7 +80,7 @@ const BRACKET_CLOSE: &[u8] = b"\x1b[201~";
 /// An enum the host matches on, for the emulator's own side channel: bell,
 /// title and exit. Drain with [`TerminalSession::drain_events`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SessionEvent {
+pub(crate) enum SessionEvent {
     /// The program rang the bell.
     Bell,
     /// The program set its title.
@@ -238,7 +238,7 @@ struct Inner {
 
 /// How the program wants the mouse: forwarded as SGR, or kept local.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MouseReport {
+pub(crate) enum MouseReport {
     /// The program did not ask for the mouse: select locally.
     Local,
     /// Clicks (and releases) go to the program.
@@ -251,7 +251,7 @@ pub enum MouseReport {
 
 /// Which half of an SGR mouse report this is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SgrKind {
+pub(crate) enum SgrKind {
     /// Press: `…M`.
     Press,
     /// Release: `…m` with button 3.
@@ -263,7 +263,7 @@ pub enum SgrKind {
 /// Encodes one SGR (1006) mouse report: `ESC [ < Cb ; Cx ; Cy (M|m)`.
 ///
 /// Columns and rows are zero-based here and become one-based on the wire.
-pub fn encode_sgr(button: u8, col: u16, row: u16, kind: SgrKind) -> Vec<u8> {
+pub(crate) fn encode_sgr(button: u8, col: u16, row: u16, kind: SgrKind) -> Vec<u8> {
     let (code, final_byte) = match kind {
         SgrKind::Press => (button, b'M'),
         SgrKind::Release => (3, b'm'),
@@ -421,7 +421,7 @@ impl TerminalSession {
     /// Pins the session nonce: every OSC 133 marker must carry `k=<nonce>`
     /// to become a mark. Until the host sets one, all markers are ignored
     /// and no blocks form (decision D45).
-    pub fn set_nonce(&self, nonce: &str) {
+    pub(crate) fn set_nonce(&self, nonce: &str) {
         self.mark_state.scanner.lock().unwrap().set_nonce(nonce);
     }
 
@@ -430,7 +430,7 @@ impl TerminalSession {
     /// The thread drains the backend, feeds the `Term` and handles
     /// side-channel events off the UI thread. Pair with
     /// [`ensure_polling`](Self::ensure_polling) so the entity re-renders.
-    pub fn start(&self) {
+    pub(crate) fn start(&self) {
         if self.reader.lock().unwrap().is_some() {
             return;
         }
@@ -463,7 +463,7 @@ impl TerminalSession {
     /// Starts the poll timer once. Every tick emits at most one coalesced
     /// `cx.notify()`, however much output arrived between frames. Call it
     /// from the element's render; only the first call does anything.
-    pub fn ensure_polling(
+    pub(crate) fn ensure_polling(
         &self,
         window: &mut gpui::Window,
         cx: &mut gpui::Context<Self>,
@@ -512,7 +512,8 @@ impl TerminalSession {
 
     /// Takes the repaint flag: `true` when the grid changed since the last
     /// call. The poll timer uses this shape; tests assert on it directly.
-    pub fn take_dirty(&self) -> bool {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn take_dirty(&self) -> bool {
         self.shared.dirty.swap(false, Ordering::AcqRel)
     }
 
@@ -520,7 +521,7 @@ impl TerminalSession {
     /// holding one on first use so every render tracks the same handle. A
     /// host with its own handle passes it per element with
     /// [`TerminalGrid::focus_handle`] instead.
-    pub fn focus_handle(&self, cx: &gpui::App) -> gpui::FocusHandle {
+    pub(crate) fn focus_handle(&self, cx: &gpui::App) -> gpui::FocusHandle {
         if let Some(handle) = self.focus.lock().unwrap().clone() {
             return handle;
         }
@@ -554,7 +555,8 @@ impl TerminalSession {
     }
 
     /// Spawns `shell` in `cwd` on the backend.
-    pub fn spawn_shell(&self, shell: &str, cwd: &Path) -> std::io::Result<()> {
+    #[expect(dead_code)]
+    pub(crate) fn spawn_shell(&self, shell: &str, cwd: &Path) -> std::io::Result<()> {
         self.backend.lock().unwrap().spawn(shell, cwd)
     }
 
@@ -586,7 +588,7 @@ impl TerminalSession {
     /// (decision D44: recompute lazily, accept imperfection). What a user
     /// sees in the imperfect case: chrome anchored a line or two off where
     /// wrapped lines moved, until output arrives and the marks re-anchor.
-    pub fn resize(&self, cols: u16, rows: u16) {
+    pub(crate) fn resize(&self, cols: u16, rows: u16) {
         let cols = cols.max(MIN_COLS);
         let rows = rows.max(MIN_ROWS);
         *self.cells.lock().unwrap() = (cols, rows);
@@ -604,25 +606,25 @@ impl TerminalSession {
 
     /// Scrolls the viewport `lines` rows: positive scrolls up into the
     /// scrollback, negative back down toward the tail.
-    pub fn scroll_lines(&self, lines: isize) {
+    pub(crate) fn scroll_lines(&self, lines: isize) {
         let delta = lines.clamp(i32::MIN as isize, i32::MAX as isize) as i32;
         self.inner.lock().term.scroll_display(Scroll::Delta(delta));
         self.bump_snapshot();
     }
 
     /// Returns the viewport to the live tail.
-    pub fn scroll_to_bottom(&self) {
+    pub(crate) fn scroll_to_bottom(&self) {
         self.inner.lock().term.scroll_display(Scroll::Bottom);
         self.bump_snapshot();
     }
 
     /// Whether the viewport sits at the live tail.
-    pub fn is_following_tail(&self) -> bool {
+    pub(crate) fn is_following_tail(&self) -> bool {
         self.with_term(|t| t.grid().display_offset() == 0)
     }
 
     /// Starts a selection at screen cell (`col`, `row`).
-    pub fn select_start(&self, col: usize, row: usize) {
+    pub(crate) fn select_start(&self, col: usize, row: usize) {
         self.with_term_mut(|session, t| {
             let point = session.screen_to_grid(t, col, row);
             t.selection = Some(Selection::new(SelectionType::Simple, point, Side::Left));
@@ -631,7 +633,7 @@ impl TerminalSession {
 
     /// Extends the selection to screen cell (`col`, `row`). Starts one when
     /// none exists, so a stray move without a press cannot panic.
-    pub fn select_extend(&self, col: usize, row: usize) {
+    pub(crate) fn select_extend(&self, col: usize, row: usize) {
         self.with_term_mut(|session, t| {
             let point = session.screen_to_grid(t, col, row);
             match t.selection.as_mut() {
@@ -644,7 +646,7 @@ impl TerminalSession {
     }
 
     /// Selects the word around screen cell (`col`, `row`): double-click.
-    pub fn select_word(&self, col: usize, row: usize) {
+    pub(crate) fn select_word(&self, col: usize, row: usize) {
         self.with_term_mut(|session, t| {
             let point = session.screen_to_grid(t, col, row);
             let start = t.semantic_search_left(point);
@@ -656,7 +658,7 @@ impl TerminalSession {
     }
 
     /// Selects the whole screen line at `row`: triple-click.
-    pub fn select_line(&self, row: usize) {
+    pub(crate) fn select_line(&self, row: usize) {
         self.with_term_mut(|session, t| {
             let point = session.screen_to_grid(t, 0, row);
             t.selection = Some(Selection::new(SelectionType::Lines, point, Side::Left));
@@ -664,13 +666,14 @@ impl TerminalSession {
     }
 
     /// Clears the selection, if any.
-    pub fn select_clear(&self) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn select_clear(&self) {
         self.inner.lock().term.selection = None;
         self.bump_snapshot();
     }
 
     /// The selected text, if the selection is non-empty.
-    pub fn selection_text(&self) -> Option<String> {
+    pub(crate) fn selection_text(&self) -> Option<String> {
         self.with_term(|t| t.selection_to_string())
     }
 
@@ -681,30 +684,35 @@ impl TerminalSession {
     }
 
     /// The program's current title, if it set one.
-    pub fn title(&self) -> Option<String> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn title(&self) -> Option<String> {
         self.shared.title.lock().unwrap().clone()
     }
 
     /// The child's exit status, once it has one.
-    pub fn exited(&self) -> Option<i32> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn exited(&self) -> Option<i32> {
         *self.shared.exit.lock().unwrap()
     }
 
     /// OSC 52 clipboard writes refused so far. A program's write never
     /// reaches the pasteboard; this counter proves the refusal happened.
-    pub fn refused_clipboard_writes(&self) -> usize {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn refused_clipboard_writes(&self) -> usize {
         self.shared.refused_clipboard.load(Ordering::Acquire)
     }
 
     /// Bursts that reached the emulator's own history cap before the trim
     /// step could count them. Zero means the evicted count is exact; after a
     /// burst the absolutes stay monotonic but the count is approximate.
-    pub fn history_desyncs(&self) -> u64 {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn history_desyncs(&self) -> u64 {
         self.mark_state.desync.load(Ordering::Acquire)
     }
 
     /// Takes the queued bell/title/exit notifications for the host to drain.
-    pub fn drain_events(&self) -> Vec<SessionEvent> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn drain_events(&self) -> Vec<SessionEvent> {
         std::mem::take(&mut *self.shared.pending.lock().unwrap())
     }
 
@@ -971,7 +979,7 @@ impl TerminalSession {
     }
 
     /// The key modes the encoder needs: DECCKM and keypad state.
-    pub fn key_modes(&self) -> KeyModes {
+    pub(crate) fn key_modes(&self) -> KeyModes {
         self.with_term(|t| KeyModes {
             app_cursor: t.mode().contains(TermMode::APP_CURSOR),
             app_keypad: t.mode().contains(TermMode::APP_KEYPAD),
@@ -979,7 +987,7 @@ impl TerminalSession {
     }
 
     /// How the program wants the mouse right now.
-    pub fn mouse_report(&self) -> MouseReport {
+    pub(crate) fn mouse_report(&self) -> MouseReport {
         self.with_term(|t| {
             let mode = t.mode();
             if mode.contains(TermMode::MOUSE_MOTION) {
@@ -995,7 +1003,7 @@ impl TerminalSession {
     }
 
     /// Whether the program asked for SGR (1006) mouse encoding.
-    pub fn sgr_mouse(&self) -> bool {
+    pub(crate) fn sgr_mouse(&self) -> bool {
         self.with_term(|t| t.mode().contains(TermMode::SGR_MOUSE))
     }
 
@@ -1885,7 +1893,8 @@ impl TerminalSession {
     }
 
     /// The IME marked text waiting to be committed, if any.
-    pub fn marked_text(&self) -> Option<String> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn marked_text(&self) -> Option<String> {
         self.marked.lock().unwrap().clone()
     }
 
@@ -2238,7 +2247,8 @@ pub fn terminal_grid(session: &gpui::Entity<TerminalSession>) -> TerminalGrid {
 
 impl TerminalGrid {
     /// Treats Option as Meta for key encoding (the macOS terminal setting).
-    pub fn option_as_meta(mut self, option_as_meta: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn option_as_meta(mut self, option_as_meta: bool) -> Self {
         self.option_as_meta = option_as_meta;
         self
     }
@@ -2248,7 +2258,8 @@ impl TerminalGrid {
     /// grid built with no opt-in renders no action controls at all (the
     /// library's global UI rule against unnecessary actions). The intents
     /// stay in the API either way.
-    pub fn show_actions(mut self, show_actions: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn show_actions(mut self, show_actions: bool) -> Self {
         self.show_actions = show_actions;
         self
     }

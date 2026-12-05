@@ -28,7 +28,7 @@ use aui_tokens::Palette;
 /// carries no dedicated syntax tokens, so each role borrows the closest
 /// existing semantic one until the palette gains proper syntax tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SyntaxRole {
+pub(crate) enum SyntaxRole {
     /// The command word: the first word, and the first word after `|`,
     /// `&&`, `||`, `;` or `&`. Reads as `accent`, the decorative hue.
     Command,
@@ -46,7 +46,8 @@ pub enum SyntaxRole {
 
 impl SyntaxRole {
     /// Every role, for tests that must cover the whole palette mapping.
-    pub fn all() -> [SyntaxRole; 5] {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn all() -> [SyntaxRole; 5] {
         [
             SyntaxRole::Command,
             SyntaxRole::Flag,
@@ -61,18 +62,18 @@ impl SyntaxRole {
 /// `role`. Ranges are sorted, disjoint, on character boundaries, and cover
 /// only the coloured roles — gaps stay the default foreground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SyntaxSpan {
+pub(crate) struct SyntaxSpan {
     /// Start byte offset in the command text.
-    pub start: usize,
+    pub(crate) start: usize,
     /// End byte offset in the command text.
-    pub end: usize,
+    pub(crate) end: usize,
     /// The coloured category of this range.
-    pub role: SyntaxRole,
+    pub(crate) role: SyntaxRole,
 }
 
 /// The existing token name a role resolves to. Every name is a member of
 /// the palette in both themes — never a literal colour.
-pub fn role_token(role: SyntaxRole) -> &'static str {
+pub(crate) fn role_token(role: SyntaxRole) -> &'static str {
     match role {
         SyntaxRole::Command => "accent",
         SyntaxRole::Flag => "info",
@@ -83,7 +84,7 @@ pub fn role_token(role: SyntaxRole) -> &'static str {
 }
 
 /// The role's colour on `palette`, looked up by token name.
-pub fn role_color(role: SyntaxRole, palette: &Palette) -> gpui::Hsla {
+pub(crate) fn role_color(role: SyntaxRole, palette: &Palette) -> gpui::Hsla {
     palette.color(role_token(role)).unwrap_or(palette.term_fg)
 }
 
@@ -96,7 +97,7 @@ pub fn role_color(role: SyntaxRole, palette: &Palette) -> gpui::Hsla {
 /// stays uncoloured; redirection targets (`> file`) stay uncoloured like
 /// any other path. Never panics: empty input yields no spans, and every
 /// boundary the scanner emits is ASCII, hence always a character boundary.
-pub fn highlight_command(command: &str) -> Vec<SyntaxSpan> {
+pub(crate) fn highlight_command(command: &str) -> Vec<SyntaxSpan> {
     let bytes = command.as_bytes();
     let len = bytes.len();
     let mut spans: Vec<SyntaxSpan> = Vec::new();
@@ -256,7 +257,7 @@ pub fn highlight_command(command: &str) -> Vec<SyntaxSpan> {
 /// plus default-foreground runs for the gaps, so the overlay can hand them
 /// to `StyledText` directly. An empty command yields a single empty run,
 /// mirroring the grid's own row rendering.
-pub fn command_runs(command: &str, palette: &Palette) -> Vec<gpui::TextRun> {
+pub(crate) fn command_runs(command: &str, palette: &Palette) -> Vec<gpui::TextRun> {
     let font = gpui::font(aui_tokens::scale::FONT_MONO);
     let mut runs: Vec<gpui::TextRun> = Vec::new();
     let mut push = |len: usize, color: gpui::Hsla| {
