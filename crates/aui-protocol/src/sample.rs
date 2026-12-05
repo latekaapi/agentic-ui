@@ -8,7 +8,7 @@
 
 use crate::block::{
     ActivityState, Answer, ApprovalBadges, ApprovalBodyKind, ApprovalChoice, ApprovalScope,
-    ApprovalStage, ApprovalState, Block, ChangeKind, Check, FileChange, MarkerKind, PlanSection,
+    ApprovalStage, ApprovalState, Block, MarkerKind, PlanSection,
     PlanState, QuestionOption, QuestionPreview, ResolvedBy, Step, StepState, ThinkingState,
     TodoItem, TodoState,
 };
@@ -522,36 +522,6 @@ fn wrap_up_turn() -> Turn {
         id: "t6".into(),
         timestamp: None,
         blocks: vec![
-            Block::Summary {
-                title: "address validation tightened".into(),
-                files: vec![
-                    FileChange {
-                        path: "src/checkout/validators.ts".into(),
-                        change: ChangeKind::Modified,
-                        added: 8,
-                        removed: 3,
-                    },
-                    FileChange {
-                        path: "src/checkout/validators.test.ts".into(),
-                        change: ChangeKind::Added,
-                        added: 41,
-                        removed: 0,
-                    },
-                    FileChange {
-                        path: "src/checkout/AddressForm.tsx".into(),
-                        change: ChangeKind::Modified,
-                        added: 2,
-                        removed: 1,
-                    },
-                ],
-                checks: vec![
-                    Check { label: "27 tests pass".into(), passed: true },
-                    Check { label: "lint clean".into(), passed: true },
-                    Check { label: "typecheck".into(), passed: true },
-                ],
-                duration_ms: 252_000,
-                cost_usd: 0.31,
-            },
             Block::Error {
                 title: "Anthropic API rate limited".into(),
                 detail: "429 after 3 attempts · retrying automatically in 20 s".into(),

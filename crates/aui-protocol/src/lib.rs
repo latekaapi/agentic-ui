@@ -19,7 +19,7 @@
 //! - The UI never mutates the app's state directly; it emits [`Intent`]s,
 //!   including the session controls [`Intent::SetModel`], [`Intent::SetEffort`]
 //!   ([`ReasoningEffort`]) and [`Intent::SetMode`].
-//! - [`sample`] builds the realistic session used by the gallery and the design
+//! - The optional `sample` feature builds the realistic session used by the gallery and the design
 //!   reference screens.
 //!
 //! # Serialization
@@ -29,8 +29,7 @@
 //! `{"kind":"text","text":"…","streaming":false}`. Enums whose variants are all
 //! unit variants (statuses, states, modes) serialize as plain `snake_case`
 //! strings — with two deliberate exceptions, [`PermissionMode`] and
-//! [`ReasoningEffort`], which serialize `camelCase` because those strings *are*
-//! the MSP wire values.
+//! [`ReasoningEffort`], which use `camelCase` in persisted sessions.
 //!
 //! # Muse (MSP) shapes
 //!
@@ -61,6 +60,7 @@ mod tool;
 mod turn;
 
 pub mod json;
+#[cfg(feature = "sample")]
 pub mod sample;
 
 pub use block::{

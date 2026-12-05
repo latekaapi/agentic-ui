@@ -172,15 +172,6 @@ fn block_element(block: &Block, n: usize, cx: &App) -> AnyElement {
         Block::Todo { items } => {
             todo_list(id("todo"), items.clone()).on_toggle(|_, _, _| {}).into_any_element()
         }
-        Block::Summary { title, files, checks, duration_ms, cost_usd } => {
-            let meta: SharedString =
-                format!("{duration_ms} ms · ${cost_usd:.2}").into();
-            summary_card(id("summary"), title.clone(), meta)
-                .files(files.clone())
-                .checks(checks.clone())
-                .on_action(|_, _, _| {})
-                .into_any_element()
-        }
         Block::Error { title, detail, retryable } => {
             let mut el = error_card(id("error"), title.clone(), detail.clone())
                 .link("details", |_, _, _| {});
@@ -248,6 +239,9 @@ fn entries(window: &mut Window, cx: &mut gpui::App) -> AnyElement {
             .on_action(|_, _, _| {})
             .into_any_element(),
     );
+    col.push(summary_card("ax-summary", "Work complete", "Checks passed")
+        .on_action(|_, _, _| {})
+        .into_any_element());
     for (n, block) in blocks.iter().enumerate() {
         col.push(block_element(block, n, cx));
     }

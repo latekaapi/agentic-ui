@@ -564,6 +564,7 @@ dependencies = [
  "aui",
  "aui-icons",
  "aui-motion",
+ "aui-protocol",
  "aui-terminal",
  "aui-tokens",
  "aui-webview",
@@ -595,7 +596,7 @@ dependencies = [
 name = "aui-protocol"
 version = "0.1.0"
 dependencies = [
- "anyhow",
+ "aui-protocol",
  "serde",
  "serde_json",
 ]
