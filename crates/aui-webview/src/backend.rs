@@ -734,7 +734,7 @@ pub(crate) const DOWNLOAD_EMIT_INTERVAL_MS: u64 = 250;
 
 /// Whether a download update is worth emitting: always the first
 /// (`elapsed_ms` is `None`), always a state change, otherwise only once per
-/// [`DOWNLOAD_EMIT_INTERVAL_MS`]. Pure, so the quiet rule is unit-testable
+/// `DOWNLOAD_EMIT_INTERVAL_MS`. Pure, so the quiet rule is unit-testable
 /// without a browser.
 pub fn download_emit_due(elapsed_ms: Option<u64>, state_changed: bool) -> bool {
     if state_changed {

@@ -428,7 +428,7 @@ impl WebviewState {
     }
 
     /// The addresses this page has shown, newest first, each once, at most
-    /// [`RECENT_PAGES`] (D6's "Recent pages" menu, docs/43 §2.7).
+    /// `RECENT_PAGES` (D6's "Recent pages" menu, docs/43 §2.7).
     pub fn recent_pages(&self) -> &[RecentPage] {
         &self.recent
     }
@@ -745,7 +745,7 @@ impl WebviewState {
     /// Covering asks for a fresh picture ([`WebBackend::capture_stand_in`])
     /// and keeps the live page up until it lands; [`Self::cover_settling`]
     /// says when that is over. While it waits, the backend is drained every
-    /// [`COVER_POLL_INTERVAL`] instead of every [`POLL_INTERVAL`]: the slow
+    /// `COVER_POLL_INTERVAL` instead of every `POLL_INTERVAL`: the slow
     /// poll alone added up to 100 ms to every cover.
     pub fn set_obscured(&mut self, obscured: bool, cx: &mut Context<Self>) {
         if self.obscured == obscured {
@@ -1777,7 +1777,7 @@ impl WebviewPane {
     }
 
     /// The host's page menu ([`aui::workbench::page_menu`], seated like the
-    /// Recent pages menu): under [`aui::workbench::PAGE_NAV_COMPACT`] the
+    /// Recent pages menu): when [`aui::workbench::page_nav_narrow`] is true the
     /// nav row's `⋯` calls `toggle`, and the menu carries Annotate,
     /// Screenshot, Send page and Keep this tab (docs/90 8.6). The host runs
     /// a picked row through [`WebviewState::nav_action`].
