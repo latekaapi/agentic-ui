@@ -60,22 +60,22 @@ const H1_H: f32 = 34.0;
 /// The boxes are the design's own numbers, so a pointer hit-test lands
 /// exactly where card 51 draws its outline.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FakeElement {
+pub(crate) struct FakeElement {
     /// The CSS path (`div.card.starter`).
-    pub selector: SharedString,
+    pub(crate) selector: SharedString,
     /// The tag the outline's label leads with (`p`).
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// The top-left corner in page coordinates.
-    pub origin: (f32, f32),
+    pub(crate) origin: (f32, f32),
     /// The box in page pixels.
-    pub size: (f32, f32),
+    pub(crate) size: (f32, f32),
     /// The source location a mapped dev server would report.
-    pub source: SharedString,
+    pub(crate) source: SharedString,
 }
 
 /// The elements the fake page offers the annotator: the headline, the lead
 /// paragraph and the three plan cards, front to back.
-pub fn fake_elements() -> Vec<FakeElement> {
+pub(crate) fn fake_elements() -> Vec<FakeElement> {
     let element = |selector: &'static str, label: &'static str, origin: (f32, f32), size: (f32, f32), source: &'static str| FakeElement {
         selector: SharedString::from(selector),
         label: SharedString::from(label),
@@ -96,7 +96,7 @@ pub fn fake_elements() -> Vec<FakeElement> {
 /// The document on its own: the headline, the lead and the three plan cards,
 /// with no annotator overlays. The caller positions overlays against it in the
 /// same coordinates [`fake_elements`] reports.
-pub fn page_body(cx: &App) -> Div {
+pub(crate) fn page_body(cx: &App) -> Div {
     let w = light();
     div()
         .relative()

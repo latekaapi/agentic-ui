@@ -64,12 +64,13 @@ pub const OUTER_HTML_LIMIT: usize = 2048;
 
 impl ElementInfo {
     /// The outline's label: `p · 392 × 34`.
-    pub fn outline_label(&self) -> SharedString {
+    #[expect(dead_code)]
+    pub(crate) fn outline_label(&self) -> SharedString {
         SharedString::from(format!("{} · {} × {}", self.label, self.size.0.round(), self.size.1.round()))
     }
 
     /// The note popover's path line: `div.card.starter · 150 × 118 · pricing.tsx:42`.
-    pub fn path(&self) -> SharedString {
+    pub(crate) fn path(&self) -> SharedString {
         let box_ = format!("{} · {} × {}", self.selector, self.size.0.round(), self.size.1.round());
         if self.source.is_empty() {
             SharedString::from(box_)
@@ -79,7 +80,8 @@ impl ElementInfo {
     }
 
     /// Whether `point` (page coordinates) is inside the element's box.
-    pub fn contains(&self, point: (f32, f32)) -> bool {
+    #[expect(dead_code)]
+    pub(crate) fn contains(&self, point: (f32, f32)) -> bool {
         point.0 >= self.origin.0
             && point.1 >= self.origin.1
             && point.0 <= self.origin.0 + self.size.0
@@ -728,7 +730,7 @@ pub trait WebBackend {
 
 /// How often a download may report progress: at most one [`DownloadState`]
 /// per id per interval, except state changes, which always land.
-pub const DOWNLOAD_EMIT_INTERVAL_MS: u64 = 250;
+pub(crate) const DOWNLOAD_EMIT_INTERVAL_MS: u64 = 250;
 
 /// Whether a download update is worth emitting: always the first
 /// (`elapsed_ms` is `None`), always a state change, otherwise only once per

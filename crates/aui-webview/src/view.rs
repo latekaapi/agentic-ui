@@ -76,13 +76,13 @@ actions!(
 
 /// The key context the webview pane puts on its outermost element: it owns
 /// `cmd-l` ([`FocusAddress`]) while the keyboard is anywhere inside the pane.
-pub const WEBVIEW_CONTEXT: &str = "AuiWebview";
+pub(crate) const WEBVIEW_CONTEXT: &str = "AuiWebview";
 
 /// Installs the webview's default bindings (`cmd-l` → [`FocusAddress`] in
 /// [`WEBVIEW_CONTEXT`]). [`WebviewState::new`] calls this once per process;
 /// hosts bind [`FocusAddress`] again at window level when they want `⌘L`
 /// while the page itself holds the keyboard.
-pub fn bind_keys(cx: &mut App) {
+pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("cmd-l", FocusAddress, Some(WEBVIEW_CONTEXT))]);
 }
 
@@ -141,7 +141,7 @@ fn box_field(json: &str, key: &str) -> Option<f32> {
 }
 
 /// How many addresses [`WebviewState::recent_pages`] keeps.
-pub const RECENT_PAGES: usize = 8;
+pub(crate) const RECENT_PAGES: usize = 8;
 
 /// One address the page has shown, and the title it showed there.
 #[derive(Clone, Debug, PartialEq)]
@@ -643,7 +643,8 @@ impl WebviewState {
     }
 
     /// Stops the current load, if the backend can.
-    pub fn stop(&mut self) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn stop(&mut self) {
         self.backend.stop();
     }
 
@@ -830,7 +831,8 @@ impl WebviewState {
     /// that never calls back still converges. Combine with
     /// [`Self::set_obscured`] when the frozen frame itself would distract:
     /// the last screenshot stands in for the page while covered.
-    pub fn set_animating(&mut self, animating: bool) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn set_animating(&mut self, animating: bool) {
         if self.animating == animating {
             return;
         }
@@ -855,7 +857,8 @@ impl WebviewState {
     }
 
     /// Whether the host currently marks the pane as animating.
-    pub fn animating(&self) -> bool {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn animating(&self) -> bool {
         self.animating
     }
 
@@ -1345,7 +1348,7 @@ impl WebviewState {
 
     /// Makes the note's input when a note is open and none exists, cleared
     /// for the note (the pane's render calls this; it has the window).
-    pub fn ensure_note_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<TextareaState>> {
+    pub(crate) fn ensure_note_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<TextareaState>> {
         self.note?;
         if self.note_input.is_none() {
             let written = self.note.and_then(|position| self.annotations.get(position)).filter(|a| !a.pending).map(|a| a.note.clone()).unwrap_or_default();
@@ -1372,7 +1375,8 @@ impl WebviewState {
 
     /// Answers the open note's Cancel / Save (the popover's buttons, from
     /// the host's window or the pane's).
-    pub fn answer_note(&mut self, action: NoteAction, cx: &mut Context<Self>) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn answer_note(&mut self, action: NoteAction, cx: &mut Context<Self>) {
         self.note_action(action, cx);
     }
 
@@ -1454,7 +1458,7 @@ impl WebviewState {
     /// what gpui sees there is its stand-in, and a hover or click handed to
     /// the page behind it would act on a page nobody can see (owner
     /// 2026-10-31: link hovers from a hidden Browse page over Sessions).
-    pub fn takes_pointer(&self) -> bool {
+    pub(crate) fn takes_pointer(&self) -> bool {
         !self.native || self.shown
     }
 
@@ -1692,15 +1696,20 @@ type IntentHandler = Rc<dyn Fn(WebviewIntent, &mut Window, &mut App)>;
 #[derive(Clone)]
 pub struct OpenNote {
     /// The pin's position in the annotation list.
-    pub position: usize,
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) position: usize,
     /// The pinned element's path (`h1`, `div.card`).
-    pub path: SharedString,
+    #[expect(dead_code)]
+    pub(crate) path: SharedString,
     /// The element's top-left in page coordinates.
-    pub origin: (f32, f32),
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) origin: (f32, f32),
     /// The element's size.
-    pub size: (f32, f32),
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) size: (f32, f32),
     /// The note's field, once the pane's render has made it.
-    pub input: Option<Entity<TextareaState>>,
+    #[expect(dead_code)]
+    pub(crate) input: Option<Entity<TextareaState>>,
 }
 
 /// The browser pane. Build with [`webview_pane`].
