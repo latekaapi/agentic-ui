@@ -55,6 +55,12 @@ fn enums_serialize_with_a_kind_tag() {
 
     let json = serde_json::to_value(ToolStatus::Success).unwrap();
     assert_eq!(json, "success");
+
+    use aui_protocol::Provider;
+    for (provider, wire) in [(Provider::Cursor, "cursor"), (Provider::Acp, "acp")] {
+        assert_eq!(serde_json::to_value(provider).unwrap(), wire);
+        assert_eq!(serde_json::from_value::<Provider>(serde_json::json!(wire)).unwrap(), provider);
+    }
 }
 
 #[test]

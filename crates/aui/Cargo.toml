@@ -41,7 +41,7 @@ tree-sitter = [
 # gallery's screenshot path and lets `#[gpui::test]` build a real window.
 gpui = { workspace = true, features = ["test-support"] }
 gpui_platform = { workspace = true, features = ["test-support"] }
-aui-protocol.workspace = true
+aui-protocol = { workspace = true, features = ["sample"] }
 # Only for the `minimal` example's `--screenshot`/`--screenshot-approval` flags.
 # `benches/` (docs/51 P2 in the harness repo). No plots, no rayon.
 criterion = { version = "0.5.1", default-features = false }

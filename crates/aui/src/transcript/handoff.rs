@@ -110,7 +110,7 @@ impl HandoffStep {
 /// confirm — all pending; the host marks them as the move proceeds. The last
 /// two name the destination provider.
 pub fn default_handoff_steps(to: WireProvider) -> Vec<HandoffStep> {
-    let to_name = provider_display_name(mark(to));
+    let to_name = provider_display_name(provider_icon(to));
     vec![
         HandoffStep::new("Pack the context", HandoffStepState::Pending),
         HandoffStep::new("Write a summary", HandoffStepState::Pending),
@@ -161,8 +161,8 @@ pub fn handoff_pill_text(state: &HandoffState) -> SharedString {
 /// [`MarkerRow::link`](crate::transcript::MarkerRow::link) ("Open the new
 /// session") once it exists.
 pub fn handoff_marker(id: impl Into<ElementId>, from: WireProvider, to: WireProvider, to_model: &str, state: &HandoffState) -> crate::transcript::MarkerRow {
-    let name = |p: WireProvider| crate::composer::provider_display_name(mark(p));
-    let row = crate::transcript::marker_row(id).hand_off(crate::transcript::HandOff { from: (mark(from), name(from)), to: (mark(to), name(to)) });
+    let name = |p: WireProvider| crate::composer::provider_display_name(provider_icon(p));
+    let row = crate::transcript::marker_row(id).hand_off(crate::transcript::HandOff { from: (provider_icon(from), name(from)), to: (provider_icon(to), name(to)) });
     let to_name = name(to);
     let model = if to_model.trim().is_empty() { String::new() } else { format!(" · {to_model}") };
     match state {
@@ -174,14 +174,11 @@ pub fn handoff_marker(id: impl Into<ElementId>, from: WireProvider, to: WireProv
 }
 
 /// Maps the wire provider onto its coloured mark.
-fn mark(provider: WireProvider) -> IconProvider {
+pub fn provider_icon(provider: WireProvider) -> IconProvider {
     match provider {
         WireProvider::Claude => IconProvider::Claude,
         WireProvider::Codex => IconProvider::Codex,
-        WireProvider::Grok => IconProvider::Grok,
-        WireProvider::Gemini => IconProvider::Gemini,
-        WireProvider::Pi => IconProvider::Pi,
-        WireProvider::Cursor => IconProvider::Cursor,
+        WireProvider::Acp | WireProvider::Cursor => IconProvider::Cursor,
         WireProvider::Muse => IconProvider::Muse,
     }
 }
@@ -202,7 +199,7 @@ fn grouped_tokens(n: u64) -> String {
 /// `Starts a new Claude Code session · opus 4.6` — the confirm's
 /// destination line, without the mark.
 pub fn handoff_confirm_destination(to: WireProvider, to_model: &str) -> SharedString {
-    SharedString::from(format!("Starts a new {} session · {to_model}", provider_display_name(mark(to))))
+    SharedString::from(format!("Starts a new {} session · {to_model}", provider_display_name(provider_icon(to))))
 }
 
 /// The `Carried` list the card and the confirm dialog share: one row per
@@ -453,8 +450,8 @@ impl RenderOnce for HandoffCard {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        let to_name = provider_display_name(mark(self.to));
-        let from_name = provider_display_name(mark(self.from));
+        let to_name = provider_display_name(provider_icon(self.to));
+        let from_name = provider_display_name(provider_icon(self.from));
 
         let title: SharedString =
             SharedString::from(format!("Continued in {to_name} · {}", self.to_model));
@@ -468,9 +465,9 @@ impl RenderOnce for HandoffCard {
             .gap(px(HEAD_GAP))
             .py(px(HEAD_PAD_Y))
             .px(px(HEAD_PAD_X))
-            .child(provider_mark(mark(self.from)).size(px(MARK)))
+            .child(provider_mark(provider_icon(self.from)).size(px(MARK)))
             .child(icon(IconName::ArrowRight).size(px(ARROW)).color(p.fg_muted))
-            .child(provider_mark(mark(self.to)).size(px(MARK)))
+            .child(provider_mark(provider_icon(self.to)).size(px(MARK)))
             .child(
                 v_flex()
                     .flex_1()
@@ -585,7 +582,7 @@ pub fn handoff_confirm(
     lost: &[HandoffItem],
     pack_tokens: Option<u64>,
 ) -> Dialog {
-    let to_name = provider_display_name(mark(to));
+    let to_name = provider_display_name(provider_icon(to));
     let to_model = to_model.into();
     let carried = carried.to_vec();
     let lost = lost.to_vec();
@@ -600,7 +597,7 @@ pub fn handoff_confirm(
                         .w_full()
                         .items_center()
                         .gap(px(scale::SP_2))
-                        .child(provider_mark(mark(to)).size(px(MARK)))
+                        .child(provider_mark(provider_icon(to)).size(px(MARK)))
                         .child(
                             div()
                                 .flex_1()

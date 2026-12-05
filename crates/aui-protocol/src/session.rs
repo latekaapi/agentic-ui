@@ -18,7 +18,9 @@ pub struct Session {
     pub mode: PermissionMode,
     /// Client-side plan-mode overlay; MSP has no plan mode — see the reference consumer's spec §3.1.
     ///
-    /// Plan mode is not a wire value: the client turns it on, remembers the
+    /// Persisted sessions use the camel-case spellings below.
+///
+/// Plan mode is not a wire value: the client turns it on, remembers the
     /// previous [`PermissionMode`], sets [`PermissionMode::DenyUnmatched`] for
     /// the duration and prefixes the prompt. It rides here so the chrome can
     /// show the "Plan" pill.
@@ -89,12 +91,8 @@ pub enum Provider {
     Claude,
     /// OpenAI Codex.
     Codex,
-    /// xAI Grok.
-    Grok,
-    /// Google Gemini.
-    Gemini,
-    /// Inflection Pi.
-    Pi,
+    /// An agent connected over ACP.
+    Acp,
     /// Cursor's agent.
     Cursor,
     /// Meta's Muse Code.
@@ -102,13 +100,6 @@ pub enum Provider {
 }
 
 /// How the session gates tool calls that need permission.
-///
-/// These are the four MSP approval modes (`ApprovalMode`, `msp.d.ts:79`), and
-/// the `camelCase` serde names below **are** the MSP wire values
-/// (`allowAll` / `onRequest` / `promptUnmatched` / `denyUnmatched`) — that is
-/// deliberate, so an adapter can hand the value straight to
-/// `session/setApprovalMode` without a translation table. The set is closed: a
-/// client selects a preconfigured mode and can never construct one.
 ///
 /// Plan mode is **not** a member: it is a client-side overlay carried by
 /// [`Session::plan`]. See the reference consumer's spec §3.6.
@@ -173,9 +164,9 @@ pub enum ReasoningEffort {
     High,
     /// Longer than [`ReasoningEffort::High`].
     Xhigh,
-    /// Longer than extra high, below ultra (muse 1.1.1).
+    /// Longer than extra high, below ultra.
     Max,
-    /// The largest budget MSP accepts.
+    /// The largest reasoning budget.
     Ultra,
 }
 
@@ -201,19 +192,4 @@ impl ReasoningEffort {
 pub enum Environment {
     /// On this machine, in the user's own login shell.
     Local,
-    /// Over SSH on `host`.
-    Ssh {
-        /// SSH destination, e.g. `"build-box"` or `"user@10.0.0.4"`.
-        host: String,
-    },
-    /// On a self-hosted agent server.
-    Server {
-        /// Display name of the server.
-        name: String,
-    },
-    /// In a managed cloud VM or sandbox.
-    CloudVm {
-        /// Display name of the VM.
-        name: String,
-    },
 }

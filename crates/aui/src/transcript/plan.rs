@@ -103,7 +103,7 @@ impl PlanCard {
 /// was decided, since the buttons are gone by then.
 fn state_tag(state: PlanState) -> &'static str {
     match state {
-        PlanState::Proposed | PlanState::Editing => "Plan mode",
+        PlanState::Proposed => "Plan mode",
         PlanState::Accepted => "Accepted",
         PlanState::Rejected => "Rejected",
     }

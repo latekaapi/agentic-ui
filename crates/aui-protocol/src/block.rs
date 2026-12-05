@@ -179,19 +179,6 @@ pub enum Block {
         /// The tasks, in order.
         items: Vec<TodoItem>,
     },
-    /// The end-of-work rollup (card 38).
-    Summary {
-        /// Headline, e.g. `"address validation tightened"`.
-        title: String,
-        /// Files touched, with their line counts.
-        files: Vec<FileChange>,
-        /// Checks that were run, e.g. tests and lint.
-        checks: Vec<Check>,
-        /// Total wall-clock time in milliseconds.
-        duration_ms: u64,
-        /// Total cost in US dollars.
-        cost_usd: f64,
-    },
     /// A failure the person may want to retry (card 38).
     Error {
         /// Short headline, e.g. `"Anthropic API rate limited"`.
@@ -201,7 +188,7 @@ pub enum Block {
         /// Whether to offer a "Retry now" button.
         retryable: bool,
     },
-    /// The session's current objective, from MSP `session/goalChanged`.
+    /// The session's current objective.
     ///
     /// Replaced wholesale by every event; an explicit clear removes the block.
     Goal {
@@ -220,9 +207,7 @@ pub enum Block {
     },
     /// The mandated fallback card for an item kind this client does not know.
     ///
-    /// MSP's `ItemKind` is an **open** enum and clients MUST render an unknown
-    /// kind generically: the kind name, the item's `status`, and the server's
-    /// `fallbackText`. Never guess a richer card for a kind you do not model.
+    /// Displays the provider's kind, status and fallback text.
     Generic {
         /// The wire kind name, e.g. `"reminderChild"`.
         ///
@@ -662,8 +647,6 @@ pub enum PlanState {
     Accepted,
     /// Rejected; the agent will propose something else.
     Rejected,
-    /// The person is editing the plan text.
-    Editing,
 }
 
 /// One row in a [`Block::Todo`] list.
@@ -689,7 +672,7 @@ pub enum TodoState {
     Done,
 }
 
-/// One file row in a [`Block::Summary`].
+/// One file row in a turn summary.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FileChange {
     /// Path relative to the worktree root.
@@ -714,7 +697,7 @@ pub enum ChangeKind {
     Deleted,
 }
 
-/// One verification in a [`Block::Summary`], e.g. `"27 tests pass"`.
+/// One verification in a turn summary, e.g. `"27 tests pass"`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Check {
     /// What was checked.
@@ -748,8 +731,6 @@ pub enum MarkerKind {
     /// A turn was retracted before any output committed, so its prompt went
     /// back to the composer.
     TurnRetracted,
-    /// The provider is retrying after a failure ("attempt 2/5 · retrying in 4s").
-    RetryScheduled,
     /// The client's view of the transcript has a hole in it, because it
     /// reconnected past the server's retained window.
     ViewGap,

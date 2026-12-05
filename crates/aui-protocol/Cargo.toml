@@ -10,9 +10,12 @@ description = "Transport-agnostic session model rendered by the Agentic UI trans
 keywords = ["agent", "protocol", "chat", "session"]
 categories = ["data-structures"]
 
+[features]
+sample = []
+
 [dependencies]
 serde = { workspace = true }
-anyhow = { workspace = true }
+serde_json = { workspace = true, features = ["preserve_order"] }
 
 [dev-dependencies]
-serde_json = { workspace = true }
+aui-protocol = { path = ".", features = ["sample"] }
