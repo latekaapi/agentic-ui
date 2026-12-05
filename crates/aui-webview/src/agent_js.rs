@@ -20,17 +20,17 @@
 //! number (`page_text`'s limit), never page data.
 
 /// Marks a [`page_text`] script; the number after the colon is its limit.
-pub const PAGE_TEXT_MARKER: &str = "aui-agent-page-text";
+pub(crate) const PAGE_TEXT_MARKER: &str = "aui-agent-page-text";
 /// Marks a [`click`] script.
-pub const CLICK_MARKER: &str = "aui-agent-click";
+pub(crate) const CLICK_MARKER: &str = "aui-agent-click";
 /// Marks a [`type_text`] script.
-pub const TYPE_MARKER: &str = "aui-agent-type";
+pub(crate) const TYPE_MARKER: &str = "aui-agent-type";
 /// Marks a [`list_links`] script.
-pub const LINKS_MARKER: &str = "aui-agent-links";
+pub(crate) const LINKS_MARKER: &str = "aui-agent-links";
 /// Marks [`selection_text`].
-pub const SELECTION_MARKER: &str = "aui-agent-selection";
+pub(crate) const SELECTION_MARKER: &str = "aui-agent-selection";
 /// Marks a [`reveal_box`] script.
-pub const REVEAL_MARKER: &str = "aui-agent-reveal";
+pub(crate) const REVEAL_MARKER: &str = "aui-agent-reveal";
 
 /// Encodes `value` as a JSON string literal, quotes included.
 ///
@@ -38,7 +38,7 @@ pub const REVEAL_MARKER: &str = "aui-agent-reveal";
 /// are escaped, so a value cannot close its literal early; `<`, `>` and `/`
 /// pass through untouched, which is safe because the scripts run through
 /// `evaluateScript` rather than HTML parsing, where `</script>` would matter.
-pub fn json_string(value: &str) -> String {
+pub(crate) fn json_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
     for c in value.chars() {
@@ -62,7 +62,8 @@ pub fn json_string(value: &str) -> String {
 
 /// Reads the page: `{title, url, text}`, with `innerText` cut to `max_chars`
 /// characters. Answer with the backend's result `Ok`, parsed as JSON.
-pub fn page_text(max_chars: usize) -> String {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn page_text(max_chars: usize) -> String {
     format!(
         "return (function () {{ /*{PAGE_TEXT_MARKER}:{max_chars}*/ var max = {max_chars}; var text = (document.body && document.body.innerText) || \"\"; \
          return {{ title: document.title, url: location.href, text: text.length > max ? text.slice(0, max) : text }}; }})()"
@@ -85,7 +86,7 @@ pub fn selection_text(max_chars: usize) -> String {
 /// is known, not the one the pin was dropped on.
 ///
 /// The selector is bound in the first string literal after the marker.
-pub fn reveal_box(selector: &str) -> String {
+pub(crate) fn reveal_box(selector: &str) -> String {
     let sel = json_string(selector);
     format!(
         "return (function () {{ /*{REVEAL_MARKER}*/ var sel = {sel}; var el = document.querySelector(sel); \
@@ -101,7 +102,8 @@ pub fn reveal_box(selector: &str) -> String {
 ///
 /// The selector is bound in the first string literal after the marker, which
 /// is the contract [`crate::fake`] parses to emulate the click.
-pub fn click(selector: &str) -> String {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn click(selector: &str) -> String {
     let sel = json_string(selector);
     format!(
         "return (function () {{ /*{CLICK_MARKER}*/ var sel = {sel}; var el = document.querySelector(sel); \
@@ -116,7 +118,8 @@ pub fn click(selector: &str) -> String {
 ///
 /// The selector and the text are the first two string literals after the
 /// marker, which is the contract [`crate::fake`] parses to emulate the edit.
-pub fn type_text(selector: &str, text: &str) -> String {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn type_text(selector: &str, text: &str) -> String {
     let sel = json_string(selector);
     let value = json_string(text);
     format!(
@@ -130,7 +133,8 @@ pub fn type_text(selector: &str, text: &str) -> String {
 }
 
 /// Lists up to `max` links as `[{href, text}]`.
-pub fn list_links(max: usize) -> String {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn list_links(max: usize) -> String {
     format!(
         "return (function () {{ /*{LINKS_MARKER}*/ var links = Array.prototype.slice.call(document.querySelectorAll(\"a[href]\"), 0, {max}); \
          return links.map(function (a) {{ return {{ href: a.href, text: (a.innerText || \"\").trim() }}; }}); }})()"

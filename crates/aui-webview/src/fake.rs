@@ -19,19 +19,19 @@ use crate::backend::{BackendFeature, DownloadState, ElementInfo, FindState, Page
 use crate::page::{fake_elements, FakeElement};
 
 /// The page the mock opens on.
-pub const HOME_URL: &str = "localhost:3000/pricing";
+pub(crate) const HOME_URL: &str = "localhost:3000/pricing";
 /// Its document title.
-pub const HOME_TITLE: &str = "Pricing · Acme";
+pub(crate) const HOME_TITLE: &str = "Pricing · Acme";
 /// The note a fresh pin carries until it is saved. The pane has no text input
 /// over the page yet, so this stands in for what is being typed.
-pub const PENDING_NOTE: &str = "Typing…";
+pub(crate) const PENDING_NOTE: &str = "Typing…";
 /// What the scripted page answers as its selection: one plan's line, so a
 /// host's "Send selection" has words to send.
 pub const FAKE_SELECTION: &str = "Team $24 / seat SSH + cloud VMs";
 
 /// What `document.body.innerText` reads on the scripted page: the headline,
 /// the lead and the three plan cards, one per line.
-pub const FAKE_PAGE_TEXT: &str = "Simple pricing\nStart free, upgrade when your team needs it. All plans include unlimited worktrees.\nStarter $0 / month 3 agents, local only Try free\nTeam $24 / seat SSH + cloud VMs Choose\nEnterprise Custom SSO, audit, support Contact";
+pub(crate) const FAKE_PAGE_TEXT: &str = "Simple pricing\nStart free, upgrade when your team needs it. All plans include unlimited worktrees.\nStarter $0 / month 3 agents, local only Try free\nTeam $24 / seat SSH + cloud VMs Choose\nEnterprise Custom SSO, audit, support Contact";
 
 /// The text a `click` answer carries for each element of the scripted page.
 /// The mock has no DOM, so this is the stand-in for the element's `innerText`.
@@ -158,18 +158,21 @@ impl FakeWebBackend {
     }
 
     /// The document title.
-    pub fn title(&self) -> SharedString {
+    #[expect(dead_code)]
+    pub(crate) fn title(&self) -> SharedString {
         self.title.clone()
     }
 
     /// What a [`crate::agent_js::type_text`] script last set into `selector`,
     /// if anything.
-    pub fn typed_text(&self, selector: &str) -> Option<&str> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn typed_text(&self, selector: &str) -> Option<&str> {
         self.typed.get(selector).map(String::as_str)
     }
 
     /// How many times [`WebBackend::stop`] ran.
-    pub fn stop_calls(&self) -> u32 {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn stop_calls(&self) -> u32 {
         self.stop_calls
     }
 
@@ -180,43 +183,51 @@ impl FakeWebBackend {
 
     /// Every [`WebBackend::find`] call, as `(query, forward, match_case)`,
     /// oldest first.
-    pub fn find_calls(&self) -> &[(String, bool, bool)] {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn find_calls(&self) -> &[(String, bool, bool)] {
         &self.find_calls
     }
 
     /// How many times [`WebBackend::stop_find`] ran.
-    pub fn stop_find_calls(&self) -> u32 {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn stop_find_calls(&self) -> u32 {
         self.stop_find_calls
     }
 
     /// How many times [`WebBackend::show_devtools`] ran.
-    pub fn devtools_calls(&self) -> u32 {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn devtools_calls(&self) -> u32 {
         self.devtools_calls
     }
 
     /// Queues a [`WebEvent::Favicon`]: the toolbar reads the icon off this.
-    pub fn script_favicon(&mut self, url: Option<&str>) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn script_favicon(&mut self, url: Option<&str>) {
         self.queue.push(WebEvent::Favicon(url.map(str::to_owned)));
     }
 
     /// Queues a [`WebEvent::Progress`], 0.0–1.0.
-    pub fn script_progress(&mut self, progress: f32) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn script_progress(&mut self, progress: f32) {
         self.queue.push(WebEvent::Progress(progress));
     }
 
     /// Queues a [`WebEvent::Security`].
-    pub fn script_security(&mut self, security: PageSecurity) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn script_security(&mut self, security: PageSecurity) {
         self.queue.push(WebEvent::Security(security));
     }
 
     /// Queues a [`WebEvent::Audible`].
-    pub fn script_audible(&mut self, audible: bool) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn script_audible(&mut self, audible: bool) {
         self.queue.push(WebEvent::Audible(audible));
     }
 
     /// Queues a [`WebEvent::Loading`]: one half of a crash batch
     /// (`Crashed` + `Loading(false)`) or a bare load edge.
-    pub fn script_loading(&mut self, loading: bool) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn script_loading(&mut self, loading: bool) {
         self.queue.push(WebEvent::Loading(loading));
     }
 
@@ -262,7 +273,8 @@ impl FakeWebBackend {
     }
 
     /// Queues a ⇧/⌥-clicked link for [`WebBackend::take_link_gestures`].
-    pub fn script_link_gesture(&mut self, url: &str, gesture: crate::backend::LinkGesture) {
+    #[expect(dead_code)]
+    pub(crate) fn script_link_gesture(&mut self, url: &str, gesture: crate::backend::LinkGesture) {
         self.link_gestures.push((url.to_owned(), gesture));
         self.queue.push(WebEvent::LinkGesture);
     }
@@ -288,7 +300,8 @@ impl FakeWebBackend {
     }
 
     /// Every [`WebBackend::cancel_download`] id, oldest first.
-    pub fn cancelled_downloads(&self) -> &[u32] {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn cancelled_downloads(&self) -> &[u32] {
         &self.cancelled_downloads
     }
 
@@ -307,12 +320,14 @@ impl FakeWebBackend {
     }
 
     /// Every protocol call so far, as `(method, params JSON)`.
-    pub fn calls(&self) -> &[(String, String)] {
+    #[expect(dead_code)]
+    pub(crate) fn calls(&self) -> &[(String, String)] {
         &self.calls
     }
 
     /// Raises a DevTools event, as a page would. Dropped unless events are kept.
-    pub fn raise_page_event(&mut self, method: &str, params_json: &str) {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn raise_page_event(&mut self, method: &str, params_json: &str) {
         if self.keeping_events {
             if self.page_events.len() == PAGE_EVENT_LIMIT {
                 self.page_events.remove(0);

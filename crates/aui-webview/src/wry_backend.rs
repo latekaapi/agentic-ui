@@ -301,7 +301,7 @@ impl WryBackend {
     ///
     /// The annotator bridge is injected before the first document runs, so a
     /// page is annotatable the moment it loads.
-    pub fn new<W: HasWindowHandle>(parent: &W, url: &str, bounds: Rect) -> wry::Result<Self> {
+    pub(crate) fn new<W: HasWindowHandle>(parent: &W, url: &str, bounds: Rect) -> wry::Result<Self> {
         Self::build(parent, url, bounds, None)
     }
 
@@ -309,7 +309,7 @@ impl WryBackend {
     ///
     /// Without one, WebKit draws white — a blank or still-loading page reads
     /// as a white slab in a dark window. `rgba` is `(r, g, b, a)`.
-    pub fn new_with_background<W: HasWindowHandle>(
+    pub(crate) fn new_with_background<W: HasWindowHandle>(
         parent: &W,
         url: &str,
         bounds: Rect,
@@ -384,7 +384,8 @@ impl WryBackend {
     /// [`wry::WebView::set_bounds`] when the pane is laid out, hiding it with
     /// [`wry::WebView::set_visible`] when a gpui overlay needs the space, and
     /// opening the dev tools.
-    pub fn webview(&self) -> &WebView {
+    #[expect(dead_code)]
+    pub(crate) fn webview(&self) -> &WebView {
         &self.webview
     }
 }

@@ -52,24 +52,26 @@
 //! )]);
 //! ```
 
+#![warn(unreachable_pub)]
+
 #![warn(missing_docs)]
 
 pub mod agent_js;
 pub mod backend;
 pub mod fake;
-pub mod page;
-pub mod view;
+pub(crate) mod page;
+pub(crate) mod view;
 
 #[cfg(feature = "wry")]
 pub mod wry_backend;
 
 pub use backend::{PageAutomation, PageEvent, PAGE_EVENT_LIMIT};
 pub use backend::{
-    BackendFeature, CertificateInfo, LinkGesture, DOWNLOAD_EMIT_INTERVAL_MS, DownloadState, DownloadStatus, ElementInfo, FindState, PageSecurity, PermissionDecision,
-    PermissionKind, PermissionRequest, WebBackend, WebEvent, download_emit_due, sanitize_download_name, unique_download_name,
+    BackendFeature, CertificateInfo, LinkGesture, DownloadState, DownloadStatus, ElementInfo, FindState,
+    PageSecurity, PermissionDecision, PermissionKind, PermissionRequest, WebBackend, WebEvent,
+    download_emit_due, sanitize_download_name, unique_download_name,
 };
 pub use fake::FakeWebBackend;
-pub use page::{fake_elements, FakeElement};
-pub use view::{AddressResolver, OpenNote, bind_keys, webview_pane, FocusAddress, RecentPage, WebviewIntent, WebviewPane, WebviewState, RECENT_PAGES, WEBVIEW_CONTEXT};
+pub use view::{AddressResolver, OpenNote, webview_pane, FocusAddress, RecentPage, WebviewIntent, WebviewPane, WebviewState};
 #[cfg(feature = "wry")]
 pub use wry_backend::{WryBackend, ANNOTATOR_JS};
