@@ -607,7 +607,6 @@ version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "aui",
- "aui-icons",
  "aui-motion",
  "aui-tokens",
  "futures",
@@ -615,7 +614,6 @@ dependencies = [
  "gpui-kit",
  "gpui-pre",
  "portable-pty",
- "vte",
 ]
 
 [[package]]
@@ -626,7 +624,6 @@ dependencies = [
  "gpui-kit",
  "gpui-pre",
  "rust-embed",
- "serde",
  "serde_json",
 ]
 
@@ -635,9 +632,6 @@ name = "aui-webview"
 version = "0.1.0"
 dependencies = [
  "aui",
- "aui-icons",
- "aui-motion",
- "aui-protocol",
  "aui-tokens",
  "block2 0.6.2",
  "gpui-kit",

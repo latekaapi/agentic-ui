@@ -23,10 +23,8 @@ gpui.workspace = true
 gpui-kit.workspace = true
 aui.workspace = true
 aui-tokens.workspace = true
-aui-icons.workspace = true
 aui-motion.workspace = true
 
-vte = "0.15"
 # Only `channel::mpsc`: the reader thread wakes the UI-side notifier.
 futures = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = { version = "0.3", optional = true }
