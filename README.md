@@ -57,7 +57,7 @@ started](#getting-started) for the full walkthrough.
 | `aui-motion` | Springs and animation primitives: `Transition`, `Presence`, `Collapse`, `Stagger`, `Shimmer`, `IconMorph`, `StreamReveal` and friends. |
 | `aui-icons` | Lucide-style icon set plus provider marks, file-type icons and status glyphs. |
 | `aui` | The component library itself: shell, nav, transcript, composer, workbench, data, feedback and overlay modules. |
-| `aui-protocol` | Transport-agnostic session model — `Session`, `Turn`, `Block`, streaming `Delta`s and the `Intent`s the UI emits back. No I/O, no gpui. |
+| `aui-protocol` | Transport-agnostic session model — `Session`, `Turn`, `Block` and streaming `Delta`s. No I/O, no gpui. |
 | `aui-webview` | The embedded browser pane: wry/WKWebView, tabs, nav, JS bridge, element annotator and screenshot-to-chat. |
 | `aui-terminal` | PTY-backed block terminal and the agent's TUI mode, rendered as a gpui element. |
 | `aui-gallery` | Storybook app: every component in every state, a motion playground and a theme switcher; also the source of the design-system previews. |
