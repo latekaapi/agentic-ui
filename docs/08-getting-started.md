@@ -48,8 +48,8 @@ gpui-kit = "0.6"
 | `aui-icons` | `IconName`, `icon()`, provider marks, file-type glyphs |
 | `aui-webview`, `aui-terminal` | the browser and terminal panes; see [`docs/07-backends.md`](07-backends.md) |
 
-Prerequisites: macOS, Xcode command line tools, Rust stable. The full API
-surface is listed in [`docs/06-api.md`](06-api.md).
+Prerequisites: macOS, Xcode command line tools, Rust stable. Build and open the API
+reference with `cargo doc --workspace --no-deps --open`.
 
 ## 2. The init sequence
 
@@ -291,7 +291,6 @@ Arm the flag when you move focus with the keyboard:
 
 ## Where to go next
 
-- [`docs/06-api.md`](06-api.md) — every public item, per crate and module.
 - [`docs/02-component-spec.md`](02-component-spec.md) — the component contract:
   every card, every state, every measurement.
 - [`docs/04-design-rules.md`](04-design-rules.md) — the taste guide.
