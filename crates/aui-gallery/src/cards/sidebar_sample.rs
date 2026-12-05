@@ -47,7 +47,7 @@ pub fn sample_model() -> SidebarModel {
         .trailing("design-v2");
     // Closed, with a session waiting inside: the header carries the
     // strongest state of what it hides (task 3.2).
-    let sample1 = ProjectGroup::new("sample1", "sample1", "2").state(AgentState::Waiting);
+    let quiz = ProjectGroup::new("quiz", "quiz", "2").state(AgentState::Waiting);
     SidebarModel {
         mode: Mode::Sessions,
         search: None,
@@ -56,7 +56,7 @@ pub fn sample_model() -> SidebarModel {
         ],
         pinned,
         pinned_open: true,
-        grouping: Rc::new(Grouping::Project(vec![harness, aui, sample1])),
+        grouping: Rc::new(Grouping::Project(vec![harness, aui, quiz])),
         selected: Some("design-v2".into()),
         hovered: None,
         hovered_group: None,
@@ -147,7 +147,7 @@ pub fn sample_model() -> SidebarModel {
             spaces: vec![
                 BrowseSpace { id: "personal".into(), name: "Personal".into(), own_signins: false },
                 BrowseSpace { id: "work".into(), name: "Work".into(), own_signins: true },
-                BrowseSpace { id: "sample1".into(), name: "sample1".into(), own_signins: false },
+                BrowseSpace { id: "quiz".into(), name: "Quiz".into(), own_signins: false },
             ],
             space: 0,
             editing: None,

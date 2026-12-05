@@ -52,7 +52,7 @@ pub fn build_summary(_window: &mut Window, cx: &mut App) -> AnyElement {
             vec![
                 CriteriaTask { title: "Write 15 questions".into(), provider: "Claude Code".into(), lines: vec![line("15 questions on fractions", CriterionState::NotProven, "nothing checks it"), line("The tests pass", CriterionState::Met, "the check")] },
                 CriteriaTask { title: "Review them".into(), provider: "Codex".into(), lines: vec![line("Each question reviewed as correct", CriterionState::Met, "the reviewer")] },
-                CriteriaTask { title: "Import the approved ones".into(), provider: "Muse".into(), lines: vec![line("14 rows in the questions table", CriterionState::Met, "the check"), line("The wording suits sample1", CriterionState::YourCall, "you")] },
+                CriteriaTask { title: "Import the approved ones".into(), provider: "Muse".into(), lines: vec![line("14 rows in the questions table", CriterionState::Met, "the check"), line("The wording suits Quiz", CriterionState::YourCall, "you")] },
             ],
         ))
         .into_any_element()
@@ -86,7 +86,7 @@ pub fn build_pane(_window: &mut Window, cx: &mut App) -> AnyElement {
         .min_h(px(0.0))
         .p(px(scale::SP_4))
         .gap(px(scale::SP_4))
-        .child(line("From session \"sample1's 15 questions\" (an agent)", "Review the 15 questions in questions.md against the three criteria."))
+        .child(line("From session \"Quiz's 15 questions\" (an agent)", "Review the 15 questions in questions.md against the three criteria."))
         .child(line("Codex", "Questions 1–6 and 8–15 read correctly. Question 7 has two right answers."))
         .child(line("Codex · escalated", "Keep question 7, or drop it?"));
     let composer = div()
