@@ -46,7 +46,7 @@ pub struct PageWheel {
 /// AppKit's `phase` / `momentumPhase` bits to a [`WheelPhase`]: began → the
 /// start; ended or cancelled (with no momentum to follow) → the end;
 /// momentum and everything else → moved.
-pub fn wheel_phase(phase: i32, momentum_phase: i32) -> WheelPhase {
+pub(crate) fn wheel_phase(phase: i32, momentum_phase: i32) -> WheelPhase {
     const BEGAN: i32 = 1;
     const ENDED: i32 = 8;
     const CANCELLED: i32 = 16;
