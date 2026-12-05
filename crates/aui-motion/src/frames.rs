@@ -12,7 +12,7 @@
 //!
 //! Counting is always on and costs one uncontended lock per request; nothing
 //! is printed here. Hosts read it with [`take`] (counts since the last take)
-//! or [`snapshot`].
+//! or `snapshot`.
 
 use std::collections::HashMap;
 use std::panic::Location;

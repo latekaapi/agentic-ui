@@ -45,7 +45,7 @@ impl PulseRing {
     /// Samples the ring at `phase` instead of mounting the looping
     /// animation: no frame is requested, so the ring only moves when the
     /// caller re-renders. A sampled ring still needs its caller to advance
-    /// — on its own timer, pairing this with [`pulse_phase`].
+    /// — on its own timer, pairing this with `pulse_phase`.
     pub fn phase(mut self, phase: f32) -> Self {
         self.phase = Some(phase);
         self

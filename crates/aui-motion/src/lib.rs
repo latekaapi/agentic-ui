@@ -9,14 +9,14 @@
 //! | primitive | what it does | timing |
 //! |---|---|---|
 //! | [`spring`] | retargetable spring on `f32` / `Pixels` | fast · moderate · slow tiers (press · swap · layout · gentle are deprecated aliases) |
-//! | [`tween`] | CSS-style transition on any interpolable value | [`Tween::exit`] per tier (fast · base · enter · exit · slow are deprecated presets) |
+//! | [`tween`] | CSS-style transition on any interpolable value | `Tween::exit` per tier (fast · base · enter · exit · slow are deprecated presets) |
 //! | [`presence`] | enter / exit with an exit hold, so a leaving element can fade | enter 220 · exit 160 |
 //! | [`collapse`] | height 0 ↔ auto | layout spring |
-//! | [`stagger`] | per-child delay | 40–60 ms |
-//! | [`shimmer`] | text sweep and surface skeleton | 1.8 s · 1.4 s |
+//! | [`stagger_delay`] | per-child delay | 40–60 ms |
+//! | [`shimmer_text`] | text sweep and surface skeleton | 1.8 s · 1.4 s |
 //! | [`icon_morph`] | swap two glyphs with fade + 3 px + scale | swap spring |
-//! | [`reveal`] | streamed chunks fade + 3 px rise | base |
-//! | [`pulse`] | expanding ring around a status dot | 2 s ease-out, loops |
+//! | [`stream_reveal`] | streamed chunks fade + 3 px rise | base |
+//! | [`pulse_ring`] | expanding ring around a status dot | 2 s ease-out, loops |
 //! | [`looping`] | a 0→1 phase that repeats (spinners) | any |
 //! | [`frames`] | who asked for frames, by call site ([`request_frame`]) | — |
 //!

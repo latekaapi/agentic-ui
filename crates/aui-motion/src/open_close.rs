@@ -38,7 +38,7 @@ struct Run {
 
 /// Samples the current value: 1 = open, 0 = closed. Opening runs `spring`
 /// from where the value is; closing runs a tween of `exit` on
-/// [`EXIT_EASING`]. The first call adopts the state without animating;
+/// `EXIT_EASING`. The first call adopts the state without animating;
 /// frames are requested while the value moves. Reduced motion jumps.
 pub fn open_close(id: impl Into<ElementId>, open: bool, spring: SpringKind, exit: Duration, window: &mut Window, cx: &mut App) -> f32 {
     open_close_with(id, open, Enter::Spring(spring), exit, EXIT_EASING, window, cx)
