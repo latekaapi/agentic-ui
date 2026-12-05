@@ -34,9 +34,6 @@ gpui.workspace = true
 gpui-kit.workspace = true
 aui.workspace = true
 aui-tokens.workspace = true
-aui-icons.workspace = true
-aui-motion.workspace = true
-aui-protocol.workspace = true
 
 wry = { version = "0.55", optional = true }
 raw-window-handle = { version = "0.6", optional = true }
@@ -67,6 +64,7 @@ objc2-app-kit = { version = "0.3", optional = true, default-features = false, fe
   "NSGraphicsContext",
   "objc2-core-graphics",
 ] }
+# Enables the WKWebView snapshot selector used by the Wry backend.
 objc2-web-kit = { version = "0.3", optional = true, default-features = false, features = [
   "std",
   "block2",
