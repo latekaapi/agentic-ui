@@ -13,7 +13,8 @@ use crate::turn::{Attachment, Mention};
 /// Something the person did that the app must act on.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Intent {
+#[expect(dead_code)]
+pub(crate) enum Intent {
     /// Send the composer's contents now.
     Send {
         /// Message text.
@@ -193,19 +194,21 @@ pub enum ApprovalDecision {
 
 /// One review note anchored to a file and line.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Note {
+#[expect(dead_code)]
+pub(crate) struct Note {
     /// Path relative to the worktree root, or the URL for a browser note.
-    pub path: String,
+    pub(crate) path: String,
     /// Line the note is anchored to, 1-based; `None` for a whole-file note.
-    pub line: Option<u32>,
+    pub(crate) line: Option<u32>,
     /// The note text.
-    pub text: String,
+    pub(crate) text: String,
 }
 
 /// The panes the workbench can show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum WorkbenchView {
+#[expect(dead_code)]
+pub(crate) enum WorkbenchView {
     /// Diff review.
     Diff,
     /// File tree and editor.

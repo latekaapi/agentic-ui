@@ -42,7 +42,7 @@ gpui-kit = "0.6"
 | crate | what you reach for it |
 | --- | --- |
 | `aui` | every component: `shell`, `nav`, `transcript`, `composer`, `workbench`, `data`, `feedback`, `overlay`, plus `keys`, `assets` and `util` |
-| `aui-protocol` | `Session`, `Turn`, `Block`, `Delta`, `Intent` — pure data, no gpui, no I/O |
+| `aui-protocol` | `Session`, `Turn`, `Block`, `Delta` — pure data, no gpui, no I/O |
 | `aui-tokens` | the palette, `scale::*`, `AuiStyled`, `AuiTheme`, `Density` |
 | `aui-motion` | `spring`, `presence`, `stream_reveal`, `tint_fade`, `collapse`, … |
 | `aui-icons` | `IconName`, `icon()`, provider marks, file-type glyphs |

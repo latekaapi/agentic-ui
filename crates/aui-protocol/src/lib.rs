@@ -16,9 +16,6 @@
 //! - Live updates arrive as [`Delta`]s and are folded into a session with
 //!   [`Session::apply`]. A delta whose target is gone is ignored, and `apply`
 //!   reports whether anything changed.
-//! - The UI never mutates the app's state directly; it emits [`Intent`]s,
-//!   including the session controls [`Intent::SetModel`], [`Intent::SetEffort`]
-//!   ([`ReasoningEffort`]) and [`Intent::SetMode`].
 //! - The optional `sample` feature builds the realistic session used by the gallery and the design
 //!   reference screens.
 //!
@@ -49,6 +46,8 @@
 //!   [`Delta::BlockRemoved`] cover streamed reasoning, streamed tool output,
 //!   retraction/unqueue, and in-place turn correction.
 
+#![warn(unreachable_pub)]
+
 #![deny(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
 
@@ -70,7 +69,7 @@ pub use block::{
     StepState, ThinkingState, TodoItem, TodoState,
 };
 pub use delta::Delta;
-pub use intent::{ApprovalDecision, Intent, Note, WorkbenchView};
+pub use intent::ApprovalDecision;
 pub use session::{Environment, PermissionMode, Provider, ReasoningEffort, Session};
 pub use tool::{
     AnsiLine, Diff, DiffKind, DiffLine, DiffStat, Hunk, SearchHit, ToolBody, ToolCall, ToolKind,

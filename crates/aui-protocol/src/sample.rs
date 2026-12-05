@@ -858,7 +858,8 @@ fn running_tool_group() -> Block {
 }
 
 /// One [`ToolCall`] struct for the gallery: the read call as data.
-pub fn tool_call_sample() -> ToolCall {
+#[expect(dead_code)]
+pub(crate) fn tool_call_sample() -> ToolCall {
     read_call().as_tool_call().expect("read call")
 }
 

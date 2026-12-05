@@ -74,7 +74,7 @@ impl Turn {
     }
 
     /// Mutable blocks of an assistant turn, or `None` for a user turn.
-    pub fn blocks_mut(&mut self) -> Option<&mut Vec<Block>> {
+    pub(crate) fn blocks_mut(&mut self) -> Option<&mut Vec<Block>> {
         match self {
             Turn::Assistant { blocks, .. } => Some(blocks),
             Turn::User { .. } => None,
@@ -203,9 +203,9 @@ pub enum UploadState {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Mention {
     /// What kind of thing was mentioned, which picks the chip's icon.
-    pub kind: MentionKind,
+    pub(crate) kind: MentionKind,
     /// Text shown on the chip, e.g. `"@src/checkout"`.
-    pub label: String,
+    pub(crate) label: String,
 }
 
 /// The things the composer can mention.
