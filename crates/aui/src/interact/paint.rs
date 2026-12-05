@@ -72,7 +72,7 @@ impl PaletteSource for Palette {
 
 /// Which overlay a state paints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tint {
+pub(crate) enum Tint {
     /// `ov-hover`.
     Hover,
     /// `ov-selected`.
@@ -90,7 +90,7 @@ pub enum Tint {
 /// fill" it took black — a hovered selected row went darker than the
 /// selected one, and every hover change on it flickered). The one place the
 /// overlay arithmetic lives.
-pub fn tinted(base: Option<Hsla>, tint: Tint, p: &Palette) -> Hsla {
+pub(crate) fn tinted(base: Option<Hsla>, tint: Tint, p: &Palette) -> Hsla {
     let theme = match tint {
         Tint::Hover => p.hover_overlay(),
         Tint::Selected => p.selected_overlay(),
@@ -112,7 +112,7 @@ pub fn tinted(base: Option<Hsla>, tint: Tint, p: &Palette) -> Hsla {
 
 /// Source-over compositing: `top` painted on `bottom`, alpha included (gpui's
 /// `blend` keeps the bottom's alpha, which is wrong for a see-through fill).
-pub fn over(bottom: Hsla, top: Hsla) -> Hsla {
+pub(crate) fn over(bottom: Hsla, top: Hsla) -> Hsla {
     let (b, t): (gpui::Rgba, gpui::Rgba) = (bottom.into(), top.into());
     let a = t.a + b.a * (1.0 - t.a);
     if a <= 0.0 {
@@ -167,7 +167,7 @@ impl StatePaint {
 
     /// The border colour at rest and while lit (a bordered chip whose edge
     /// strengthens under the pointer). The caller sets the border width.
-    pub fn edge(mut self, rest: Hsla, lit: Hsla) -> Self {
+    pub(crate) fn edge(mut self, rest: Hsla, lit: Hsla) -> Self {
         self.edge = Some((rest, lit));
         self
     }
@@ -194,13 +194,13 @@ impl StatePaint {
     /// Whether the pointer's hover refinement applies (default true). A
     /// list that drives one highlight from both the pointer and the keys
     /// turns it off and paints its lit row with [`Self::highlighted`].
-    pub fn pointer(mut self, pointer: bool) -> Self {
+    pub(crate) fn pointer(mut self, pointer: bool) -> Self {
         self.pointer = pointer;
         self
     }
 
     /// Whether a press tints (default true).
-    pub fn pressable(mut self, pressable: bool) -> Self {
+    pub(crate) fn pressable(mut self, pressable: bool) -> Self {
         self.pressable = pressable;
         self
     }
@@ -208,13 +208,13 @@ impl StatePaint {
     /// Whether the states paint the overlay fills (default true). A text
     /// control — a link, a fold toggle, a disclosure — turns them off and
     /// lifts only its ink ([`Self::ink`]).
-    pub fn tint(mut self, tint: bool) -> Self {
+    pub(crate) fn tint(mut self, tint: bool) -> Self {
         self.tint = tint;
         self
     }
 
     /// Underlines the text while hovered (links).
-    pub fn underline(mut self, underline: bool) -> Self {
+    pub(crate) fn underline(mut self, underline: bool) -> Self {
         self.underline = underline;
         self
     }
@@ -226,14 +226,14 @@ impl StatePaint {
     }
 
     /// Whether this paint is pinned by [`Self::preview`].
-    pub fn is_preview(&self) -> bool {
+    pub(crate) fn is_preview(&self) -> bool {
         self.preview.is_some()
     }
 
     /// The four fills this paint resolves to: rest, hover, pressed — the
     /// last two `None` when the state paints nothing new. Rest is `None`
     /// for a transparent element at rest.
-    pub fn fills(&self, p: &Palette) -> (Option<Hsla>, Hsla, Hsla) {
+    pub(crate) fn fills(&self, p: &Palette) -> (Option<Hsla>, Hsla, Hsla) {
         if !self.tint {
             let base = self.base.unwrap_or_else(gpui::transparent_black);
             return (self.base, base, base);
@@ -308,7 +308,7 @@ impl StatePaint {
 /// ([`PaintHover::hover_group`] / [`PaintHover::reveal_on_hover`]). gpui
 /// resolves a group name to the innermost ancestor carrying it, so nested
 /// rows share the one name safely.
-pub const HOVER_GROUP: &str = "aui-hover";
+pub(crate) const HOVER_GROUP: &str = "aui-hover";
 
 /// The one model on elements with an id: rest, hover and press.
 pub trait PaintStates: StatefulInteractiveElement + Styled + Sized {

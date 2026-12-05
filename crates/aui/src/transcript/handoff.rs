@@ -95,12 +95,13 @@ pub struct HandoffStep {
 
 impl HandoffStep {
     /// A step with `label` in `state` and no detail.
-    pub fn new(label: impl Into<String>, state: HandoffStepState) -> Self {
+    pub(crate) fn new(label: impl Into<String>, state: HandoffStepState) -> Self {
         HandoffStep { label: label.into(), state, detail: None }
     }
 
     /// The live detail: the elapsed counter (`6 s`) or the failure reason.
-    pub fn detail(mut self, detail: impl Into<String>) -> Self {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(detail.into());
         self
     }
@@ -120,7 +121,7 @@ pub fn default_handoff_steps(to: WireProvider) -> Vec<HandoffStep> {
 }
 
 /// The plain state word a step carries in its accessible label.
-pub fn handoff_step_state_word(state: HandoffStepState) -> &'static str {
+pub(crate) fn handoff_step_state_word(state: HandoffStepState) -> &'static str {
     match state {
         HandoffStepState::Done => "done",
         HandoffStepState::Current => "in progress",
@@ -132,7 +133,7 @@ pub fn handoff_step_state_word(state: HandoffStepState) -> &'static str {
 
 /// `Write a summary, in progress, 6 s` — every step names its own state (and
 /// its elapsed counter or reason), so the list reads without a live region.
-pub fn handoff_step_label(step: &HandoffStep) -> String {
+pub(crate) fn handoff_step_label(step: &HandoffStep) -> String {
     let mut label = format!("{}, {}", step.label, handoff_step_state_word(step.state));
     if let Some(detail) = &step.detail {
         label.push_str(&format!(", {detail}"));
@@ -142,7 +143,7 @@ pub fn handoff_step_label(step: &HandoffStep) -> String {
 
 /// The plain words in the title pill: what happened, never the internal
 /// state name.
-pub fn handoff_pill_text(state: &HandoffState) -> SharedString {
+pub(crate) fn handoff_pill_text(state: &HandoffState) -> SharedString {
     match state {
         HandoffState::Requested
         | HandoffState::Quiescing

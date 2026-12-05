@@ -12,7 +12,7 @@ use crate::data::record_ax_label;
 use crate::util::ClickHandler;
 
 /// Key fragment for the per-control focus handle (see [`Interactive`]).
-pub const INTERACT_FOCUS_TAG: &str = "aui-interact-focus";
+pub(crate) const INTERACT_FOCUS_TAG: &str = "aui-interact-focus";
 
 /// A pinned interaction state: what [`Interactive::preview`] and
 /// [`StatePaint::preview`] paint instead of the live one.
@@ -28,7 +28,7 @@ pub struct InteractState {
 
 impl InteractState {
     /// Nothing pinned: the rest look.
-    pub const REST: Self = Self { hovered: false, pressed: false, focused: false };
+    pub(crate) const REST: Self = Self { hovered: false, pressed: false, focused: false };
     /// The pointer over the control.
     pub const HOVER: Self = Self { hovered: true, pressed: false, focused: false };
     /// The control held down.
@@ -41,7 +41,7 @@ impl InteractState {
 /// outside the control, as an outline overlay — never a spread shadow,
 /// which shows through a see-through fill. Add it as a child of a
 /// `relative()` control whose corner radius is `radius`.
-pub fn focus_ring(radius: gpui::Pixels, p: &aui_tokens::Palette) -> gpui::Div {
+pub(crate) fn focus_ring(radius: gpui::Pixels, p: &aui_tokens::Palette) -> gpui::Div {
     div()
         .absolute()
         .top(px(-2.0))
@@ -123,7 +123,8 @@ impl Interactive {
 
     /// Whether a press tints the control (default true). A control that
     /// only navigates (a link-like row) can opt out.
-    pub fn pressable(mut self, pressable: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn pressable(mut self, pressable: bool) -> Self {
         self.pressable = pressable;
         self
     }

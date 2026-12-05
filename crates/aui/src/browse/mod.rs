@@ -20,7 +20,7 @@ pub mod field;
 mod rows;
 
 pub use address::{address_line, split_address, AddressLine};
-pub use cursor::{agent_cursor, AGENT_CURSOR_DOT, AGENT_CURSOR_RING};
+pub use cursor::agent_cursor;
 pub use face::{task_face, TaskFaceGlyph};
 pub use rows::{
     browse_nav_cluster, folder_row, pin_grid, tab_row, task_folder_row, BrowseNavCluster, FolderRow, PinGrid, TabRow,
@@ -70,7 +70,7 @@ impl Address {
 
     /// True for the internal schemes (`about:`, `chrome:`, `file:`,
     /// `data:`): those render the `✦` glyph and never the insecure state.
-    pub fn is_internal(&self) -> bool {
+    pub(crate) fn is_internal(&self) -> bool {
         matches!(self.scheme.as_deref(), Some("about" | "chrome" | "file" | "data"))
     }
 }
@@ -79,13 +79,13 @@ impl Address {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pin {
     /// Stable id, reported by `on_select`.
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The single letter (or short mark) drawn on the tile.
-    pub letter: SharedString,
+    pub(crate) letter: SharedString,
     /// The page title; the tile's accessible name is `Pinned <n>: <title>`.
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// The pin's position in the grid, used in the accessible name.
-    pub position: usize,
+    pub(crate) position: usize,
 }
 
 impl Pin {
@@ -106,18 +106,18 @@ impl Pin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TabRowData {
     /// The tab title (truncated, reported by `on_select` / `on_close`).
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// The letter drawn on the 16 px tile.
-    pub letter: SharedString,
+    pub(crate) letter: SharedString,
     /// Active tabs sit on `surface-3` and always show the close `×`.
-    pub active: bool,
+    pub(crate) active: bool,
     /// An optional mono port tag after the title.
-    pub port: Option<u16>,
+    pub(crate) port: Option<u16>,
     /// Nesting depth; each level indents 22 px.
-    pub depth: u8,
+    pub(crate) depth: u8,
     /// The row's position, passed in by the caller and used in the
     /// accessible names (`Tab <n>: <title>`, `Close tab <n>: <title>`).
-    pub position: usize,
+    pub(crate) position: usize,
 }
 
 impl TabRowData {

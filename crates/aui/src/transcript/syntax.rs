@@ -7,7 +7,7 @@
 //!
 //! With the crate's optional `tree-sitter` feature the same six classes are
 //! produced by gpui-kit's `SyntaxHighlighter` for the languages listed in
-//! [`ts_language`]; every other language, and the whole crate without the
+//! `ts_language`; every other language, and the whole crate without the
 //! feature, falls back to the lexer. The feature is off by default.
 
 use aui_tokens::Palette;
@@ -24,7 +24,7 @@ use super::memo::Memo;
 const LINE_CACHE_CAP: usize = 2048;
 
 /// One line's classified spans: `(byte range, class)` pairs covering it.
-pub type LineTokens = Vec<(Range<usize>, TokenKind)>;
+pub(crate) type LineTokens = Vec<(Range<usize>, TokenKind)>;
 
 /// The memo behind [`tokens_in`], scoped by language so the same line
 /// highlighted as two languages keeps two entries.
@@ -40,7 +40,7 @@ pub(super) fn tokens_in(line: &str, language: Option<&str>) -> Arc<LineTokens> {
 
 /// A token class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TokenKind {
+pub(crate) enum TokenKind {
     /// Plain code.
     Plain,
     /// A reserved word.
@@ -64,7 +64,7 @@ const KEYWORDS: &[&str] = &[
 ];
 
 /// Tokenises one line of `code` into `(byte range, kind)` pairs covering it fully.
-pub fn tokenize_line(line: &str) -> Vec<(Range<usize>, TokenKind)> {
+pub(crate) fn tokenize_line(line: &str) -> Vec<(Range<usize>, TokenKind)> {
     let bytes = line.as_bytes();
     let mut out: Vec<(Range<usize>, TokenKind)> = Vec::new();
     let mut i = 0;
@@ -144,12 +144,10 @@ pub fn tokenize_line(line: &str) -> Vec<(Range<usize>, TokenKind)> {
 }
 
 /// The grammar name gpui-kit's highlighter knows for `language`, for the six
-/// languages the `tree-sitter` feature ships grammars for. `None` — including
-/// for every language when the feature is off — means the lexer handles it.
-pub fn ts_language(language: &str) -> Option<&'static str> {
-    if cfg!(not(feature = "tree-sitter")) {
-        return None;
-    }
+/// languages the `tree-sitter` feature ships grammars for. The lexer handles
+/// languages without a matching grammar.
+#[cfg(feature = "tree-sitter")]
+pub(crate) fn ts_language(language: &str) -> Option<&'static str> {
     Some(match language.trim().to_ascii_lowercase().as_str() {
         "rust" | "rs" => "rust",
         "ts" | "typescript" => "typescript",
@@ -166,7 +164,7 @@ pub fn ts_language(language: &str) -> Option<&'static str> {
 /// With the `tree-sitter` feature on and a grammar for `language`, the classes
 /// come from the grammar's highlight queries; otherwise the small lexer runs.
 /// Either way the ranges are contiguous, non-empty and cover the whole line.
-pub fn tokenize_line_in(line: &str, language: Option<&str>) -> Vec<(Range<usize>, TokenKind)> {
+pub(crate) fn tokenize_line_in(line: &str, language: Option<&str>) -> Vec<(Range<usize>, TokenKind)> {
     #[cfg(feature = "tree-sitter")]
     if let Some(grammar) = language.and_then(ts_language) {
         if let Some(tokens) = ts::tokenize(line, grammar) {
@@ -230,7 +228,7 @@ mod ts {
     }
 
     /// Classifies one line, or `None` when the grammar is not registered.
-    pub fn tokenize(line: &str, grammar: &str) -> Option<Vec<(Range<usize>, TokenKind)>> {
+    pub(crate) fn tokenize(line: &str, grammar: &str) -> Option<Vec<(Range<usize>, TokenKind)>> {
         // Building a highlighter compiles the grammar's highlight query —
         // the expensive part, and per line per frame it froze long files.
         // Keep one highlighter per grammar per thread, and remember each
@@ -306,7 +304,7 @@ mod ts {
 }
 
 /// The colour for a token class.
-pub fn token_color(kind: TokenKind, p: &Palette) -> Hsla {
+pub(crate) fn token_color(kind: TokenKind, p: &Palette) -> Hsla {
     // Keywords, functions and strings have their own `syntax-*` tokens: dark
     // holds the ANSI magenta / blue / green, light its own three hues
     // (docs/43 §2.8), because the ANSI hues are tuned for a terminal ground
@@ -322,13 +320,14 @@ pub fn token_color(kind: TokenKind, p: &Palette) -> Hsla {
 }
 
 /// Text runs for one line in the mono face, classified by the lexer.
-pub fn syntax_runs(line: &str, p: &Palette, mono_family: &'static str) -> Vec<TextRun> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn syntax_runs(line: &str, p: &Palette, mono_family: &'static str) -> Vec<TextRun> {
     syntax_runs_in(line, None, p, mono_family)
 }
 
 /// [`syntax_runs`] for a line whose `language` is known; see
 /// [`tokenize_line_in`].
-pub fn syntax_runs_in(line: &str, language: Option<&str>, p: &Palette, mono_family: &'static str) -> Vec<TextRun> {
+pub(crate) fn syntax_runs_in(line: &str, language: Option<&str>, p: &Palette, mono_family: &'static str) -> Vec<TextRun> {
     let mono = font(mono_family);
     let mut italic = mono.clone();
     italic.style = FontStyle::Italic;

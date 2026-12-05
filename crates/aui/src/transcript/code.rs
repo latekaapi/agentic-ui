@@ -27,7 +27,7 @@ const HEADER_H: f32 = 30.0;
 /// The fenced code block's header (docs/83 §5): 32.
 const CODE_HEADER_H: f32 = scale::H_LG;
 /// A fenced block past this many lines folds (docs/41 §2.3).
-pub const CODE_FOLD_AT: usize = 12;
+pub(crate) const CODE_FOLD_AT: usize = 12;
 const HEADER_GAP: f32 = 8.0;
 const HEADER_PAD_L: f32 = 12.0;
 const HEADER_PAD_R: f32 = 6.0;
@@ -71,23 +71,23 @@ const COUNT_PILL_H: f32 = 16.0;
 /// Blocks longer than this render their lines through a virtualised list
 /// instead of one row per line, so a 10k-line file costs only the visible
 /// rows. Short blocks render exactly as before.
-pub const CODE_VIRTUALIZE_AT: usize = 400;
+pub(crate) const CODE_VIRTUALIZE_AT: usize = 400;
 /// Rows rendered past the viewport edge in a virtualised block, top and
 /// bottom, so fast scrolling never shows a gap.
 #[cfg(test)]
-pub const CODE_VIRTUAL_OVERDRAW: usize = 16;
+pub(crate) const CODE_VIRTUAL_OVERDRAW: usize = 16;
 /// The fixed height of a virtualised block's scrollable line list.
 const VIRTUAL_H: f32 = 320.0;
 
 /// Whether the displayed line `line_no` falls inside `range` (`start`
 /// inclusive, `end` exclusive, in displayed line numbers).
-pub fn highlight_contains(range: &Range<u32>, line_no: u32) -> bool {
+pub(crate) fn highlight_contains(range: &Range<u32>, line_no: u32) -> bool {
     range.contains(&line_no)
 }
 
 /// The row index of the displayed line `line_no` in a block whose first
 /// line is `start_line`. `None` when the line is above the block.
-pub fn line_row_index(line_no: u32, start_line: u32) -> Option<usize> {
+pub(crate) fn line_row_index(line_no: u32, start_line: u32) -> Option<usize> {
     line_no.checked_sub(start_line).map(|ix| ix as usize)
 }
 
@@ -95,7 +95,7 @@ pub fn line_row_index(line_no: u32, start_line: u32) -> Option<usize> {
 /// a viewport showing `viewport_lines` rows: the visible rows plus the
 /// overdraw on each side, capped at the block length.
 #[cfg(test)]
-pub fn virtual_row_count(total_lines: usize, viewport_lines: usize) -> usize {
+pub(crate) fn virtual_row_count(total_lines: usize, viewport_lines: usize) -> usize {
     total_lines.min(viewport_lines.saturating_add(2 * CODE_VIRTUAL_OVERDRAW))
 }
 
@@ -103,7 +103,7 @@ pub fn virtual_row_count(total_lines: usize, viewport_lines: usize) -> usize {
 /// explicit `scroll_to` target, else the first highlighted line. Returns the
 /// row index, clamped to the block. The render path resolves its start
 /// position through this, so the helper and the painted list cannot drift.
-pub fn code_scroll_target(
+pub(crate) fn code_scroll_target(
     scroll_to: Option<u32>,
     highlight: &Option<Range<u32>>,
     start_line: u32,
@@ -119,7 +119,7 @@ pub fn code_scroll_target(
 /// the same `path#L42` link again after scrolling away scrolls again. The
 /// render path settles through this, so the helper and the painted list
 /// cannot drift.
-pub fn scroll_request_pending(request_line: u32, request_token: u64, settled: Option<(u32, u64)>) -> bool {
+pub(crate) fn scroll_request_pending(request_line: u32, request_token: u64, settled: Option<(u32, u64)>) -> bool {
     settled != Some((request_line, request_token))
 }
 
@@ -127,17 +127,17 @@ pub fn scroll_request_pending(request_line: u32, request_token: u64, settled: Op
 /// unsettled before settling anyway, so a target that never lands (a list
 /// that never lays out, a deferred scroll dropped before paint) cannot hold
 /// the frame loop open. Mirrors the file tree's `FILE_TREE_SCROLL_ATTEMPTS`.
-pub const CODE_SCROLL_ATTEMPTS: usize = 10;
+pub(crate) const CODE_SCROLL_ATTEMPTS: usize = 10;
 
 /// Whether a scroll loop that has already waited `attempts` frames for an
 /// unlanded request must settle without asking for more frames.
-pub fn code_scroll_retries_exhausted(attempts: usize) -> bool {
+pub(crate) fn code_scroll_retries_exhausted(attempts: usize) -> bool {
     attempts >= CODE_SCROLL_ATTEMPTS
 }
 
 /// The cache key for a block's split lines: the text hash plus its byte
 /// length, so a rebuild happens only when the text changes.
-pub fn line_cache_key(code: &str) -> (u64, usize) {
+pub(crate) fn line_cache_key(code: &str) -> (u64, usize) {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     code.hash(&mut hasher);
@@ -189,7 +189,8 @@ pub fn code_block(id: impl Into<ElementId>, path: impl Into<SharedString>, code:
 ///   `$ ` prompt, run the prompt lines only: the `$ ` prefixes are
 ///   stripped and the recorded output lines are dropped.
 /// - Anything else is not runnable.
-pub fn runnable_command(lang: &str, code: &str) -> Option<String> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn runnable_command(lang: &str, code: &str) -> Option<String> {
     const SHELLS: [&str; 5] = ["sh", "bash", "zsh", "shell", "terminal"];
     if SHELLS.contains(&lang) {
         return Some(code.to_string());
@@ -212,6 +213,7 @@ pub fn runnable_command(lang: &str, code: &str) -> Option<String> {
 
 /// The `$ ` prompt lines of `code` with their prefixes stripped. Blank
 /// lines and recorded output lines are dropped.
+#[cfg_attr(not(test), expect(dead_code))]
 fn prompt_lines(code: &str) -> String {
     code.lines().filter_map(|line| line.strip_prefix("$ ")).collect::<Vec<_>>().join("\n")
 }
@@ -295,7 +297,8 @@ impl CodeBlock {
     /// Caps the virtual list's height. `None` (the default) keeps today's
     /// behaviour: the fixed 320 px box, or the parent's height when
     /// [`fill`](Self::fill) is set.
-    pub fn max_height(mut self, max: Option<Pixels>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn max_height(mut self, max: Option<Pixels>) -> Self {
         self.max_height = max;
         self
     }
@@ -316,21 +319,21 @@ impl CodeBlock {
 
     /// The selection cell key this block's lines share. Ranges are byte
     /// offsets over the whole block text, newlines included.
-    pub fn selection_key(mut self, key: SelectionKey) -> Self {
+    pub(crate) fn selection_key(mut self, key: SelectionKey) -> Self {
         self.selection_key = Some(key);
         self
     }
 
     /// The visible selection, in block-wide byte indices. Only the lines it
     /// overlaps highlight.
-    pub fn selection(mut self, range: Option<Range<usize>>) -> Self {
+    pub(crate) fn selection(mut self, range: Option<Range<usize>>) -> Self {
         self.selection = range;
         self
     }
 
     /// The highlight colour behind selected glyphs. Defaults to the theme's
     /// `selection` token.
-    pub fn selection_color(mut self, color: Hsla) -> Self {
+    pub(crate) fn selection_color(mut self, color: Hsla) -> Self {
         self.selection_color = Some(color);
         self
     }
@@ -338,14 +341,14 @@ impl CodeBlock {
     /// Find marks (docs/82 7.5) in block-wide byte indices with their tints:
     /// each line paints the part it holds, under the selection. Only drawn
     /// with a [`selection_key`](Self::selection_key) (the selectable rows).
-    pub fn find_marks(mut self, marks: Vec<(Range<usize>, Hsla)>) -> Self {
+    pub(crate) fn find_marks(mut self, marks: Vec<(Range<usize>, Hsla)>) -> Self {
         self.find_marks = marks;
         self
     }
 
     /// Selection intents from any line, translated to block-wide indices.
     /// Empty lines carry no bytes, so presses there clear instead.
-    pub fn on_selection_change(
+    pub(crate) fn on_selection_change(
         mut self,
         f: impl Fn(Option<TextSelection>, &mut Window, &mut App) + 'static,
     ) -> Self {
@@ -359,7 +362,7 @@ impl CodeBlock {
     /// them stays continuous; word / paragraph picks remap to block-wide
     /// ranges the same way. A block in span mode wires this instead of
     /// [`on_selection_change`](Self::on_selection_change).
-    pub fn on_span_event(mut self, f: impl Fn(SpanEvent, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_span_event(mut self, f: impl Fn(SpanEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_span = Some(std::rc::Rc::new(f));
         self
     }
@@ -912,13 +915,13 @@ impl DiffBlock {
 /// Geometry a host can override on [`diff_note_inset`]. The defaults are the
 /// transcript diff block's own values (card 37).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NoteInsets {
+pub(crate) struct NoteInsets {
     /// Margins around the card: top, right, bottom, left.
-    pub margin: (f32, f32, f32, f32),
+    pub(crate) margin: (f32, f32, f32, f32),
     /// Body line height, relative to the font size.
-    pub line_height: f32,
+    pub(crate) line_height: f32,
     /// Gap under the label line.
-    pub caps_gap: f32,
+    pub(crate) caps_gap: f32,
 }
 
 impl Default for NoteInsets {
@@ -928,7 +931,7 @@ impl Default for NoteInsets {
 }
 
 /// `.note`: the note under a diff line, saved or pending.
-pub fn diff_note(p: &Palette, id: ElementId, note: &DiffNote, on_action: Option<DiffHandler>, cx: &App) -> impl IntoElement {
+pub(crate) fn diff_note(p: &Palette, id: ElementId, note: &DiffNote, on_action: Option<DiffHandler>, cx: &App) -> impl IntoElement {
     diff_note_inset(p, id, note, NoteInsets::default(), on_action, cx)
 }
 
@@ -937,7 +940,7 @@ pub fn diff_note(p: &Palette, id: ElementId, note: &DiffNote, on_action: Option<
 ///
 /// Every note card carries the same frame: a hairline `line` border all the way
 /// round on `surface-2` at `--r-sm`. Pending and saved differ only in content.
-pub fn diff_note_inset(p: &Palette, id: ElementId, note: &DiffNote, insets: NoteInsets, on_action: Option<DiffHandler>, cx: &App) -> impl IntoElement {
+pub(crate) fn diff_note_inset(p: &Palette, id: ElementId, note: &DiffNote, insets: NoteInsets, on_action: Option<DiffHandler>, cx: &App) -> impl IntoElement {
     let (mt, mr, mb, ml) = insets.margin;
     let mut el = crate::util::raised_block(v_flex()
         .id(id.clone())

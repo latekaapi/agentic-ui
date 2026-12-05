@@ -20,20 +20,23 @@
 
 pub mod dropdown;
 pub mod interactive;
-pub mod list;
+pub(crate) mod list;
 pub mod paint;
 pub mod row;
 pub mod surface;
 
 pub use dropdown::{
-    dropdown, dropdown_height, dropdown_label, dropdown_present, dropdown_separator, Dropdown, DropdownEntry, DropdownItem,
-    DropdownSide, DropdownTrailing,
+    dropdown, dropdown_separator, Dropdown, DropdownEntry, DropdownItem, DropdownSide, DropdownTrailing,
 };
-pub use interactive::{focus_ring, interactive, InteractState, Interactive, INTERACT_FOCUS_TAG};
+pub(crate) use dropdown::{dropdown_label, dropdown_present};
+pub use interactive::{interactive, InteractState, Interactive};
+pub(crate) use interactive::focus_ring;
 pub use list::{row_list, ListItems, RowList};
-pub use paint::{over, tinted, PaintHover, PaintStates, PaletteSource, StatePaint, Tint, HOVER_GROUP};
+pub use paint::{PaintHover, PaintStates, StatePaint};
+pub(crate) use paint::HOVER_GROUP;
 pub use row::{list_row, row, Row};
-pub use surface::{dismiss_layer, menu_panel, nested_radius, surface, Surface, PANEL_PAD};
+pub use surface::{dismiss_layer, menu_panel, nested_radius, surface, Surface};
+pub(crate) use surface::PANEL_PAD;
 
 // ── Flat list metrics (docs/83 §2.5), each a token ─────────────────────────
 // The one-line row height is density-dependent: read `Metrics::control`.
@@ -43,17 +46,17 @@ pub const ROW_GAP: f32 = scale::ROW_GAP;
 /// A list's inset from its region's edge (`list-inset`: 8).
 pub const LIST_INSET: f32 = scale::LIST_INSET;
 /// A row's inner padding on x (`row-pad-x`: 10).
-pub const ROW_PAD_X: f32 = scale::ROW_PAD_X;
+pub(crate) const ROW_PAD_X: f32 = scale::ROW_PAD_X;
 /// The item radius (`shape-item`: 8): rows, buttons, inputs, tabs,
 /// segmented.
 pub const R_ITEM: f32 = scale::SHAPE_ITEM;
 /// A menu row's height (docs/83 §7: 28, token `menu-row`).
 pub const MENU_ROW_H: f32 = scale::MENU_ROW;
 /// A menu row's radius (docs/83 §7: 6, token `r-6`).
-pub const R_MENU_ROW: f32 = scale::R_6;
+pub(crate) const R_MENU_ROW: f32 = scale::R_6;
 /// A menu separator's inset from the panel's sides (docs/83 §7: 8, token
 /// `menu-sep-inset`).
-pub const MENU_SEPARATOR_INSET: f32 = scale::MENU_SEP_INSET;
+pub(crate) const MENU_SEPARATOR_INSET: f32 = scale::MENU_SEP_INSET;
 
 use aui_tokens::scale;
 use gpui::px;

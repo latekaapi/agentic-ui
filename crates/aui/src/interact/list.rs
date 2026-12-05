@@ -46,7 +46,7 @@ impl ListItems {
     /// Wraps `element` as highlightable item `index`: the one model's paint
     /// (selected / highlighted from the list), a click that activates
     /// `index`, and the pointer report.
-    pub fn item(&self, index: usize, element: impl IntoElement, cx: &App) -> AnyElement {
+    pub(crate) fn item(&self, index: usize, element: impl IntoElement, cx: &App) -> AnyElement {
         if self.inert == Some(index) {
             return div().w_full().child(element).into_any_element();
         }
@@ -59,7 +59,7 @@ impl ListItems {
 
     /// Like [`Self::item`] with a caller-built paint (a row that knows its
     /// own selection).
-    pub fn wrap(&self, index: usize, element: impl IntoElement, paint: StatePaint, cx: &App) -> AnyElement {
+    pub(crate) fn wrap(&self, index: usize, element: impl IntoElement, paint: StatePaint, cx: &App) -> AnyElement {
         let mut el = div()
             .id(indexed_child(&self.id, "item", index))
             .relative()
@@ -151,7 +151,7 @@ impl RowList {
 
     /// A static item that grows to fill the list's height (a virtualised
     /// `gpui::list` needs a definite height). Pair with [`Self::fill`].
-    pub fn item_static_fill(mut self, index: usize, element: impl IntoElement) -> Self {
+    pub(crate) fn item_static_fill(mut self, index: usize, element: impl IntoElement) -> Self {
         self.items.push((index, element.into_any_element(), Kind::Fill));
         self
     }
@@ -163,7 +163,7 @@ impl RowList {
     }
 
     /// The selected item: it holds `ov-selected`.
-    pub fn selected(mut self, selected: Option<usize>) -> Self {
+    pub(crate) fn selected(mut self, selected: Option<usize>) -> Self {
         self.selected = selected;
         self
     }
@@ -176,7 +176,7 @@ impl RowList {
 
     /// An item that paints nothing and takes nothing (a row being renamed:
     /// the field is the row).
-    pub fn inert(mut self, index: Option<usize>) -> Self {
+    pub(crate) fn inert(mut self, index: Option<usize>) -> Self {
         self.inert = index;
         self
     }
@@ -190,7 +190,7 @@ impl RowList {
     }
 
     /// The list fills its parent's height.
-    pub fn fill(mut self) -> Self {
+    pub(crate) fn fill(mut self) -> Self {
         self.fill = true;
         self
     }
@@ -225,14 +225,14 @@ impl RowList {
 
     /// Like [`Self::on_highlight`], with the item's bounds in window
     /// coordinates (a hover card anchors to them).
-    pub fn on_highlight_at(mut self, f: impl Fn(Option<usize>, Option<Bounds<Pixels>>, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_highlight_at(mut self, f: impl Fn(Option<usize>, Option<Bounds<Pixels>>, &mut Window, &mut App) + 'static) -> Self {
         self.on_highlight = Some(Rc::new(f));
         self
     }
 
     /// The wrapping this list applies, for rows built outside it. Call
     /// after the list's selection, handlers and pointer rule are set.
-    pub fn items(&self, window: &mut Window, cx: &mut App) -> ListItems {
+    pub(crate) fn items(&self, window: &mut Window, cx: &mut App) -> ListItems {
         let reported = window
             .use_keyed_state((self.id.clone(), "aui-list-reported"), cx, |_, _| Rc::new(Cell::new(None::<usize>)))
             .read(cx)

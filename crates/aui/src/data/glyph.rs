@@ -10,17 +10,17 @@ use aui_tokens::ActiveAui;
 use gpui::{div, prelude::*, px, radians, App, ElementId, Hsla, IntoElement, Pixels, Window};
 
 /// `.glyph{width:14px;height:14px}` and `.spinner` likewise.
-pub const GLYPH_SIZE: f32 = 14.0;
+pub(crate) const GLYPH_SIZE: f32 = 14.0;
 /// The check / x inside a glyph: `width:9px;height:9px`.
 const MARK_SIZE: f32 = 9.0;
 /// `@keyframes spin … .9s linear infinite`.
-pub const SPIN_PERIOD: Duration = Duration::from_millis(900);
+pub(crate) const SPIN_PERIOD: Duration = Duration::from_millis(900);
 /// FF's loading spinner turn (button.tsx: `spinner-move 2s linear infinite`).
-pub const FF_SPIN_PERIOD: Duration = Duration::from_secs(2);
+pub(crate) const FF_SPIN_PERIOD: Duration = Duration::from_secs(2);
 
 /// Which status a glyph shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GlyphKind {
+pub(crate) enum GlyphKind {
     /// success-soft ground, success check.
     Ok,
     /// danger-soft ground, danger x.
@@ -35,18 +35,19 @@ pub struct Glyph {
 }
 
 /// The success glyph.
-pub fn glyph_ok() -> Glyph {
+pub(crate) fn glyph_ok() -> Glyph {
     Glyph { kind: GlyphKind::Ok, size: px(GLYPH_SIZE) }
 }
 
 /// The error glyph.
-pub fn glyph_err() -> Glyph {
+pub(crate) fn glyph_err() -> Glyph {
     Glyph { kind: GlyphKind::Err, size: px(GLYPH_SIZE) }
 }
 
 impl Glyph {
     /// Overrides the diameter; the mark scales with it.
-    pub fn size(mut self, size: impl Into<Pixels>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn size(mut self, size: impl Into<Pixels>) -> Self {
         self.size = size.into();
         self
     }
@@ -95,7 +96,7 @@ impl Spinner {
     }
 
     /// Explicit track and arc colours (the page's pill stays dark in light).
-    pub fn colors(mut self, track: Hsla, arc: Hsla) -> Self {
+    pub(crate) fn colors(mut self, track: Hsla, arc: Hsla) -> Self {
         self.colors = Some((track, arc));
         self
     }
@@ -111,7 +112,7 @@ impl Spinner {
     /// FF's loading spinner (button.tsx): the arc in the foreground on a
     /// border-12 % track, one turn every 2 s. Adaptation: FF also breathes
     /// the arc's length (`spinner-dash 4s`); ours keeps a fixed quarter.
-    pub fn fluid(mut self, cx: &App) -> Self {
+    pub(crate) fn fluid(mut self, cx: &App) -> Self {
         let p = cx.aui().colors;
         self.colors = Some((p.line, p.fg));
         self.period = FF_SPIN_PERIOD;

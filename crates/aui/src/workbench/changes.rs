@@ -54,7 +54,7 @@ pub fn changes_caption(id: impl Into<ElementId>, label: impl Into<SharedString>,
 // ─────────────────────────────────────────────────────────────── change rows
 
 /// The status letter and its colour: M muted, A success, D danger.
-pub fn change_letter(kind: ChangeKind, p: &Palette) -> (&'static str, Hsla) {
+pub(crate) fn change_letter(kind: ChangeKind, p: &Palette) -> (&'static str, Hsla) {
     match kind {
         ChangeKind::Added => ("A", p.success),
         ChangeKind::Deleted => ("D", p.danger),
@@ -63,7 +63,7 @@ pub fn change_letter(kind: ChangeKind, p: &Palette) -> (&'static str, Hsla) {
 }
 
 /// `crates/baaz/src/right.rs` → (`right.rs`, `crates/baaz/src`).
-pub fn split_path(path: &str) -> (SharedString, SharedString) {
+pub(crate) fn split_path(path: &str) -> (SharedString, SharedString) {
     match path.rsplit_once('/') {
         Some((dir, name)) => (SharedString::from(name.to_string()), SharedString::from(dir.to_string())),
         None => (SharedString::from(path.to_string()), SharedString::default()),
@@ -71,7 +71,7 @@ pub fn split_path(path: &str) -> (SharedString, SharedString) {
 }
 
 /// The folder leaves a change row under this pane width.
-pub const CHANGE_FOLDER_MIN_WIDTH: f32 = 340.0;
+pub(crate) const CHANGE_FOLDER_MIN_WIDTH: f32 = 340.0;
 
 /// One changed file (docs/43 §2.6): 32 tall, r 6, gap 8 — chevron 12 muted in
 /// a 16 slot 4 in, the status letter `t-micro`, the name 14.3, the folder
@@ -263,7 +263,7 @@ impl RenderOnce for ChangeRow {
 // ─────────────────────────────────────────────────────────────── the diff
 
 /// `@@ -2820,10 +2820,12 @@` → (old start, old length).
-pub fn hunk_old_range(header: &str) -> Option<(u32, u32)> {
+pub(crate) fn hunk_old_range(header: &str) -> Option<(u32, u32)> {
     let minus = header.split_whitespace().find(|t| t.starts_with('-'))?;
     let body = &minus[1..];
     let (start, len) = match body.split_once(',') {
@@ -568,7 +568,7 @@ impl RenderOnce for DiffBody {
 
 /// The diff gutter for numbers up to `widest`: 36, or the digits plus the 8
 /// before the sign when that is wider.
-pub fn gutter_width(widest: u32) -> f32 {
+pub(crate) fn gutter_width(widest: u32) -> f32 {
     let digits = widest.max(1).to_string().len() as f32;
     (digits * 8.5 + 8.0).ceil().max(36.0)
 }

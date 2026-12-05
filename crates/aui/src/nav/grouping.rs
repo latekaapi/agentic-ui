@@ -11,20 +11,21 @@ use crate::nav::SessionSummary;
 #[derive(Debug, Clone, PartialEq)]
 pub struct StatusGroup {
     /// Stable id, reported by the toggle handler.
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The 12 px / 600 label.
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// The mono count after the label.
-    pub count: SharedString,
+    pub(crate) count: SharedString,
     /// Open: the chevron points down and the rows are visible.
-    pub open: bool,
+    pub(crate) open: bool,
     /// The rows under the header.
     pub sessions: Vec<SessionSummary>,
 }
 
 impl StatusGroup {
     /// An open group with `sessions` under it.
-    pub fn new(
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn new(
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
         count: impl Into<SharedString>,
@@ -34,7 +35,8 @@ impl StatusGroup {
     }
 
     /// Closes the group.
-    pub fn closed(mut self) -> Self {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn closed(mut self) -> Self {
         self.open = false;
         self
     }
@@ -135,7 +137,8 @@ impl ProjectGroup {
 
     /// Draws the project's mark in the leading box. Unset by default: the
     /// row is plain.
-    pub fn mark(mut self, initial: impl Into<SharedString>, colour: gpui::Hsla) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn mark(mut self, initial: impl Into<SharedString>, colour: gpui::Hsla) -> Self {
         self.mark = Some((initial.into(), colour));
         self
     }
@@ -178,14 +181,16 @@ impl ProjectGroup {
     /// Draws the collapse chevron in the leading box; the label follows at
     /// [`NAV_LABEL_X`]. Off by default: the row is a plain label starting
     /// at the leading centre.
-    pub fn chevron(mut self, chevron: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn chevron(mut self, chevron: bool) -> Self {
         self.chevron = chevron;
         self
     }
 
     /// Kept for compatibility; the mark draws from [`Self::current`] alone,
     /// so new callers can leave this off.
-    pub fn current_bar(mut self, current_bar: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn current_bar(mut self, current_bar: bool) -> Self {
         self.current_bar = current_bar;
         self
     }

@@ -35,7 +35,7 @@ pub struct FindMark {
 }
 
 /// The tints a find paints: every match, then the current one.
-pub fn find_mark_colors(palette: &aui_tokens::Palette) -> (Hsla, Hsla) {
+pub(crate) fn find_mark_colors(palette: &aui_tokens::Palette) -> (Hsla, Hsla) {
     (palette.warning_soft, palette.warning.alpha(palette.warning.a * FIND_CURRENT_ALPHA))
 }
 
@@ -48,7 +48,7 @@ const FIND_CURRENT_ALPHA: f32 = 0.5;
 /// byte ranges on char boundaries. Case-insensitive unless `match_case`
 /// (Unicode lowercase folding, an ASCII fast path). An empty needle finds
 /// nothing.
-pub fn find_ranges(hay: &str, needle: &str, match_case: bool) -> Vec<Range<usize>> {
+pub(crate) fn find_ranges(hay: &str, needle: &str, match_case: bool) -> Vec<Range<usize>> {
     if needle.is_empty() || hay.is_empty() {
         return Vec::new();
     }

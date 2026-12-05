@@ -73,7 +73,7 @@ const TASK_BASE: usize = 800;
 /// The Browse sidebar's tabs section. It lists the tabs you have open, not the
 /// day's: "Today" is a date (Sessions' bucket, History's heading) and the two
 /// meanings were one word (22 Nov).
-pub const BROWSE_TABS_SECTION: &str = "Open tabs";
+pub(crate) const BROWSE_TABS_SECTION: &str = "Open tabs";
 
 /// The Pinned label's hover key (a reserved chrome key, like `"search"`).
 const PINNED_KEY: &str = "pinned-head";
@@ -167,6 +167,7 @@ type IntentHandler = Rc<dyn Fn(SidebarIntent, &mut Window, &mut App)>;
 /// header field edits).
 #[derive(Clone)]
 enum RenameInput {
+    #[expect(dead_code)]
     Input(Entity<InputState>),
     Textarea(Entity<TextareaState>),
 }
@@ -298,7 +299,8 @@ impl SidebarScreen {
 
     /// The live text input for the rename in flight. Without it the
     /// field shows the model's draft as static text (captures, tests).
-    pub fn rename_input(mut self, input: &Entity<InputState>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn rename_input(mut self, input: &Entity<InputState>) -> Self {
         self.rename_input = Some(RenameInput::Input(input.clone()));
         self
     }
@@ -1098,7 +1100,7 @@ impl Ctx {
 /// A settled or never-replied status says nothing the trailing slot and the
 /// age do not already say, so it never takes the line (owner note
 /// 2026-10-10: "Settled · 6d · 1 turn" was noise).
-pub fn second_line_for(session: &SessionSummary, bylines: Bylines) -> Option<SharedString> {
+pub(crate) fn second_line_for(session: &SessionSummary, bylines: Bylines) -> Option<SharedString> {
     use crate::nav::{Byline, RowStatusKind};
     if bylines == Bylines::Off {
         return None;

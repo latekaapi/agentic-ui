@@ -70,13 +70,13 @@ const ACTION_GLYPH: f32 = 12.0;
 #[derive(Debug, Clone, PartialEq)]
 pub struct TermTab {
     /// Stable id (keys the tab's elements; intents report indices).
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The tab title.
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// Which agent owns the tab, if any. Drawn as the provider mark.
-    pub agent: Option<Provider>,
+    pub(crate) agent: Option<Provider>,
     /// A command is running: draws the accent busy dot.
-    pub busy: bool,
+    pub(crate) busy: bool,
 }
 
 impl TermTab {

@@ -30,10 +30,10 @@ use crate::transcript::{selection_bar, QUOTE_BAR_H};
 
 /// A line selection's report: the new range over the view's selectable
 /// lines (end exclusive, never empty).
-pub type SelectLinesHandler = Rc<dyn Fn(Range<usize>, &mut Window, &mut App) + 'static>;
+pub(crate) type SelectLinesHandler = Rc<dyn Fn(Range<usize>, &mut Window, &mut App) + 'static>;
 
 /// The lines from `anchor` to `head`, inclusive of both, in order.
-pub fn line_range(anchor: usize, head: usize) -> Range<usize> {
+pub(crate) fn line_range(anchor: usize, head: usize) -> Range<usize> {
     anchor.min(head)..anchor.max(head) + 1
 }
 
@@ -53,7 +53,7 @@ pub fn selected_lines(lines: &[String], range: &Range<usize>) -> Option<String> 
 /// What a press on line `line` makes of the held selection: a shift-press
 /// extends from the anchor (the drag's own, else the held range's start),
 /// any other press selects the one line.
-pub fn press_range(line: usize, shift: bool, held: Option<&Range<usize>>, anchor: Option<usize>) -> (usize, Range<usize>) {
+pub(crate) fn press_range(line: usize, shift: bool, held: Option<&Range<usize>>, anchor: Option<usize>) -> (usize, Range<usize>) {
     match (shift, held) {
         (true, Some(held)) => {
             let anchor = anchor.filter(|a| *a == held.start || *a + 1 == held.end).unwrap_or(held.start);
@@ -67,8 +67,8 @@ pub fn press_range(line: usize, shift: bool, held: Option<&Range<usize>>, anchor
 /// the button is still down.
 #[derive(Default)]
 pub(crate) struct DragState {
-    pub anchor: Option<usize>,
-    pub dragging: bool,
+    pub(crate) anchor: Option<usize>,
+    pub(crate) dragging: bool,
 }
 
 /// Makes `row` (selectable line `line`) answer the pointer: a press
@@ -128,13 +128,13 @@ pub(crate) fn note_line<E: ParentElement>(row: E, ix: usize, selected: Option<&R
 /// the selection's first line and the foot of its last, each when that line
 /// was laid out this frame, and the left edge of the text.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct LineSpan {
+pub(crate) struct LineSpan {
     /// The first selected line's top, when it was drawn.
-    pub first_top: Option<f32>,
+    pub(crate) first_top: Option<f32>,
     /// The last selected line's foot, when it was drawn.
-    pub last_bottom: Option<f32>,
+    pub(crate) last_bottom: Option<f32>,
     /// The text column's left edge.
-    pub left: f32,
+    pub(crate) left: f32,
 }
 
 #[derive(Default)]
@@ -152,7 +152,7 @@ pub struct LineSelectGeometry(Rc<RefCell<GeomState>>);
 
 impl LineSelectGeometry {
     /// Where the selected lines were last drawn; `None` when none was.
-    pub fn span(&self) -> Option<LineSpan> {
+    pub(crate) fn span(&self) -> Option<LineSpan> {
         self.0.borrow().cur
     }
 
@@ -205,7 +205,7 @@ fn close(a: Option<f32>, b: Option<f32>) -> bool {
 /// hung above, it covered the line over the selection (22 Nov). When the first
 /// line has scrolled off the top, it stays level with the last line's foot
 /// instead; `None` when neither end is in view.
-pub fn line_bar_top(first_top: Option<f32>, last_bottom: Option<f32>, height: f32) -> Option<f32> {
+pub(crate) fn line_bar_top(first_top: Option<f32>, last_bottom: Option<f32>, height: f32) -> Option<f32> {
     let lowest = (height - QUOTE_BAR_H).max(0.0);
     match (first_top, last_bottom) {
         (Some(first), _) if first < height => Some(first.clamp(0.0, lowest)),

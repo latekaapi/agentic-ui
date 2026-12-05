@@ -35,7 +35,7 @@ pub enum GoalPillState {
 
 impl GoalPillState {
     /// The state's word.
-    pub fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Running => "Working",
             Self::Met => "Met",
@@ -110,7 +110,7 @@ impl GoalPill {
 }
 
 /// `12m · 4 turns · 48k tokens`.
-pub fn goal_meta(model: &GoalPillModel) -> String {
+pub(crate) fn goal_meta(model: &GoalPillModel) -> String {
     format!("{} · {} turn{} · {} tokens", model.elapsed, model.turns, if model.turns == 1 { "" } else { "s" }, model.tokens)
 }
 

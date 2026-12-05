@@ -85,7 +85,7 @@ use crate::nav::{Grouping, SessionSummary};
 /// About four rows a side at the shared 30 px row metric: enough that a fast
 /// wheel burst never shows unmeasured rows, small enough that a frame still
 /// builds O(visible) rows. Scroll tuning, not a visual size.
-pub const SIDEBAR_OVERDRAW: f32 = 120.0;
+pub(crate) const SIDEBAR_OVERDRAW: f32 = 120.0;
 
 /// Build the caller-owned [`ListState`] for a sidebar of `item_count` rows:
 /// top-aligned, with the [`SIDEBAR_OVERDRAW`] runway.
@@ -252,7 +252,7 @@ pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
 
 /// The session a row stands for, a nested one included; `None` for a head,
 /// a header and a fold.
-pub fn row_session<'a>(row: &SidebarRow, grouping: &'a Grouping) -> Option<&'a SessionSummary> {
+pub(crate) fn row_session<'a>(row: &SidebarRow, grouping: &'a Grouping) -> Option<&'a SessionSummary> {
     let at = |group: usize, session: usize| match grouping {
         Grouping::Status(groups) => groups.get(group)?.sessions.get(session),
         Grouping::Project(groups) => groups.get(group)?.sessions.get(session),

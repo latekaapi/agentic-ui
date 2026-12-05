@@ -15,9 +15,9 @@ use aui_tokens::{scale, ActiveAui};
 use gpui::{div, point, prelude::*, px, AnyElement, App, ElementId, Pixels, Point, SharedString, Window};
 
 /// The dot's diameter.
-pub const AGENT_CURSOR_DOT: f32 = scale::SP_4;
+pub(crate) const AGENT_CURSOR_DOT: f32 = scale::SP_4;
 /// The ring's diameter around it.
-pub const AGENT_CURSOR_RING: f32 = scale::SP_6;
+pub(crate) const AGENT_CURSOR_RING: f32 = scale::SP_6;
 
 /// The cursor at `at` (relative to the layer the host draws it in), named
 /// `label` (`"<agent> is acting here"`). Absolutely positioned: the host's

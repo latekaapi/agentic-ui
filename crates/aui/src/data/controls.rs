@@ -109,7 +109,7 @@ impl CheckboxState {
     }
 
     /// The state word for accessible names (`off` / `on` / `mixed`).
-    pub fn state_word(&self) -> &'static str {
+    pub(crate) fn state_word(&self) -> &'static str {
         match self {
             CheckboxState::Off => "off",
             CheckboxState::On => "on",

@@ -89,11 +89,11 @@ impl InkLevel {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CostSegment {
     /// Legend text (`This project 1.2k`).
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// Share of the bar; normalised at draw (`widths`).
-    pub fraction: f32,
+    pub(crate) fraction: f32,
     /// Which ink grey the slice wears.
-    pub level: InkLevel,
+    pub(crate) level: InkLevel,
 }
 
 impl CostSegment {
@@ -216,7 +216,7 @@ impl SkillState {
     }
 
     /// The three segment labels in order.
-    pub fn segment_labels() -> [SharedString; 3] {
+    pub(crate) fn segment_labels() -> [SharedString; 3] {
         ["Automatic".into(), "Only when I type /".into(), "Off".into()]
     }
 
@@ -244,11 +244,11 @@ impl SkillState {
 pub struct DetailAction {
     /// Stable identity, handed back by
     /// [`SkillDetailIntent::Action`].
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The button label.
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// Drawn accent, at the row's far right. Only one should be set.
-    pub primary: bool,
+    pub(crate) primary: bool,
 }
 
 impl DetailAction {
@@ -260,16 +260,16 @@ impl DetailAction {
 
 /// One titled section of the detail pane; the body is the caller's slot
 /// (description text, rendered SKILL.md, the file list, diagnostics).
-pub struct DetailSection {
+pub(crate) struct DetailSection {
     /// The section title, sentence case (`What the model sees`).
-    pub title: SharedString,
+    pub(crate) title: SharedString,
     /// The section body.
-    pub body: AnyElement,
+    pub(crate) body: AnyElement,
 }
 
 impl DetailSection {
     /// A titled section around `body`.
-    pub fn new(title: impl Into<SharedString>, body: impl IntoElement) -> Self {
+    pub(crate) fn new(title: impl Into<SharedString>, body: impl IntoElement) -> Self {
         Self { title: title.into(), body: body.into_any_element() }
     }
 }

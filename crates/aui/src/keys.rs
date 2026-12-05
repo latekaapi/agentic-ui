@@ -81,7 +81,7 @@ pub const APPROVAL_CONTEXT: &str = "AuiApproval";
 
 /// Installs the default bindings. Called by [`crate::init`]; an application
 /// that wants a different keymap can rebind the same actions afterwards.
-pub fn bind(cx: &mut App) {
+pub(crate) fn bind(cx: &mut App) {
     let dismiss = format!("{MENU_CONTEXT} || {APPROVAL_CONTEXT} || {ROOT_CONTEXT}");
     cx.bind_keys([
         KeyBinding::new("cmd-b", ToggleSidebar, None),

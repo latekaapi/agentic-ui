@@ -67,7 +67,7 @@ impl SelectionKey {
     }
 
     /// Key of the `index`-th heading under `prefix`.
-    pub fn heading(prefix: &str, index: usize) -> Self {
+    pub(crate) fn heading(prefix: &str, index: usize) -> Self {
         SelectionKey(format!("{prefix}h{index}"))
     }
 
@@ -87,7 +87,7 @@ impl SelectionKey {
 
     /// Key of one table cell: `index` is the block, `row` is `None` for a
     /// header cell and `Some` for a body row, `col` the column.
-    pub fn table_cell(prefix: &str, index: usize, row: Option<usize>, col: usize) -> Self {
+    pub(crate) fn table_cell(prefix: &str, index: usize, row: Option<usize>, col: usize) -> Self {
         match row {
             None => SelectionKey(format!("{prefix}t{index}-h{col}")),
             Some(row) => SelectionKey(format!("{prefix}t{index}-{row}-{col}")),
@@ -96,7 +96,7 @@ impl SelectionKey {
 
     /// The key prefix for blocks nested inside the `index`-th quote: inner
     /// keys read `q{index}-…`, so quote cells never collide with siblings.
-    pub fn quote_prefix(prefix: &str, index: usize) -> String {
+    pub(crate) fn quote_prefix(prefix: &str, index: usize) -> String {
         format!("{prefix}q{index}-")
     }
 }
@@ -120,7 +120,7 @@ pub struct TextSelection {
 
 /// A selection intent: `Some` replaces the app's stored selection, `None`
 /// clears it.
-pub type SelectionHandler = Rc<dyn Fn(Option<TextSelection>, &mut Window, &mut App)>;
+pub(crate) type SelectionHandler = Rc<dyn Fn(Option<TextSelection>, &mut Window, &mut App)>;
 
 /// One end of a cross-cell span: which cell, and the byte offset into that
 /// cell's shaped text. Offsets come from the same `index_for_position`
@@ -184,7 +184,8 @@ impl MessageSelection {
     /// range normalized (`start <= end`); `None` for cross-cell spans. A
     /// caret cannot be built through [`new`](Self::new), so this only returns
     /// `None` across cells.
-    pub fn single_cell(&self) -> Option<TextSelection> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn single_cell(&self) -> Option<TextSelection> {
         if self.anchor.cell != self.focus.cell {
             return None;
         }
@@ -208,7 +209,7 @@ impl MessageSelection {
     /// part in the span (outside it, an empty slice, or a key the source no
     /// longer renders). Reversed drags (focus before anchor) render exactly
     /// like forward ones.
-    pub fn range_for_cell(
+    pub(crate) fn range_for_cell(
         &self,
         cell: &SelectionKey,
         text_len: usize,
@@ -310,7 +311,7 @@ pub enum SpanEvent {
 /// view's [`SpanSession`]. Kept separate from [`SelectionHandler`] so views
 /// that never span (and the harness's `select-text:` step) keep compiling
 /// untouched.
-pub type SpanHandler = Rc<dyn Fn(SpanEvent, &mut Window, &mut App)>;
+pub(crate) type SpanHandler = Rc<dyn Fn(SpanEvent, &mut Window, &mut App)>;
 
 /// The caller-owned cross-cell drag session: the pending anchor while the
 /// button is held, and whether the pointer has moved since the press. The app
@@ -667,7 +668,7 @@ fn emit_clamped(
 }
 
 /// One selectable run of shaped text. Build with [`selectable_text`].
-pub struct SelectableText {
+pub(crate) struct SelectableText {
     id: ElementId,
     text: SharedString,
     runs: Vec<TextRun>,
@@ -687,7 +688,7 @@ pub struct SelectableText {
 /// shaped string. Chain [`SelectableText::runs`] for styling,
 /// [`SelectableText::selection`] for the visible range, and
 /// [`SelectableText::on_selection_change`] for intents.
-pub fn selectable_text(
+pub(crate) fn selectable_text(
     id: impl Into<ElementId>,
     key: SelectionKey,
     text: impl Into<SharedString>,
@@ -711,21 +712,21 @@ pub fn selectable_text(
 
 impl SelectableText {
     /// The text runs (same shape as `StyledText::with_runs`).
-    pub fn runs(mut self, runs: Vec<TextRun>) -> Self {
+    pub(crate) fn runs(mut self, runs: Vec<TextRun>) -> Self {
         self.runs = runs;
         self
     }
 
     /// The visible selection, in local byte indices; `None` (the default)
     /// paints plain text. The range splits the runs around it at paint time.
-    pub fn selection(mut self, range: Option<Range<usize>>) -> Self {
+    pub(crate) fn selection(mut self, range: Option<Range<usize>>) -> Self {
         self.selection = range;
         self
     }
 
     /// The highlight colour behind selected glyphs — the theme's `selection`
     /// token. Without it a selection range paints nothing.
-    pub fn selection_color(mut self, color: Hsla) -> Self {
+    pub(crate) fn selection_color(mut self, color: Hsla) -> Self {
         self.color = Some(color);
         self
     }
@@ -734,7 +735,7 @@ impl SelectableText {
     /// their own colour, under the selection (a selection over a mark wins).
     /// Ranges past the text or off a char boundary are dropped, so marks
     /// computed for an older text never panic.
-    pub fn marks(mut self, marks: Vec<(Range<usize>, Hsla)>) -> Self {
+    pub(crate) fn marks(mut self, marks: Vec<(Range<usize>, Hsla)>) -> Self {
         let text = self.text.clone();
         self.marks = marks
             .into_iter()
@@ -746,7 +747,7 @@ impl SelectableText {
     /// Clickable link ranges with their targets, in local byte indices. A
     /// press-release without movement on one fires
     /// [`SelectableText::on_link`]; movement starts a selection instead.
-    pub fn links(mut self, links: Vec<LinkRange>) -> Self {
+    pub(crate) fn links(mut self, links: Vec<LinkRange>) -> Self {
         let (ranges, targets) = links
             .into_iter()
             .map(|link| (link.range, link.target))
@@ -757,14 +758,14 @@ impl SelectableText {
     }
 
     /// Fires when a press-release without movement lands on a link range.
-    pub fn on_link(mut self, f: impl Fn(LinkTarget, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_link(mut self, f: impl Fn(LinkTarget, &mut Window, &mut App) + 'static) -> Self {
         self.on_link = Some(Rc::new(f));
         self
     }
 
     /// Fires on drags and word / paragraph picks (`Some`) and on plain
     /// clicks elsewhere in the cell (`None`, clearing the selection).
-    pub fn on_selection_change(
+    pub(crate) fn on_selection_change(
         mut self,
         f: impl Fn(Option<TextSelection>, &mut Window, &mut App) + 'static,
     ) -> Self {
@@ -779,7 +780,7 @@ impl SelectableText {
     /// paragraph picks. A view in span mode wires this instead of
     /// [`on_selection_change`](Self::on_selection_change); wiring both
     /// double-reports drags.
-    pub fn on_span_event(mut self, f: impl Fn(SpanEvent, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_span_event(mut self, f: impl Fn(SpanEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_span = Some(Rc::new(f));
         self
     }

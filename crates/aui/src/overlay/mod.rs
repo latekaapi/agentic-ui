@@ -24,7 +24,7 @@ pub fn scrim() -> gpui::Hsla {
 /// The priority every popover in the library paints at. Deferred draws are
 /// painted in priority order, so a menu opened from inside another popover can
 /// ask for [`POPOVER_LAYER`] + 1 and land on top of it.
-pub const POPOVER_LAYER: usize = 1;
+pub(crate) const POPOVER_LAYER: usize = 1;
 
 /// Lifts an anchored overlay — a menu, a popover, a hover card — out of the
 /// paint order of the surface it hangs off.
@@ -121,7 +121,7 @@ pub enum SubmenuSide {
 
 /// How far a submenu keeps from the window's edges: the parent menus' own
 /// gap to their trigger ([`scale::SP_2`]).
-pub const SUBMENU_INSET: f32 = scale::SP_2;
+pub(crate) const SUBMENU_INSET: f32 = scale::SP_2;
 
 /// Where a submenu sits beside its parent menu, in window coordinates: the
 /// one fit rule for every submenu, on every side.
@@ -141,7 +141,7 @@ pub const SUBMENU_INSET: f32 = scale::SP_2;
 ///
 /// The returned bounds' height is the capped height; hand it to the panel
 /// as its maximum.
-pub fn submenu_seat(parent: Bounds<Pixels>, row_top: Pixels, wanted: Size<Pixels>, viewport: Size<Pixels>, gap: Pixels, prefer: SubmenuSide) -> Bounds<Pixels> {
+pub(crate) fn submenu_seat(parent: Bounds<Pixels>, row_top: Pixels, wanted: Size<Pixels>, viewport: Size<Pixels>, gap: Pixels, prefer: SubmenuSide) -> Bounds<Pixels> {
     let inset = px(SUBMENU_INSET);
     let width = wanted.width;
     let right = parent.origin.x + parent.size.width + gap;

@@ -18,13 +18,13 @@ mod row;
 mod sections;
 
 pub use crate::data::{checkbox, segmented, switch, Checkbox, CheckboxIntent, CheckboxState, Segmented, Switch, SwitchIntent};
-pub use catalog::{catalog_row, not_seen_reasons, CatalogIntent, CatalogProvider, CatalogReach, CatalogRow, CatalogRowModel};
+pub use catalog::{catalog_row, CatalogIntent, CatalogProvider, CatalogReach, CatalogRow, CatalogRowModel};
 pub use import::{
     added_tokens, default_primary_label, format_tokens, import_preview, menu_row_two_line, selected_rows, ImportPreview,
     ImportPreviewIntent, ImportRow, ImportStatus, MenuTwoLineRow,
 };
 pub use row::{skill_row, ChipTone, SkillChip, SkillMode, SkillRow, SkillRowIntent, SkillRowModel};
 pub use sections::{
-    cost_meter, scope_section_header, segment_widths, skill_detail, CostMeter, CostSegment, DetailAction, DetailSection,
-    ScopeSectionHeader, SkillDetail, SkillDetailIntent, SkillState, InkLevel,
+    cost_meter, scope_section_header, segment_widths, skill_detail, CostMeter, CostSegment,
+    DetailAction, ScopeSectionHeader, SkillDetail, SkillDetailIntent, SkillState, InkLevel,
 };

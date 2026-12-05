@@ -22,7 +22,7 @@ use crate::transcript::{tool_card, transcript_card, ToolCardIntent};
 
 /// Collapsed preview rows before the `+k more` row (the image3 idiom: two
 /// rows, then the overflow count).
-pub const GROUP_PREVIEW: usize = 2;
+pub(crate) const GROUP_PREVIEW: usize = 2;
 /// `.tg-h{gap:8px}`; header text is the card frame's shared 12.5 px.
 const HEADER_GAP: f32 = 8.0;
 /// The closed preview: padding 6 / 10 / 8, caption.
@@ -122,17 +122,17 @@ impl ToolGroup {
 }
 
 /// Preview rows past the first [`GROUP_PREVIEW`] collapse into the more row.
-pub fn preview_hidden(total: usize) -> usize {
+pub(crate) fn preview_hidden(total: usize) -> usize {
     total.saturating_sub(GROUP_PREVIEW)
 }
 
 /// `+3 more` for the collapsed preview's overflow row.
-pub fn more_label(hidden: usize) -> String {
+pub(crate) fn more_label(hidden: usize) -> String {
     format!("+{hidden} more")
 }
 
 /// `1 call` / `N calls` for the muted header count.
-pub fn count_label(calls: usize) -> String {
+pub(crate) fn count_label(calls: usize) -> String {
     if calls == 1 { "1 call".to_string() } else { format!("{calls} calls") }
 }
 
@@ -141,7 +141,7 @@ pub fn count_label(calls: usize) -> String {
 /// drops its own `N calls` instead of saying the count twice. Any other
 /// number (`Checked 2FA flow` with 3 calls) or the same digits inside a
 /// word (`2FA` with 2 calls) keeps the suffix.
-pub fn summary_has_count(summary: &str, calls: usize) -> bool {
+pub(crate) fn summary_has_count(summary: &str, calls: usize) -> bool {
     let want = calls.to_string();
     let bytes = summary.as_bytes();
     let mut i = 0;

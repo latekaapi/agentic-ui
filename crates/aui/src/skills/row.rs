@@ -59,9 +59,9 @@ pub enum ChipTone {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkillChip {
     /// The chip text.
-    pub label: SharedString,
+    pub(crate) label: SharedString,
     /// Quiet or warning.
-    pub tone: ChipTone,
+    pub(crate) tone: ChipTone,
 }
 
 impl SkillChip {

@@ -18,9 +18,9 @@ use super::button::button;
 // tokens.json (see `crate::interact` for the shared row metrics).
 
 /// The container radius of a card and a banner (`r-lg`, 10).
-pub const R_CARD: f32 = 10.0;
+pub(crate) const R_CARD: f32 = 10.0;
 /// A card's header row height (docs/83 §5: 36).
-pub const CARD_HEADER_H: f32 = 36.0;
+pub(crate) const CARD_HEADER_H: f32 = 36.0;
 /// A card's inner padding on x.
 pub const CARD_PAD_X: f32 = 16.0;
 /// A card's inner padding on y.
@@ -30,11 +30,11 @@ pub const SETTINGS_ROW_PAD_Y: f32 = 16.0;
 /// The gap between a settings row's text and its control.
 pub const SETTINGS_ROW_GAP: f32 = 24.0;
 /// The space between a section title and its first row.
-pub const SECTION_TITLE_GAP: f32 = 8.0;
+pub(crate) const SECTION_TITLE_GAP: f32 = 8.0;
 /// A banner's height (docs/83 §5: 36).
-pub const BANNER_H: f32 = 36.0;
+pub(crate) const BANNER_H: f32 = 36.0;
 /// A banner's inner padding on x.
-pub const BANNER_PAD_X: f32 = 12.0;
+pub(crate) const BANNER_PAD_X: f32 = 12.0;
 
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -82,7 +82,8 @@ impl Card {
     }
 
     /// A caller-built header row in place of [`Self::title`].
-    pub fn header(mut self, header: impl IntoElement) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
     }
@@ -156,7 +157,7 @@ pub fn section(title: impl Into<SharedString>) -> Section {
 
 impl Section {
     /// A muted line under the title.
-    pub fn description(mut self, text: impl Into<SharedString>) -> Self {
+    pub(crate) fn description(mut self, text: impl Into<SharedString>) -> Self {
         self.description = Some(text.into());
         self
     }

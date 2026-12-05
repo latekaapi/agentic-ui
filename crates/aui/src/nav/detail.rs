@@ -66,45 +66,45 @@ pub const SESSION_DETAIL_DELAY: Duration = durations::SLOW;
 
 /// Width of the detail card: the mockup's 320 px — wide enough for a full
 /// ask at the sidebar's narrow end, narrow enough to sit beside it.
-pub const SESSION_DETAIL_WIDTH: f32 = 320.0;
+pub(crate) const SESSION_DETAIL_WIDTH: f32 = 320.0;
 
 /// How many newline-separated lines the quoted ask keeps; further lines are
 /// dropped with an ellipsis.
-pub const SESSION_DETAIL_ASK_LINES: usize = 2;
+pub(crate) const SESSION_DETAIL_ASK_LINES: usize = 2;
 
 /// How many newline-separated lines the attention box keeps; further lines
 /// are dropped with an ellipsis.
-pub const SESSION_DETAIL_ATTENTION_LINES: usize = 3;
+pub(crate) const SESSION_DETAIL_ATTENTION_LINES: usize = 3;
 
 /// How many wrapped lines of the title the hover card keeps: the title
 /// element clamps to this many laid-out lines (see `line_clamp` in the
 /// render), so a long title wraps to at most three lines, never producing a
 /// panel taller than the cap.
-pub const SESSION_DETAIL_TITLE_LINES: usize = 3;
+pub(crate) const SESSION_DETAIL_TITLE_LINES: usize = 3;
 
 /// Character budget for the clamped title: the line budget above, plus this
 /// ceiling for one unbroken run of text. At the card's text width a 13 px
 /// semibold title fits roughly 35 characters a line, so 100 characters hold
 /// about three wrapped lines; longer titles are cut with an ellipsis. Kept
 /// together with the newline clamp in [`clamp_detail_title`].
-pub const SESSION_DETAIL_TITLE_CHARS: usize = 100;
+pub(crate) const SESSION_DETAIL_TITLE_CHARS: usize = 100;
 
 /// Max height of the card's middle excerpt region (the ask quote and the
 /// attention box): excerpts past this clip inside the middle only, so the
 /// title, the meta row and the footer always stay visible. Sized so the whole
 /// panel — header, middle, meta, footer, padding — stays within
 /// [`SESSION_DETAIL_MAX_H`].
-pub const SESSION_DETAIL_MIDDLE_MAX_H: f32 = 260.0;
+pub(crate) const SESSION_DETAIL_MIDDLE_MAX_H: f32 = 260.0;
 
 /// Max height of the hover card: the whole panel never grows past this. Only
 /// the middle excerpt region clips under it — never the shadow, the title,
 /// or the bottom meta rows.
-pub const SESSION_DETAIL_MAX_H: f32 = 420.0;
+pub(crate) const SESSION_DETAIL_MAX_H: f32 = 420.0;
 
 /// Clamp `title` to [`SESSION_DETAIL_TITLE_LINES`] newline-separated lines
 /// and [`SESSION_DETAIL_TITLE_CHARS`] characters; an ellipsis marks text
 /// dropped past either budget. Pure, so the cap is unit-testable.
-pub fn clamp_detail_title(title: &str) -> String {
+pub(crate) fn clamp_detail_title(title: &str) -> String {
     let lines = first_lines(title, SESSION_DETAIL_TITLE_LINES);
     if lines.chars().count() <= SESSION_DETAIL_TITLE_CHARS {
         return lines;
@@ -261,7 +261,7 @@ impl SessionDetail {
     }
 
     /// The data behind this card, for tests and tooling.
-    pub fn data(&self) -> SessionDetailData {
+    pub(crate) fn data(&self) -> SessionDetailData {
         SessionDetailData {
             title: self.title.clone(),
             ask: self.ask.clone(),
@@ -572,7 +572,8 @@ const QUOTE_RAIL: f32 = 2.0;
 /// `trigger` is the hovered row's bounds in window coordinates (measured in
 /// prepaint with `on_children_prepainted`); the card hangs below the row, so
 /// it never covers the row's own click target.
-pub fn anchored_session_detail(trigger: Bounds<Pixels>, detail: SessionDetail) -> impl IntoElement {
+#[expect(dead_code)]
+pub(crate) fn anchored_session_detail(trigger: Bounds<Pixels>, detail: SessionDetail) -> impl IntoElement {
     anchored_menu(trigger, MenuSide::Below, MenuAlign::Start, detail)
 }
 
@@ -593,7 +594,8 @@ pub const SESSION_DETAIL_GAP: f32 = scale::SP_2;
 /// edge, `window` the window bounds, `card` the card's measured size. Pure,
 /// so the seat is unit-testable without a window; the element below trusts
 /// gpui's fit to apply the same slide at layout.
-pub fn session_detail_side_origin(
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn session_detail_side_origin(
     row: Bounds<Pixels>,
     sidebar_right: Pixels,
     window: Bounds<Pixels>,

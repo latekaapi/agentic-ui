@@ -26,23 +26,24 @@ const LIST_MARGIN: f32 = 6.0;
 /// `.caret{width:2px;height:15px;background:var(--accent);vertical-align:-3px;
 /// margin-left:1px;animation:blink 1s steps(2) infinite}` — the streaming
 /// caret's geometry, shared by every turn that can stream.
-pub const CARET_W: f32 = 2.0;
+pub(crate) const CARET_W: f32 = 2.0;
 /// The caret's height.
-pub const CARET_H: f32 = 16.0;
+pub(crate) const CARET_H: f32 = 16.0;
 /// The caret's gap from the last glyph.
-pub const CARET_MARGIN_LEFT: f32 = 1.0;
+pub(crate) const CARET_MARGIN_LEFT: f32 = 1.0;
 /// `vertical-align:-3px`: the caret's box hangs 3 px below the text baseline.
-pub const CARET_BASELINE_DROP: f32 = 3.0;
+pub(crate) const CARET_BASELINE_DROP: f32 = 3.0;
 /// Whether the streaming caret is on this frame: always — D4's caret is
 /// solid (docs/41 §3, nothing animates in prose), so it never asks for a
 /// frame of its own.
-pub fn caret_visible(_id: impl Into<gpui_kit::base::TransitionId>, _window: &mut Window, _cx: &mut App) -> bool {
+#[expect(dead_code)]
+pub(crate) fn caret_visible(_id: impl Into<gpui_kit::base::TransitionId>, _window: &mut Window, _cx: &mut App) -> bool {
     true
 }
 
 /// The caret's offset from the top of the line box it closes: centred in the
 /// line, then dropped by `vertical-align`.
-pub fn caret_top_in_line(line_height: gpui::Pixels, caret_height: gpui::Pixels) -> gpui::Pixels {
+pub(crate) fn caret_top_in_line(line_height: gpui::Pixels, caret_height: gpui::Pixels) -> gpui::Pixels {
     (line_height - caret_height) / 2.0 + px(CARET_BASELINE_DROP)
 }
 

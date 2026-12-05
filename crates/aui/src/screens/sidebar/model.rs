@@ -506,10 +506,10 @@ pub enum GroupKey {
 
 impl GroupKey {
     /// Every grouping, in menu order.
-    pub const ALL: [GroupKey; 2] = [GroupKey::Project, GroupKey::Date];
+    pub(crate) const ALL: [GroupKey; 2] = [GroupKey::Project, GroupKey::Date];
 
     /// The menu label.
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             GroupKey::Project => "Project",
             GroupKey::Date => "Date",
@@ -532,10 +532,10 @@ pub enum SortKey {
 
 impl SortKey {
     /// Every order, in menu order.
-    pub const ALL: [SortKey; 3] = [SortKey::Recent, SortKey::Created, SortKey::Name];
+    pub(crate) const ALL: [SortKey; 3] = [SortKey::Recent, SortKey::Created, SortKey::Name];
 
     /// The menu label.
-    pub fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             SortKey::Recent => "Recent activity",
             SortKey::Created => "Created",

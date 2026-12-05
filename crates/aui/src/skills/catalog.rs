@@ -65,7 +65,7 @@ pub struct CatalogRowModel {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogIntent {
     /// The row's id.
-    pub skill: SharedString,
+    pub(crate) skill: SharedString,
     /// The provider's id.
     pub provider: SharedString,
     /// On or off.
@@ -73,7 +73,7 @@ pub struct CatalogIntent {
 }
 
 /// The row's "not seen" reasons, each once, in provider order.
-pub fn not_seen_reasons(providers: &[CatalogProvider]) -> Vec<SharedString> {
+pub(crate) fn not_seen_reasons(providers: &[CatalogProvider]) -> Vec<SharedString> {
     let mut out: Vec<SharedString> = Vec::new();
     for provider in providers {
         if let CatalogReach::NotSeen { reason } = &provider.reach {

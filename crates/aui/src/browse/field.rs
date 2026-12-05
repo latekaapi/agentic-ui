@@ -105,7 +105,7 @@ pub struct FieldRow {
 
 impl FieldRow {
     /// The accessible name of the row's button: `<title>, <hint>`.
-    pub fn label(&self) -> SharedString {
+    pub(crate) fn label(&self) -> SharedString {
         SharedString::from(format!("{}, {}", self.title, self.hint))
     }
 }
@@ -114,7 +114,7 @@ impl FieldRow {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldModel {
     /// The typed query.
-    pub query: SharedString,
+    pub(crate) query: SharedString,
     /// The rows, in display order (see [`rank`]).
     pub rows: Vec<FieldRow>,
     /// The highlighted row, an index into [`FieldModel::rows`].
@@ -171,9 +171,9 @@ pub struct FieldCommand {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FieldSources {
     /// The provider name on the Ask and Task rows (`Claude`).
-    pub provider: SharedString,
+    pub(crate) provider: SharedString,
     /// The search engine name on the Search row (`Google`).
-    pub search_engine: SharedString,
+    pub(crate) search_engine: SharedString,
     /// The open tabs, most recent first.
     pub tabs: Vec<FieldTab>,
     /// The history, most frequent first.
@@ -580,7 +580,8 @@ type IntentHandler = Rc<dyn Fn(FieldIntent, &mut Window, &mut App)>;
 /// view (or in window state) and hand its value to [`FieldModel`] every
 /// frame. The same [`TextareaState`] pattern the composer builds with
 /// [`crate::composer::composer_state`], pinned to one row.
-pub fn field_state(
+#[expect(dead_code)]
+pub(crate) fn field_state(
     placeholder: impl Into<SharedString>,
     window: &mut Window,
     cx: &mut gpui::Context<TextareaState>,
@@ -642,7 +643,8 @@ impl Field {
     /// A scope pill before the query (R4: `Bookmarks`, `History`): the
     /// rows are only that kind. The host owns leaving the scope (⌫ on an
     /// empty query, the pill's ×) through [`FieldIntent::Unscope`].
-    pub fn scope(mut self, scope: Option<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn scope(mut self, scope: Option<SharedString>) -> Self {
         self.scope = scope;
         self
     }

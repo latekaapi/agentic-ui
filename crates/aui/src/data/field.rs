@@ -16,7 +16,7 @@ use crate::interact::R_ITEM;
 
 /// The field's minimum height (docs/83 §7: 32, token `field-h`). A
 /// multi-line field grows.
-pub const FIELD_H: f32 = aui_tokens::scale::FIELD_H;
+pub(crate) const FIELD_H: f32 = aui_tokens::scale::FIELD_H;
 /// The text's inset from the edge.
 const FIELD_PAD_X: f32 = 8.0;
 const FIELD_PAD_Y: f32 = 4.0;

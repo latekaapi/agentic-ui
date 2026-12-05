@@ -5,11 +5,11 @@ use aui_tokens::{ActiveAui, AgentState};
 use gpui::{div, prelude::*, px, App, ElementId, IntoElement, Pixels, Window};
 
 /// `.dot{width:7px;height:7px}`.
-pub const DOT_SIZE: f32 = 7.0;
+pub(crate) const DOT_SIZE: f32 = 7.0;
 
 /// A status dot. Build with [`status_dot`].
 #[derive(IntoElement)]
-pub struct StatusDot {
+pub(crate) struct StatusDot {
     id: ElementId,
     state: AgentState,
     pulse: bool,
@@ -18,13 +18,13 @@ pub struct StatusDot {
 }
 
 /// A dot in the state's colour.
-pub fn status_dot(id: impl Into<ElementId>, state: AgentState) -> StatusDot {
+pub(crate) fn status_dot(id: impl Into<ElementId>, state: AgentState) -> StatusDot {
     StatusDot { id: id.into(), state, pulse: false, phase: None, size: px(DOT_SIZE) }
 }
 
 impl StatusDot {
     /// Adds the expanding ring (`.dot.pulse`).
-    pub fn pulse(mut self, pulse: bool) -> Self {
+    pub(crate) fn pulse(mut self, pulse: bool) -> Self {
         self.pulse = pulse;
         self
     }
@@ -34,13 +34,13 @@ impl StatusDot {
     /// caller re-renders (a view on its own timer, pairing this with
     /// [`pulse_phase`](aui_motion::pulse_phase)). Unset: the dot loops as
     /// before.
-    pub fn phase(mut self, phase: f32) -> Self {
+    pub(crate) fn phase(mut self, phase: f32) -> Self {
         self.phase = Some(phase);
         self
     }
 
     /// Overrides the diameter (the rail uses 8).
-    pub fn size(mut self, size: impl Into<Pixels>) -> Self {
+    pub(crate) fn size(mut self, size: impl Into<Pixels>) -> Self {
         self.size = size.into();
         self
     }

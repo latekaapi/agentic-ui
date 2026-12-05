@@ -47,7 +47,8 @@ pub fn todo_list(id: impl Into<ElementId>, items: Vec<TodoItem>) -> TodoList {
 
 impl TodoList {
     /// Overrides the header label (`Tasks`).
-    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = title.into();
         self
     }

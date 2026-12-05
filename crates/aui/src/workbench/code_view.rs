@@ -46,7 +46,7 @@ const PAD_RIGHT: f32 = 12.0;
 const PAD_TOP: f32 = 12.0;
 const LINE_H: f32 = 20.0;
 /// A reveal lands with its band this many lines below the top.
-pub const REVEAL_LEAD_LINES: usize = 3;
+pub(crate) const REVEAL_LEAD_LINES: usize = 3;
 /// Frames a reveal keeps asking for before settling anyway.
 const SCROLL_ATTEMPTS: usize = 10;
 /// Fewer columns than this and the view does not wrap at all (a pane
@@ -76,7 +76,7 @@ pub fn code_view(id: impl Into<ElementId>, lines: Arc<Vec<String>>) -> CodeView 
 
 /// The row a reveal of `band` scrolls to the top: three lines above the
 /// band's first line (line numbers start at 1), clamped to the file.
-pub fn reveal_top_row(band: &Range<u32>, total: usize) -> usize {
+pub(crate) fn reveal_top_row(band: &Range<u32>, total: usize) -> usize {
     let first = band.start.saturating_sub(1) as usize;
     first.saturating_sub(REVEAL_LEAD_LINES).min(total.saturating_sub(1))
 }
@@ -90,20 +90,20 @@ fn expand_tabs(line: &str) -> String {
 /// its tab-expanded text the row shows, with the continuation indent (in
 /// columns) a row after the first sits under.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WrapRow {
+pub(crate) struct WrapRow {
     /// The file line, 0-based.
-    pub line: usize,
+    pub(crate) line: usize,
     /// Byte range in the line's tab-expanded text.
-    pub start: usize,
+    pub(crate) start: usize,
     /// End of that range (exclusive).
-    pub end: usize,
+    pub(crate) end: usize,
     /// Columns of indent a continuation row is drawn with (0 on a first row).
-    pub indent: usize,
+    pub(crate) indent: usize,
 }
 
 impl WrapRow {
     /// Whether this row starts its line (it carries the line number).
-    pub fn first(&self) -> bool {
+    pub(crate) fn first(&self) -> bool {
         self.start == 0
     }
 }
@@ -163,7 +163,7 @@ fn wrap_line(text: &str, cols: usize, line: usize, out: &mut Vec<WrapRow>) {
 
 /// Every visual row of `lines` wrapped at `cols` columns (`cols` under
 /// [`MIN_WRAP_COLS`] wraps nothing: one row per line).
-pub fn wrap_rows(lines: &[String], cols: usize) -> Vec<WrapRow> {
+pub(crate) fn wrap_rows(lines: &[String], cols: usize) -> Vec<WrapRow> {
     let mut out = Vec::with_capacity(lines.len());
     for (i, line) in lines.iter().enumerate() {
         wrap_line(&expand_tabs(line), cols, i, &mut out);
@@ -206,7 +206,8 @@ impl CodeView {
 
     /// The host's scroll handle, so the position survives the strip's slide
     /// and a push / pop of the view.
-    pub fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {
         self.scroll = Some(handle.clone());
         self
     }

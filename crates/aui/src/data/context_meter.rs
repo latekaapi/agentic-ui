@@ -87,7 +87,7 @@ pub struct ContextMeterState {
 
 impl ContextMeterState {
     /// Occupancy in `0..=1`, or `None` when there is no denominator.
-    pub fn fraction(&self) -> Option<f32> {
+    pub(crate) fn fraction(&self) -> Option<f32> {
         match self.window_tokens {
             Some(window) if window > 0 => Some((self.used_tokens as f32 / window as f32).clamp(0.0, 1.0)),
             _ => None,

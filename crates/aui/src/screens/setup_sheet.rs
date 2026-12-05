@@ -32,7 +32,7 @@ use crate::data::{button, icon_button, spinner, ButtonSize};
 /// The setup sheet's width; the Muse sheet's is [`SIGN_IN_W`].
 pub const SETUP_W: f32 = 560.0;
 /// The narrower sign-in sheet (Muse).
-pub const SIGN_IN_W: f32 = 460.0;
+pub(crate) const SIGN_IN_W: f32 = 460.0;
 /// The header is the modal header ([`crate::overlay::modal_header`]: 44
 /// with its `line-region`, the title in `t-title`); the provider mark in it
 /// is 20 px.
@@ -95,7 +95,7 @@ pub struct SheetFrame {
 }
 
 /// A sheet frame for `provider` titled `title`, [`SETUP_W`] wide.
-pub fn sheet_frame(id: impl Into<ElementId>, provider: Provider, title: impl Into<SharedString>) -> SheetFrame {
+pub(crate) fn sheet_frame(id: impl Into<ElementId>, provider: Provider, title: impl Into<SharedString>) -> SheetFrame {
     SheetFrame { provider: Some(provider), ..dialog_sheet(id, title) }
 }
 
@@ -134,7 +134,7 @@ impl SheetFrame {
     }
 
     /// The action row's top padding (14 by default; the Muse sheet's 18).
-    pub fn actions_top(mut self, top: f32) -> Self {
+    pub(crate) fn actions_top(mut self, top: f32) -> Self {
         self.actions_top = top;
         self
     }

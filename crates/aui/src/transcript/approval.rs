@@ -71,7 +71,7 @@ const STAGE_ROW_GAP: f32 = 8.0;
 const STAGE_GLYPH: f32 = 12.0;
 /// A change under the subject: the lines drawn before the "more" row, and
 /// the unchanged lines kept on each side of a changed one.
-pub const CHANGE_FOLD: usize = 24;
+pub(crate) const CHANGE_FOLD: usize = 24;
 const CHANGE_CONTEXT: usize = 3;
 /// The badge pills in the header sit on the title's own line.
 const BADGE_GAP: f32 = 6.0;
@@ -287,7 +287,8 @@ impl ApprovalCard {
     }
 
     /// Whether the card is on screen; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }

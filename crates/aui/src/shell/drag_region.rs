@@ -30,7 +30,7 @@ use gpui_kit::base::GlobalState;
 
 /// A window drag region over its children. Build with [`drag_region`].
 #[derive(IntoElement)]
-pub struct DragRegion {
+pub(crate) struct DragRegion {
     id: ElementId,
     enabled: bool,
     children: Vec<gpui::AnyElement>,
@@ -40,20 +40,21 @@ pub struct DragRegion {
 ///
 /// The wrapper is unstyled (`w_full`, height from content), so wrapping never
 /// moves pixels: on/off screenshots are identical.
-pub fn drag_region(id: impl Into<ElementId>) -> DragRegion {
+pub(crate) fn drag_region(id: impl Into<ElementId>) -> DragRegion {
     DragRegion { id: id.into(), enabled: true, children: Vec::new() }
 }
 
 impl DragRegion {
     /// Whether press-drag and double-click are armed. On by default; pass
     /// false to keep the (layout-identical) wrapper without the behaviour.
-    pub fn enabled(mut self, enabled: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
     /// Adds wrapped content (usually one header row).
-    pub fn child(mut self, el: impl IntoElement) -> Self {
+    pub(crate) fn child(mut self, el: impl IntoElement) -> Self {
         self.children.push(el.into_any_element());
         self
     }

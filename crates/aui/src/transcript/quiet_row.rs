@@ -31,7 +31,7 @@ const GAP: f32 = 8.0;
 const CHEVRON: f32 = 12.0;
 
 /// What leads a quiet row.
-pub enum QuietLead {
+pub(crate) enum QuietLead {
     /// A toggling row: the chevron after the parts, turned a quarter while
     /// open.
     Chevron,
@@ -80,7 +80,7 @@ impl QuietRow {
 
     /// Shows the body of a status row (whose lead is not a chevron): the
     /// live row opens to its run's cards.
-    pub fn open_body(mut self, open: bool) -> Self {
+    pub(crate) fn open_body(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
@@ -171,31 +171,31 @@ impl RenderOnce for QuietRow {
 
 /// The D4 status check: a bare check in `color` (success), 1.8 stroke
 /// (the bold twin of the 1.5 sprite), 14 px — no soft ground.
-pub fn status_check(color: Hsla) -> impl IntoElement {
+pub(crate) fn status_check(color: Hsla) -> impl IntoElement {
     icon(IconName::Check).size(px(STATUS_GLYPH)).color(color).lit(true)
 }
 
 /// The D4 status cross: a bare ✕ in danger, 14 px.
-pub fn status_cross(color: Hsla) -> impl IntoElement {
+pub(crate) fn status_cross(color: Hsla) -> impl IntoElement {
     icon(IconName::X).size(px(STATUS_GLYPH)).color(color).lit(true)
 }
 
 /// The D4 neutral status glyph for something that never ran (a cancelled
 /// approval): the small stop square in `color` (a quiet ink, never danger),
 /// 14 px — no verdict, so no check and no cross.
-pub fn status_skipped(color: Hsla) -> impl IntoElement {
+pub(crate) fn status_skipped(color: Hsla) -> impl IntoElement {
     icon(IconName::Stop).size(px(STATUS_GLYPH)).color(color).lit(true)
 }
 
 /// The waiting glyph: an empty ring in `color` (a quiet ink) for a call that
 /// has not run because it waits on the person, the mark a todo not started
 /// wears.
-pub fn status_waiting(color: Hsla) -> impl IntoElement {
+pub(crate) fn status_waiting(color: Hsla) -> impl IntoElement {
     div().flex_none().size(px(STATUS_GLYPH)).p(px(1.5)).child(div().size_full().rounded_full().border(px(1.5)).border_color(color))
 }
 
 /// The status glyph size in card headers and quiet rows.
-pub const STATUS_GLYPH: f32 = 14.0;
+pub(crate) const STATUS_GLYPH: f32 = 14.0;
 
 #[cfg(test)]
 mod tests {

@@ -71,9 +71,9 @@ const ANNOTATION_WORDS_GAP: f32 = 10.0;
 const PARAGRAPH_GAP: f32 = 16.0;
 /// A person's message longer than this many lines draws clamped (docs/90
 /// 7.4, F-083): [`USER_CLAMP_LINES`] lines of it, then "Show all · N lines".
-pub const USER_CLAMP_AT: usize = 16;
+pub(crate) const USER_CLAMP_AT: usize = 16;
 /// How many lines a clamped message shows.
-pub const USER_CLAMP_LINES: usize = 12;
+pub(crate) const USER_CLAMP_LINES: usize = 12;
 /// The clamp's toggle row: its height, gap and glyph.
 const CLAMP_ROW_H: f32 = 28.0;
 const CLAMP_ROW_GAP: f32 = 4.0;
@@ -105,7 +105,7 @@ pub enum UserTurnAction {
 
 impl UserTurnAction {
     /// The full set, in draw order: edit, copy.
-    pub const ALL: &'static [UserTurnAction] = &[UserTurnAction::Edit, UserTurnAction::Copy];
+    pub(crate) const ALL: &'static [UserTurnAction] = &[UserTurnAction::Edit, UserTurnAction::Copy];
 }
 
 /// Actions on an assistant turn: copy, the only one (docs/41 §6 — retry is
@@ -356,7 +356,8 @@ impl UserTurn {
     }
 
     /// Code-block intents from the bubble's markdown fences.
-    pub fn on_code_action(
+    #[expect(dead_code)]
+    pub(crate) fn on_code_action(
         mut self,
         f: impl Fn(CodeBlockAction, &mut Window, &mut App) + 'static,
     ) -> Self {
@@ -369,14 +370,16 @@ impl UserTurn {
 /// re-rendering: the slice of the holding cell's shaped text, or `None` when
 /// the key addresses no cell or the range is empty. The app puts this on the
 /// clipboard on ⌘C; the keybinding stays with the app.
-pub fn turn_selected_text(markdown_source: &str, selection: &TextSelection) -> Option<String> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn turn_selected_text(markdown_source: &str, selection: &TextSelection) -> Option<String> {
     markdown_selected_text(markdown_source, selection)
 }
 
 /// [`turn_selected_text`] for a settled turn: reads the same settled-aware
 /// blocks the turn paints. Pass `!streaming` for assistant turns, `true` for
 /// user turns (mirroring the entry above).
-pub fn turn_selected_text_settled(
+#[expect(dead_code)]
+pub(crate) fn turn_selected_text_settled(
     markdown_source: &str,
     selection: &TextSelection,
     settled: bool,
@@ -398,7 +401,8 @@ pub fn turn_span_selected_text(
 /// [`turn_span_selected_text`] for a settled turn: reads the same
 /// settled-aware blocks the turn paints. Pass `!streaming` for assistant
 /// turns, `true` for user turns (mirroring the entry above).
-pub fn turn_span_selected_text_settled(
+#[expect(dead_code)]
+pub(crate) fn turn_span_selected_text_settled(
     markdown_source: &str,
     selection: &MessageSelection,
     settled: bool,
@@ -419,7 +423,7 @@ fn prose_style(p: &Palette, code_bg: gpui::Hsla, code_ink: gpui::Hsla) -> ProseS
 
 /// Whether an attachment draws with the video treatment: a File whose name
 /// ends in a video extension.
-pub fn is_video(attachment: &Attachment) -> bool {
+pub(crate) fn is_video(attachment: &Attachment) -> bool {
     attachment.kind == AttachmentKind::File
         && attachment
             .name
@@ -429,7 +433,7 @@ pub fn is_video(attachment: &Attachment) -> bool {
 
 /// `JSONL · 2.4 KB`: a file chip's meta — the extension upper-cased and the
 /// size — or the host's own `meta` when it set one.
-pub fn file_meta(attachment: &Attachment) -> Option<String> {
+pub(crate) fn file_meta(attachment: &Attachment) -> Option<String> {
     if let Some(meta) = &attachment.meta {
         return Some(meta.clone());
     }
@@ -967,7 +971,8 @@ impl AssistantTurn {
 
     /// The footer cells, already formatted, for a caller that keeps them.
     /// An empty list draws no footer.
-    pub fn footer(mut self, cells: Vec<SharedString>) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn footer(mut self, cells: Vec<SharedString>) -> Self {
         self.footer = cells;
         self
     }
@@ -1043,7 +1048,8 @@ impl AssistantTurn {
     }
 
     /// Code-block intents from the turn's markdown fences.
-    pub fn on_code_action(
+    #[expect(dead_code)]
+    pub(crate) fn on_code_action(
         mut self,
         f: impl Fn(CodeBlockAction, &mut Window, &mut App) + 'static,
     ) -> Self {
@@ -1167,7 +1173,7 @@ pub fn format_age(sent_ms: u64, now_ms: u64) -> SharedString {
 /// is the one place a person can see that thinking happened, and a `0` on every
 /// turn that did none would be noise. Zero tokens and zero time are "the wire
 /// did not report it" and are dropped, never drawn as `0`.
-pub fn footer_items(meta: &TurnMeta) -> Vec<SharedString> {
+pub(crate) fn footer_items(meta: &TurnMeta) -> Vec<SharedString> {
     let tokens = meta.tokens_in + meta.tokens_out;
     let tokens = match tokens {
         0 => String::new(),

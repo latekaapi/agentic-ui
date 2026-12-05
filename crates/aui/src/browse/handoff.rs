@@ -18,7 +18,7 @@ use gpui_kit::component::input::Textarea;
 use crate::icons::{icon, provider_mark, IconName, Provider};
 
 /// The picker's width.
-pub const HANDOFF_W: f32 = 320.0;
+pub(crate) const HANDOFF_W: f32 = 320.0;
 const Q_H: f32 = 38.0;
 const PAD_X: f32 = 12.0;
 const CAPS_H: f32 = 26.0;

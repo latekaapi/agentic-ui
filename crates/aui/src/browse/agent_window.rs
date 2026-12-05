@@ -46,7 +46,7 @@ const SMALL_LH: f32 = 16.0;
 const ANSWER_LH: f32 = 20.0;
 /// The inline answer's cap: past this many lines the answer is cut and
 /// "Continue in a card" shows the rest.
-pub const ANSWER_MAX_LINES: usize = 8;
+pub(crate) const ANSWER_MAX_LINES: usize = 8;
 /// The working row over a pending answer.
 const ANSWER_BUSY_H: f32 = 44.0;
 /// The chip row under the ask input: its top gap and the 28 px chip/`+`.
@@ -72,7 +72,7 @@ const CHIP_GLYPH: f32 = 11.0;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
     /// The step line (`Opened PGI 2.0 state scores (2023-24)`).
-    pub text: SharedString,
+    pub(crate) text: SharedString,
     /// Whether it is done, running or failed.
     pub state: StepState,
 }
@@ -277,7 +277,7 @@ pub struct AgentTranscript {
 
 /// Which frame the shared body sits in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AgentSize {
+pub(crate) enum AgentSize {
     /// The 400 × 520 card with `Dock to column` in the header.
     Card,
     /// The host-sized right pane: the same body, `Undock` in the header.
@@ -429,7 +429,7 @@ pub fn approval_height(data: &ApprovalData, compact: bool, cx: &App) -> f32 {
 
 /// The `Ask` card's height: the input row, the chip row, the bottom pad, and
 /// the site actions when there are any. Exact: every row has a fixed height.
-pub fn ask_height(has_site_actions: bool, cx: &App) -> f32 {
+pub(crate) fn ask_height(has_site_actions: bool, cx: &App) -> f32 {
     let control = f32::from(cx.aui().metrics.control_md);
     let mut h = LINE_H + CHIPS_TOP + control + ROW_PAD_X;
     if has_site_actions {
@@ -440,7 +440,7 @@ pub fn ask_height(has_site_actions: bool, cx: &App) -> f32 {
 
 /// The lines `answer` wraps to in a line `inner` px wide (shadow pad
 /// excluded), capped at [`ANSWER_MAX_LINES`].
-pub fn answer_lines(answer: &str, inner: f32, window: &Window, cx: &App) -> usize {
+pub(crate) fn answer_lines(answer: &str, inner: f32, window: &Window, cx: &App) -> usize {
     let width = (inner - ROW_PAD_X * 2.0).max(40.0);
     let size = TextRole::Body.size(cx);
     // The family the text actually draws in: the theme's, which gpui-kit's

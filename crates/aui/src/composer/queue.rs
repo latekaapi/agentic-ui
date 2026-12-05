@@ -64,13 +64,13 @@ impl QueueRow {
     /// The row whose text is in the composer, waiting for the server's
     /// `turn/unqueued` to take it out of the queue. The badge says so; nothing
     /// is removed until the wire says it was.
-    pub fn editing(mut self) -> Self {
+    pub(crate) fn editing(mut self) -> Self {
         self.editing = true;
         self
     }
 
     /// Intent handler.
-    pub fn on_intent(mut self, f: impl Fn(QueueIntent, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_intent(mut self, f: impl Fn(QueueIntent, &mut Window, &mut App) + 'static) -> Self {
         self.on_intent = Some(std::rc::Rc::new(f));
         self
     }
@@ -162,7 +162,8 @@ impl SuggestionChips {
     }
 
     /// Pick handler with the chip index.
-    pub fn on_pick(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_pick(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_pick = Some(std::rc::Rc::new(f));
         self
     }
@@ -217,12 +218,12 @@ impl RenderOnce for SuggestionChips {
 pub struct QueueStripRow {
     /// The turn id the queueing ack minted; handed back with every intent, and
     /// what `turn/unqueue` needs verbatim.
-    pub id: SharedString,
+    pub(crate) id: SharedString,
     /// The submission's text.
-    pub text: SharedString,
+    pub(crate) text: SharedString,
     /// Whether this row is the one currently being edited — its text is in the
     /// composer and the row is waiting for `turn/unqueued` to confirm it.
-    pub editing: bool,
+    pub(crate) editing: bool,
 }
 
 impl QueueStripRow {

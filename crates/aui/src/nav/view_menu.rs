@@ -71,7 +71,8 @@ pub fn view_menu(id: impl Into<ElementId>, rows: Vec<MenuRow>) -> ViewMenu {
 
 impl ViewMenu {
     /// Whether the menu is open; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }
@@ -149,7 +150,8 @@ pub struct ViewSubmenu {
 }
 
 /// A submenu listing `items`, with `selected` marked by an accent-ink check.
-pub fn view_submenu(id: impl Into<ElementId>, items: Vec<SharedString>, selected: Option<usize>) -> ViewSubmenu {
+#[expect(dead_code)]
+pub(crate) fn view_submenu(id: impl Into<ElementId>, items: Vec<SharedString>, selected: Option<usize>) -> ViewSubmenu {
     ViewSubmenu { id: id.into(), items, rows: Vec::new(), selected, separator_before: None, present: true, timing: EnterExit::POPUP, on_activate: None }
 }
 
@@ -163,13 +165,15 @@ pub fn view_submenu_rows(id: impl Into<ElementId>, rows: Vec<MenuRow>) -> ViewSu
 impl ViewSubmenu {
     /// Draws a hairline above the item at `index` (`None` sits below the
     /// grouping choices).
-    pub fn separator_before(mut self, index: usize) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn separator_before(mut self, index: usize) -> Self {
         self.separator_before = Some(index);
         self
     }
 
     /// Whether the submenu is open; `false` plays the exit.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }

@@ -208,16 +208,16 @@ pub enum ListMarker {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ListItem {
     /// 0 for the list's own items; one more per sub-list.
-    pub depth: u8,
+    pub(crate) depth: u8,
     /// Bullet or number.
-    pub marker: ListMarker,
+    pub(crate) marker: ListMarker,
     /// The item's inline text.
-    pub spans: Vec<Span>,
+    pub(crate) spans: Vec<Span>,
 }
 
 impl ListItem {
     /// The marker as drawn: `•` / `◦` or `N.`.
-    pub fn marker_text(&self) -> String {
+    pub(crate) fn marker_text(&self) -> String {
         match self.marker {
             ListMarker::Bullet if self.depth == 0 => "•".to_string(),
             ListMarker::Bullet => "◦".to_string(),
@@ -303,11 +303,11 @@ pub enum Block {
 
 /// A link's byte range inside its paragraph's shaped text, with its target.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LinkRange {
+pub(crate) struct LinkRange {
     /// Byte range of the label inside the paragraph text.
-    pub range: Range<usize>,
+    pub(crate) range: Range<usize>,
     /// Where a click on the range goes.
-    pub target: LinkTarget,
+    pub(crate) target: LinkTarget,
 }
 
 /// What [`Markdown::on_link`] receives.
@@ -1151,7 +1151,7 @@ pub fn parse_markdown(source: &str) -> Vec<Block> {
 /// CommonMark specifies, so a hard-wrapped README reads as paragraphs. The
 /// chat parse draws it as a line break instead. A settled whole-JSON source
 /// still draws as one `json` code block.
-pub fn parse_markdown_document(source: &str) -> Vec<Block> {
+pub(crate) fn parse_markdown_document(source: &str) -> Vec<Block> {
     if let Some(pretty) = aui_protocol::json::pretty_json_document(source) {
         return vec![Block::CodeBlock { lang: Some("json".into()), text: pretty }];
     }
@@ -1282,7 +1282,7 @@ pub struct MarkdownFence {
     /// The fence info string's first word, if any.
     pub language: Option<String>,
     /// The code without the trailing newline the parser includes.
-    pub code: String,
+    pub(crate) code: String,
 }
 
 /// Lists `source`'s fenced code blocks in document order. Memoised through
@@ -1297,7 +1297,8 @@ pub fn markdown_fences(source: &str) -> Vec<MarkdownFence> {
 /// [`markdown_fences`] for a message known to be `settled`: a settled
 /// whole-JSON message reports its single `json` block as fence 0, matching
 /// the renderer.
-pub fn markdown_fences_settled(source: &str, settled: bool) -> Vec<MarkdownFence> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn markdown_fences_settled(source: &str, settled: bool) -> Vec<MarkdownFence> {
     let mut out = Vec::new();
     collect_fences(&blocks_for(source, settled), &mut out);
     out
@@ -1345,7 +1346,7 @@ pub(super) fn mono_font() -> gpui::Font {
 /// colours link runs, and callers that never emit links pass a shaping-only
 /// stand-in, which is safe because colour and underline do not change glyph
 /// shaping.
-pub fn span_runs(
+pub(crate) fn span_runs(
     spans: &[Span],
     style: &ProseStyle,
     link_ink: Hsla,
@@ -1471,7 +1472,7 @@ pub fn span_runs(
 /// `None` when a list, code block, table, rule or image closes the text: the
 /// caret does not follow those. Headings count as text — a turn can stream a
 /// heading first. Reads the blocks a streaming turn paints.
-pub fn last_block_runs(
+pub(crate) fn last_block_runs(
     source: &str,
     style: &ProseStyle,
     link_ink: Hsla,
@@ -2067,7 +2068,7 @@ fn render_block(
 /// Where an image's picture comes from: an `http(s)` URL as given, an
 /// absolute path that exists, or a relative path under `root` that exists.
 /// `None` is a picture that cannot be shown, which draws the missing block.
-pub fn resolve_image(url: &str, root: Option<&str>) -> Option<gpui::ImageSource> {
+pub(crate) fn resolve_image(url: &str, root: Option<&str>) -> Option<gpui::ImageSource> {
     if url.starts_with("http://") || url.starts_with("https://") {
         return Some(gpui::ImageSource::from(SharedString::from(url.to_owned())));
     }
@@ -2224,7 +2225,7 @@ impl Markdown {
     /// plain markdown, which is what a streaming turn wants so partial JSON
     /// never flips the layout mid-stream. The transcript entry sets this
     /// from the turn state; raw hosts set it when their message is done.
-    pub fn settled(mut self, settled: bool) -> Self {
+    pub(crate) fn settled(mut self, settled: bool) -> Self {
         self.settled = settled;
         self
     }
@@ -2235,7 +2236,7 @@ impl Markdown {
     /// never as a raw `**`. Copy reads the source as it stands
     /// ([`message_selected_text`]), so a range inside such a run is exact again
     /// the moment its closer arrives.
-    pub fn streaming(mut self, streaming: bool) -> Self {
+    pub(crate) fn streaming(mut self, streaming: bool) -> Self {
         self.streaming = streaming;
         self
     }
@@ -2246,7 +2247,7 @@ impl Markdown {
     /// default, every chat surface) a single newline is a line break: a
     /// person's pasted lines and a model's poem keep their shape. A
     /// document view is settled (a whole-JSON file draws as code).
-    pub fn commonmark_breaks(mut self, document: bool) -> Self {
+    pub(crate) fn commonmark_breaks(mut self, document: bool) -> Self {
         self.document = document;
         self
     }
@@ -2263,7 +2264,7 @@ impl Markdown {
     }
 
     /// Click handler for links: the argument is the clicked range's target.
-    pub fn on_link(mut self, f: impl Fn(LinkTarget, &mut Window, &mut App) + 'static) -> Self {
+    pub(crate) fn on_link(mut self, f: impl Fn(LinkTarget, &mut Window, &mut App) + 'static) -> Self {
         self.on_link = Some(std::rc::Rc::new(f));
         self
     }
@@ -2304,7 +2305,7 @@ impl Markdown {
     /// span it paints as a flash rather than a held selection — a sent
     /// quote's source, flashed once when the transcript scrolls back to it
     /// (docs/43 §0).
-    pub fn selection_strength(mut self, strength: f32) -> Self {
+    pub(crate) fn selection_strength(mut self, strength: f32) -> Self {
         self.selection_strength = strength;
         self
     }
@@ -2330,14 +2331,14 @@ impl Markdown {
 
     /// Where relative image paths resolve: the session's workspace. Without
     /// one only absolute paths and URLs can show a picture.
-    pub fn image_root(mut self, root: Option<SharedString>) -> Self {
+    pub(crate) fn image_root(mut self, root: Option<SharedString>) -> Self {
         self.image_root = root;
         self
     }
 
     /// Code-block intents from the fences: a copy reports
     /// [`CodeBlockAction::Copy`] after the clipboard write.
-    pub fn on_code_action(
+    pub(crate) fn on_code_action(
         mut self,
         f: impl Fn(CodeBlockAction, &mut Window, &mut App) + 'static,
     ) -> Self {
@@ -2351,7 +2352,8 @@ impl Markdown {
     /// app puts this on the clipboard on ⌘C; the keybinding stays with the
     /// app. Reads the same settled-aware blocks the view paints, so a
     /// settled whole-JSON message copies from the drawn code.
-    pub fn selected_text(&self, selection: &TextSelection) -> Option<String> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn selected_text(&self, selection: &TextSelection) -> Option<String> {
         selected_text_in_blocks(&self.view_blocks(), selection)
     }
 
@@ -2359,7 +2361,8 @@ impl Markdown {
     /// see [`message_selected_text`]. The app puts this on the clipboard on
     /// ⌘C when it holds a span; the keybinding stays with the app. Settled-
     /// aware like [`selected_text`](Self::selected_text).
-    pub fn span_selected_text(&self, selection: &MessageSelection) -> Option<String> {
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub(crate) fn span_selected_text(&self, selection: &MessageSelection) -> Option<String> {
         selected_span_text(&self.view_blocks(), selection)
     }
 }
@@ -2387,7 +2390,8 @@ fn span_text(span: &Span) -> &str {
 /// [`AssistantTurn`](super::AssistantTurn)) have no `selected_text` method of
 /// their own — the app copies through this, or through
 /// [`turn_selected_text`](super::turn_selected_text).
-pub fn markdown_selected_text(source: &str, selection: &TextSelection) -> Option<String> {
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn markdown_selected_text(source: &str, selection: &TextSelection) -> Option<String> {
     selected_text_in_blocks(&parsed_blocks(source), selection)
 }
 
@@ -2395,7 +2399,8 @@ pub fn markdown_selected_text(source: &str, selection: &TextSelection) -> Option
 /// same settled-aware blocks [`Markdown::settled`] paints, so copy matches
 /// the drawn `json` code block. Pass `!streaming` for assistant turns, `true`
 /// for user turns (mirroring the transcript entry).
-pub fn markdown_selected_text_settled(
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn markdown_selected_text_settled(
     source: &str,
     selection: &TextSelection,
     settled: bool,
@@ -2420,6 +2425,7 @@ pub(super) fn slice_cells(blocks: &[Block]) -> Vec<(SelectionKey, String, bool)>
 
 /// Slices `selection` out of already-parsed `blocks`: the shared lookup
 /// behind [`Markdown::selected_text`] and [`markdown_selected_text`].
+#[cfg_attr(not(test), expect(dead_code))]
 fn selected_text_in_blocks(blocks: &[Block], selection: &TextSelection) -> Option<String> {
     let mut found = None;
     walk_units(blocks, "", &mut |key, content| {
@@ -2436,7 +2442,9 @@ fn selected_text_in_blocks(blocks: &[Block], selection: &TextSelection) -> Optio
 
 /// One selectable cell's content for key lookup.
 enum CellContent<'a> {
+    #[cfg_attr(not(test), allow(dead_code))]
     Spans(&'a [Span]),
+    #[cfg_attr(not(test), allow(dead_code))]
     Code(&'a str),
 }
 
@@ -2704,14 +2712,15 @@ fn selected_span_text(blocks: &[Block], selection: &MessageSelection) -> Option<
 /// source. Turn views have no span-text method of their own — the app copies
 /// through this, or through
 /// [`turn_span_selected_text`](super::turn_span_selected_text).
-pub fn message_selected_text(source: &str, selection: &MessageSelection) -> Option<String> {
+pub(crate) fn message_selected_text(source: &str, selection: &MessageSelection) -> Option<String> {
     selected_span_text(&parsed_blocks(source), selection)
 }
 
 /// [`message_selected_text`] for a message known to be `settled`: reads the
 /// same settled-aware blocks [`Markdown::settled`] paints. Streaming callers
 /// keep [`message_selected_text`].
-pub fn message_selected_text_settled(
+#[cfg_attr(not(test), expect(dead_code))]
+pub(crate) fn message_selected_text_settled(
     source: &str,
     selection: &MessageSelection,
     settled: bool,
@@ -2722,7 +2731,8 @@ pub fn message_selected_text_settled(
 /// Copies the selected text across `selection`'s cells without building a
 /// view: the same lookup [`Markdown::span_selected_text`] uses, for callers
 /// that hold the source but never built the view.
-pub fn markdown_span_selected_text(source: &str, selection: &MessageSelection) -> Option<String> {
+#[expect(dead_code)]
+pub(crate) fn markdown_span_selected_text(source: &str, selection: &MessageSelection) -> Option<String> {
     message_selected_text(source, selection)
 }
 
@@ -2735,7 +2745,7 @@ pub fn message_select_all(source: &str) -> Option<MessageSelection> {
 
 /// [`message_select_all`] for a message known to be `settled`: covers the
 /// drawn `json` code cell when the whole message is JSON.
-pub fn message_select_all_settled(source: &str, settled: bool) -> Option<MessageSelection> {
+pub(crate) fn message_select_all_settled(source: &str, settled: bool) -> Option<MessageSelection> {
     let mut cells = Vec::new();
     walk_slices(&blocks_for(source, settled), "", 0, &mut cells);
     let first = cells.iter().find(|cell| !cell.text.is_empty())?;

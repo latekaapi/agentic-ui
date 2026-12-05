@@ -91,7 +91,8 @@ impl NotePopover {
     }
 
     /// Whether the popover is open; it fades and rises 4 px on the enter timing.
-    pub fn visible(mut self, visible: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn visible(mut self, visible: bool) -> Self {
         self.visible = visible;
         self
     }

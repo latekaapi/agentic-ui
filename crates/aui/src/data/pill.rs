@@ -11,11 +11,12 @@ const GAP: f32 = 5.0;
 
 /// `.pill.*` variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum PillVariant {
+pub(crate) enum PillVariant {
     /// surface-3 ground, fg-muted text.
     #[default]
     Quiet,
     /// accent-soft / accent-ink.
+    #[expect(dead_code)]
     Accent,
     /// success-soft / success.
     Success,
@@ -24,6 +25,7 @@ pub enum PillVariant {
     /// danger-soft / danger.
     Danger,
     /// info-soft / info.
+    #[expect(dead_code)]
     Info,
     /// Transparent with a line border, fg-muted.
     Line,
@@ -54,31 +56,33 @@ pub struct Pill {
 }
 
 /// A quiet pill.
-pub fn pill(label: impl Into<SharedString>) -> Pill {
+pub(crate) fn pill(label: impl Into<SharedString>) -> Pill {
     Pill { label: label.into(), variant: PillVariant::Quiet, leading: None, height: None, padding_x: None }
 }
 
 impl Pill {
     /// Sets the status variant.
-    pub fn variant(mut self, variant: PillVariant) -> Self {
+    pub(crate) fn variant(mut self, variant: PillVariant) -> Self {
         self.variant = variant;
         self
     }
 
     /// A leading element (dot, glyph).
-    pub fn leading(mut self, element: impl IntoElement) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn leading(mut self, element: impl IntoElement) -> Self {
         self.leading = Some(element.into_any_element());
         self
     }
 
     /// Overrides the 20 px height (the assistant footer uses 16).
-    pub fn height(mut self, height: f32) -> Self {
+    pub(crate) fn height(mut self, height: f32) -> Self {
         self.height = Some(height);
         self
     }
 
     /// Overrides the 7 px horizontal padding.
-    pub fn padding_x(mut self, pad: f32) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn padding_x(mut self, pad: f32) -> Self {
         self.padding_x = Some(pad);
         self
     }

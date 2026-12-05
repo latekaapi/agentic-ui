@@ -87,7 +87,7 @@ pub struct ToastAction {
     /// The button label.
     pub label: SharedString,
     /// Drawn as the accent-filled primary button instead of the secondary one.
-    pub primary: bool,
+    pub(crate) primary: bool,
 }
 
 impl ToastAction {
@@ -118,7 +118,7 @@ pub struct ToastData {
     pub actions: Vec<ToastAction>,
     /// The auto-dismiss hairline, `0..=1`; `None` hides the bar (a toast that
     /// waits for the person rather than for the clock).
-    pub progress: Option<f32>,
+    pub(crate) progress: Option<f32>,
 }
 
 impl ToastData {
@@ -150,7 +150,7 @@ impl ToastData {
     /// body line, the 1 px borders and — when it carries actions — 10 px plus
     /// the 20 px xs control. [`ToastStack`] needs it to know how far to fan
     /// the stack out; gpui cannot measure a sibling during layout.
-    pub fn height(&self, cx: &App) -> f32 {
+    pub(crate) fn height(&self, cx: &App) -> f32 {
         let title = f32::from(TextRole::Subtitle.line_height(cx));
         let body = f32::from(TextRole::Caption.line_height(cx));
         let actions = if self.actions.is_empty() { 0.0 } else { ACTIONS_TOP + scale::H_XS };
@@ -165,7 +165,7 @@ type CloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// A single toast. Build with [`toast`].
 #[derive(IntoElement)]
-pub struct Toast {
+pub(crate) struct Toast {
     id: ElementId,
     data: ToastData,
     present: bool,
@@ -176,13 +176,14 @@ pub struct Toast {
 }
 
 /// A toast card that fills the width it is given.
-pub fn toast(id: impl Into<ElementId>, data: &ToastData) -> Toast {
+pub(crate) fn toast(id: impl Into<ElementId>, data: &ToastData) -> Toast {
     Toast { id: id.into(), data: data.clone(), present: true, timing: EnterExit::DEFAULT, close_opacity: 1.0, on_action: None, on_close: None }
 }
 
 impl Toast {
     /// Whether the toast is on screen; `false` plays the 160 ms fade out.
-    pub fn present(mut self, present: bool) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn present(mut self, present: bool) -> Self {
         self.present = present;
         self
     }
@@ -190,19 +191,21 @@ impl Toast {
     /// Skips the enter: the toast is drawn at rest on its first frame, for a
     /// static composition (the design card, a restored stack) rather than one
     /// that just arrived.
-    pub fn at_rest(mut self) -> Self {
+    pub(crate) fn at_rest(mut self) -> Self {
         self.timing.enter = std::time::Duration::ZERO;
         self
     }
 
     /// An action button was pressed; the argument is [`ToastAction::id`].
-    pub fn on_action(mut self, f: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_action(mut self, f: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
         self.on_action = Some(Rc::new(f));
         self
     }
 
     /// The close glyph was pressed.
-    pub fn on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_close(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_close = Some(Rc::new(f));
         self
     }

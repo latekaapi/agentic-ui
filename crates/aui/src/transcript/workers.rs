@@ -40,7 +40,7 @@ pub enum WorkerState {
 
 impl WorkerState {
     /// The state's word.
-    pub fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Waiting => "Waiting",
             Self::Starting => "Starting",
@@ -213,7 +213,7 @@ pub enum CriterionState {
 
 impl CriterionState {
     /// The state's word.
-    pub fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Met => "Met",
             Self::NotMet => "Not met",
@@ -278,7 +278,7 @@ pub fn criteria_card(id: impl Into<ElementId>, tasks: Vec<CriteriaTask>) -> Crit
 }
 
 /// `4 of 5 criteria met`.
-pub fn criteria_headline(tasks: &[CriteriaTask]) -> String {
+pub(crate) fn criteria_headline(tasks: &[CriteriaTask]) -> String {
     let all: Vec<&CriterionLine> = tasks.iter().flat_map(|t| t.lines.iter()).collect();
     let met = all.iter().filter(|l| l.state == CriterionState::Met).count();
     format!("{met} of {} criteria met", all.len())

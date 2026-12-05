@@ -19,19 +19,19 @@ pub use gpui_kit::base::{h_flex, v_flex, ElementExt};
 /// The pointer-over flag for one element. Lives in the window's element
 /// state, so stateless (`RenderOnce`) components can read it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Interaction {
+pub(crate) struct Interaction {
     /// The pointer is over the element.
-    pub hovered: bool,
+    pub(crate) hovered: bool,
 }
 
 /// The interaction state for `id`, created on first use.
-pub fn interaction(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Entity<Interaction> {
+pub(crate) fn interaction(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Entity<Interaction> {
     let id: ElementId = id.into();
     window.use_keyed_state((id, "aui-interaction"), cx, |_, _| Interaction::default())
 }
 
 /// Reads the current flag without keeping the entity.
-pub fn interaction_flags(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> (Entity<Interaction>, Interaction) {
+pub(crate) fn interaction_flags(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> (Entity<Interaction>, Interaction) {
     let state = interaction(id, window, cx);
     let flags = *state.read(cx);
     (state, flags)
@@ -39,7 +39,7 @@ pub fn interaction_flags(id: impl Into<ElementId>, window: &mut Window, cx: &mut
 
 /// Wires the pointer-over flag into a stateful element (behaviour only —
 /// paint hover with [`crate::interact::paint`]).
-pub trait TrackInteraction: gpui::StatefulInteractiveElement + gpui::InteractiveElement + Sized {
+pub(crate) trait TrackInteraction: gpui::StatefulInteractiveElement + gpui::InteractiveElement + Sized {
     /// Updates `state` on hover enter / leave.
     fn track_interaction(self, state: &Entity<Interaction>) -> Self {
         let hover = state.clone();
@@ -57,7 +57,7 @@ pub trait TrackInteraction: gpui::StatefulInteractiveElement + gpui::Interactive
 impl<T: gpui::StatefulInteractiveElement + gpui::InteractiveElement + Sized> TrackInteraction for T {}
 
 /// A click handler stored by a component builder.
-pub type ClickHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static>;
+pub(crate) type ClickHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static>;
 
 // ------------------------------------------------------- element id building
 

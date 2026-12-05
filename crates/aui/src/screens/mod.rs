@@ -18,13 +18,16 @@ mod usage_page;
 
 pub use login::{login, Login, LoginIntent, LoginMethod, LoginState};
 pub use providers::{
-    connect_providers, connect_ready, default_provider_picker, provider_card, signed_out_banner, usage_card, usage_warns,
-    ActionStyle, AssistRun, CardDetails, ConnectIntent, ConnectRowData, ConnectScreen,
-    DefaultPicker, DetailRow, DeviceCode, ProviderAction, ProviderActionDef, ProviderCard, ProviderCardData,
-    ProviderHeadline, ProviderIntent, SignedOutBanner, StatusLine, StatusTone, UsageCard,
-    UsageRowData, UsageRowState, UsageWindow, COPY_CODE_KEY, OPEN_PAGE_KEY,
+    connect_providers, default_provider_picker, provider_card, signed_out_banner, usage_card,
+    ActionStyle, AssistRun, CardDetails, ConnectIntent, ConnectRowData, ConnectScreen, DefaultPicker,
+    DetailRow, DeviceCode, ProviderAction, ProviderActionDef, ProviderCard, ProviderCardData,
+    ProviderHeadline, ProviderIntent, SignedOutBanner, StatusLine, StatusTone, UsageCard, UsageRowData,
+    UsageRowState, UsageWindow, COPY_CODE_KEY, OPEN_PAGE_KEY,
 };
-pub use usage_page::{usage_page, UsageIntent, UsageLimits, UsageLine, UsagePage, UsagePageModel, USAGE_BLURB, USAGE_RANGES, USAGE_SPLITS};
+pub use usage_page::{usage_page, UsageIntent, UsageLimits, UsageLine, UsagePage, UsagePageModel, USAGE_BLURB};
 pub use setup_sheet::{
-    dialog_sheet, setup_sheet, sheet_frame, sheet_scrim, SetupSheet, SetupStatus, SheetFrame, SETUP_W, SHEET_PAD_X, SIGN_IN_W,
+    dialog_sheet, setup_sheet, sheet_scrim, SetupSheet, SetupStatus, SheetFrame, SETUP_W, SHEET_PAD_X,
+};
+pub(crate) use setup_sheet::{
+    sheet_frame, SIGN_IN_W,
 };

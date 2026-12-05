@@ -79,17 +79,17 @@ pub struct PickerRow {
     /// The row's name (`muse-spark-1.3`, `Extra high`, `Read-only`).
     pub label: SharedString,
     /// The one-line description under it; empty draws no second line.
-    pub detail: SharedString,
+    pub(crate) detail: SharedString,
     /// A trailing mono fact — a model's context limit, say. `None` draws none.
-    pub meta: Option<SharedString>,
+    pub(crate) meta: Option<SharedString>,
     /// Tags at the right edge (`default`, `active`). A model row may carry
     /// none, one or both, and several rows may carry the same one.
-    pub badges: Vec<SharedString>,
+    pub(crate) badges: Vec<SharedString>,
     /// A provider's mark before the label (the provider picker).
-    pub mark: Option<aui_icons::Provider>,
+    pub(crate) mark: Option<aui_icons::Provider>,
     /// A nested submenu this row opens (a model's effort levels): its title,
     /// its rows and the row that is current. The row draws a chevron.
-    pub submenu: Option<PickerSubmenu>,
+    pub(crate) submenu: Option<PickerSubmenu>,
 }
 
 /// A row's nested submenu (docs/41 §2.10): drawn beside its row, 4 px to the
@@ -285,7 +285,8 @@ impl PickerMenu {
 
     /// The pointer entered a row; the argument is its index, so the caller can
     /// move the selection to it and keep one highlight on screen.
-    pub fn on_hover(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+    #[expect(dead_code)]
+    pub(crate) fn on_hover(mut self, f: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_hover = Some(Rc::new(f));
         self
     }
@@ -633,7 +634,7 @@ impl EffortSliderMenu {
 }
 
 /// The stop nearest `x` on a track `track` wide, for `count` stops.
-pub fn slider_stop(x: f32, track: f32, count: usize) -> usize {
+pub(crate) fn slider_stop(x: f32, track: f32, count: usize) -> usize {
     if count <= 1 || track <= 0.0 {
         return 0;
     }
