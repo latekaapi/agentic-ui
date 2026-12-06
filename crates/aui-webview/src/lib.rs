@@ -74,4 +74,4 @@ pub use backend::{
 pub use fake::FakeWebBackend;
 pub use view::{AddressResolver, OpenNote, webview_pane, FocusAddress, RecentPage, WebviewIntent, WebviewPane, WebviewState};
 #[cfg(feature = "wry")]
-pub use wry_backend::{WryBackend, ANNOTATOR_JS};
+pub use wry_backend::{WryBackend, WryDataStore, ANNOTATOR_JS};
