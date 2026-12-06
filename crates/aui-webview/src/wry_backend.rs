@@ -285,6 +285,15 @@ fn report(what: &str, result: wry::Result<()>) {
     }
 }
 
+/// The cookie and website storage assigned before the first navigation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WryDataStore {
+    /// The platform's shared, persistent store.
+    Default,
+    /// A fresh, non-persistent store for this webview.
+    NonPersistent,
+}
+
 /// A real page in a `wry` child webview.
 pub struct WryBackend {
     webview: WebView,
@@ -296,46 +305,44 @@ pub struct WryBackend {
 }
 
 impl WryBackend {
-    /// Builds a child webview inside `parent` — a `gpui::Window` — showing
-    /// `url` at `bounds` (logical pixels, relative to the window).
-    ///
-    /// The annotator bridge is injected before the first document runs, so a
-    /// page is annotatable the moment it loads.
-    pub(crate) fn new<W: HasWindowHandle>(parent: &W, url: &str, bounds: Rect) -> wry::Result<Self> {
-        Self::build(parent, url, bounds, None)
+    /// A child webview at `origin` with size `size` in logical pixels,
+    /// using the default website data store.
+    pub fn new_at<W: HasWindowHandle>(parent: &W, url: &str, origin: (f32, f32), size: (f32, f32)) -> wry::Result<Self> {
+        Self::new_at_with_data_store(parent, url, origin, size, None, WryDataStore::Default)
     }
 
-    /// [`Self::new`] with the colour the view paints before and beneath a page.
-    ///
-    /// Without one, WebKit draws white — a blank or still-loading page reads
-    /// as a white slab in a dark window. `rgba` is `(r, g, b, a)`.
-    pub(crate) fn new_with_background<W: HasWindowHandle>(
+    /// [`Self::new_at`] with the colour painted before and beneath the page.
+    pub fn new_at_with_background<W: HasWindowHandle>(
         parent: &W,
         url: &str,
-        bounds: Rect,
+        origin: (f32, f32),
+        size: (f32, f32),
         rgba: (u8, u8, u8, u8),
     ) -> wry::Result<Self> {
-        Self::build(parent, url, bounds, Some(rgba))
+        Self::new_at_with_data_store(parent, url, origin, size, Some(rgba), WryDataStore::Default)
     }
 
-    fn build<W: HasWindowHandle>(
+    /// Builds the child with `store` already selected when `url` first loads.
+    pub fn new_at_with_data_store<W: HasWindowHandle>(
         parent: &W,
         url: &str,
-        bounds: Rect,
+        origin: (f32, f32),
+        size: (f32, f32),
         background: Option<(u8, u8, u8, u8)>,
+        store: WryDataStore,
     ) -> wry::Result<Self> {
         let shared = Arc::new(Shared::default());
         let ipc = Arc::clone(&shared);
         let loads = Arc::clone(&shared);
         let titles = Arc::clone(&shared);
 
-        let mut builder = WebViewBuilder::new();
+        let mut builder = WebViewBuilder::new().with_incognito(store == WryDataStore::NonPersistent);
         if let Some(rgba) = background {
             builder = builder.with_background_color(rgba);
         }
         let webview = builder
             .with_url(url)
-            .with_bounds(bounds)
+            .with_bounds(logical_rect(origin, size))
             // Every navigation the page itself starts (a link, a redirect, a
             // form) meets the same scheme rule a host applies to the URLs it
             // opens: an agent that clicks a `javascript:`/`data:` link gets
@@ -359,25 +366,6 @@ impl WryBackend {
             .build_as_child(parent)?;
 
         Ok(Self { webview, shared, visible: true })
-    }
-
-    /// A child webview at `origin` with size `size`, in logical pixels
-    /// relative to the window's top-left — the same rectangle
-    /// [`WebBackend::set_bounds`] takes, so a host never has to name a `wry`
-    /// type to build one.
-    pub fn new_at<W: HasWindowHandle>(parent: &W, url: &str, origin: (f32, f32), size: (f32, f32)) -> wry::Result<Self> {
-        Self::new(parent, url, logical_rect(origin, size))
-    }
-
-    /// [`Self::new_at`] with a background colour; see [`Self::new_with_background`].
-    pub fn new_at_with_background<W: HasWindowHandle>(
-        parent: &W,
-        url: &str,
-        origin: (f32, f32),
-        size: (f32, f32),
-        rgba: (u8, u8, u8, u8),
-    ) -> wry::Result<Self> {
-        Self::new_with_background(parent, url, logical_rect(origin, size), rgba)
     }
 
     /// The webview itself, for the things only the host can do: moving it with
