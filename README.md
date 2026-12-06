@@ -4,75 +4,61 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `aui` is a [gpui](https://www.gpui.rs) (`gpui-pre` + `gpui-kit`) component
-library for building agentic chat apps on macOS: the shell, sidebar,
-streaming transcript, composer and workbench (terminal, browser, diff, files)
-an agent-facing app needs, plus the tokens and motion engine that keep them
-all looking and moving like one product. Everything is designed first as
-plain HTML/CSS in `design/`, rendered to reference screenshots, and then
-matched pixel-for-pixel in Rust — see [Design is the source of
-truth](#design-is-the-source-of-truth) below.
+library for macOS agent chat apps. It provides a shell, sidebar, streaming
+transcript, composer and workbench panes for terminals, browsers, diffs and
+files. Components share the library's design tokens and motion primitives.
 
 ![The aui-gallery storybook, showing the App shell card](docs/images/gallery.png)
 
 ## Status
 
-`aui` is at **v0.1, pre-1.0**. The API is used by one real app today (see
-[Reference consumer](#reference-consumer)) but is not yet stable: expect
-breaking changes between minor versions until 1.0. There is no published
-crates.io release; consume it as a git or path dependency.
+`aui` is pre-1.0 and is distributed through Git tags. The Cargo package
+version and repository tags are separate. Use the API and dependency versions
+from the checkout or tag you build against. This guide follows the current
+checkout.
 
 ## Requirements
 
-- **macOS 14 (Sonoma) or later** — the version the reference consumer
-  targets (`LSMinimumSystemVersion`). `aui` itself sets no deployment target
-  of its own; the shell, webview (`aui-webview`) and terminal (`aui-terminal`)
-  panes are built on AppKit and WKWebView and are macOS-only.
-- **Rust 1.85 or later** (the workspace uses async closures; `rust-version`
-  is pinned in `Cargo.toml`).
-- **Xcode command line tools**: `xcode-select --install`.
+- macOS 14 (Sonoma) or later is the reference consumer's deployment target.
+- Use Rust stable. The workspace declares `rust-version = "1.85"`.
+- Install the Xcode command line tools with `xcode-select --install`.
 
 ## Adding it to a project
 
-Not published to crates.io yet — add it as a git dependency (pin a tag once
-one exists; `main` until then):
+Add a path dependency on the checked-out `aui` crate and match the gpui
+versions in the root [`Cargo.toml`](Cargo.toml). This example assumes the
+application and the library checkout are sibling directories.
 
 ```toml
 [dependencies]
-aui = { git = "https://github.com/latekaapi/agentic-ui", tag = "v0.1.0" }
-aui-protocol = { git = "https://github.com/latekaapi/agentic-ui", tag = "v0.1.0" }
-gpui = { package = "gpui-pre", version = "0.3.3" }
-gpui-kit = "0.6"
+aui = { path = "../agentic-ui/crates/aui" }
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+gpui-kit = "=0.9.1"
 ```
 
-`aui` re-exports the rest of the workspace, so most consumers only need
-`aui` and `aui-protocol` directly; reach for `aui-webview` / `aui-terminal`
-only if you want the browser or terminal panes. See [Getting
-started](#getting-started) for the full walkthrough.
+`aui` re-exports `aui-icons`, `aui-motion`, `aui-protocol` and `aui-tokens`.
+Add the browser and terminal backends separately if your app uses them.
 
 ## Crates
 
-| Crate | What it is |
+| Crate | What it provides |
 | --- | --- |
-| `aui-tokens` | Colour, space, radius, type, shadow and motion tokens; light and dark themes for the `gpui-kit` theme registry. |
-| `aui-motion` | Springs and animation primitives: `Transition`, `Presence`, `Collapse`, `Stagger`, `Shimmer`, `IconMorph`, `StreamReveal` and friends. |
-| `aui-icons` | Lucide-style icon set plus provider marks, file-type icons and status glyphs. |
-| `aui` | The component library itself: shell, nav, transcript, composer, workbench, data, feedback and overlay modules. |
-| `aui-protocol` | Transport-agnostic session model — `Session`, `Turn`, `Block` and streaming `Delta`s. No I/O, no gpui. |
-| `aui-webview` | The embedded browser pane: wry/WKWebView, tabs, nav, JS bridge, element annotator and screenshot-to-chat. |
-| `aui-terminal` | PTY-backed block terminal and the agent's TUI mode, rendered as a gpui element. |
-| `aui-gallery` | Storybook app: every component in every state, a motion playground and a theme switcher; also the source of the design-system previews. |
-
-One standalone consumer lives in the library itself:
-[`crates/aui/examples/minimal.rs`](crates/aui/examples/minimal.rs) — a single
-window on the three-pane shell with a live transcript, a docked composer, an
-approval card and a streamed reply, under 400 commented lines.
+| `aui` | Shell, navigation, transcript, composer, workbench, data, feedback and overlay components. |
+| `aui-tokens` | Light and dark themes, the text role ladder, palette, space, radius and motion tokens. |
+| `aui-motion` | Animation primitives including `spring`, `presence`, `collapse`, `stagger_delay`, `shimmer_text`, `icon_morph` and `stream_reveal`. |
+| `aui-icons` | Interface icons, provider marks, file-type glyphs and status glyphs. |
+| `aui-protocol` | Session data and streaming updates through `Session`, `Turn`, `Block` and `Delta`. |
+| `aui-webview` | Browser pane UI, the `WebBackend` interface, a scripted backend and an optional WKWebView backend. |
+| `aui-cef` | A Chromium Embedded Framework implementation of `WebBackend` for macOS. Its build is outside the default Cargo workspace. |
+| `aui-terminal` | A terminal backend interface, optional login-shell PTY and an optional terminal grid. |
+| `aui-gallery` | A component storybook with theme switching and screenshot capture. |
 
 ## Getting started
 
 [`docs/08-getting-started.md`](docs/08-getting-started.md) walks through adding
-the crates to a project, the init sequence, the data-in / intents-out pattern,
-theming, text scale, motion and the keyboard, with the minimal example above
-as the running thread:
+the library to a project and covers initialization, streaming data, theming,
+motion and keyboard actions. Run the [minimal example](crates/aui/examples/minimal.rs)
+from the library checkout:
 
 ```sh
 cargo run -p aui --example minimal
@@ -80,20 +66,19 @@ cargo run -p aui --example minimal
 
 Build the API reference with `cargo doc --workspace --no-deps --open`.
 
-[`CHANGELOG.md`](CHANGELOG.md) records what shipped in each release.
+[`CHANGELOG.md`](CHANGELOG.md) summarizes changes since the latest tagged release.
 
 ## Reference consumer
 
-[Baaz](https://github.com/latekaapi/baaz) is a macOS chat client for Meta's
-Muse Code agent, built on `aui`, and is this library's real-world proving
-ground: everything in `aui` exists because that app needed it.
-Reading its usage of the shell, transcript and workbench components is a
-faster way to see idiomatic `aui` than the minimal example alone.
+[Baaz](https://github.com/latekaapi/baaz) is a macOS workspace for coding
+agents including Claude Code, Codex and Muse Code. It uses `aui` for its shell,
+transcript and workbench. The bundled app enables `aui-cef` and can use
+WKWebView when CEF is unavailable.
 
 ## Build and run
 
 ```sh
-# the storybook — every component, every state; `screens/assistant` is the live assistant mock
+# browse component examples
 cargo run -p aui-gallery
 
 # render one gallery entry at its card size, for the parity loop
@@ -105,7 +90,7 @@ cargo run -p aui-gallery -- --theme light --entry <id>      # open in a theme / 
 cargo run -p aui-gallery -- --screenshot-window <out.png>   # whole window, chrome included
 cargo run -p aui-gallery -- --screenshot <entry> <out.png> --screenshot-delay 900   # sample motion later
 
-# render every entry in both themes and compare with design/baseline/ (exit 1 on a difference)
+# compare gallery renders in both themes with design/baseline/
 python3 scripts/gallery-baseline.py            # --update regenerates, in its own commit
 
 # regenerate the gpui-kit theme JSON (crates/aui-tokens/themes/agentic-ui.json)
@@ -120,41 +105,35 @@ cargo doc --workspace --no-deps --open
 
 ## Features
 
-Everything is off by default; each one pulls real dependencies.
+The features below are opt-in when building the individual crates.
 
 | Crate | Feature | What it turns on |
 | --- | --- | --- |
-| `aui` | `tree-sitter` | `transcript::syntax_runs` routes through gpui-kit's tree-sitter highlighter instead of the small built-in lexer (five grammar crates and their C sources). |
-| `aui-webview` | `wry` | The real browser pane: a `wry` WKWebView child view parented to the gpui window, instead of the scripted `FakeWebBackend`. |
-| `aui-terminal` | `pty` | A real pseudo-terminal running the login shell, instead of the scripted `FakePty`. |
+| `aui` | `tree-sitter` | Uses gpui-kit's tree-sitter highlighter for featured languages (five grammar crates and their C sources). |
+| `aui-webview` | `wry` | A `wry` WKWebView child view parented to the gpui window. |
+| `aui-terminal` | `pty` | A pseudo-terminal running the login shell. This feature also enables `tui`. |
 | `aui-terminal` | `tui` | The alacritty grid model behind the agent's TUI pane. |
 
 ```sh
-# everything the CI all-features job builds
+# the optional backends CI builds together
 cargo build --workspace --features aui-webview/wry,aui-terminal/pty,aui-terminal/tui
 ```
-
-The traits, the zsh shell-integration snippet and the known limitations of the
-two backend crates are in [`docs/07-backends.md`](docs/07-backends.md).
 
 ## Continuous integration
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on `macos-latest`:
-the default build, the all-features build above, `cargo test --workspace`,
-`cargo clippy --workspace -- -D warnings` and `cargo doc --workspace --no-deps`
-with `RUSTDOCFLAGS=-D warnings`. The workspace's minimum supported Rust version
-is 1.85 (async closures).
+the default build, the backend-feature build above, and `cargo test --workspace`.
+It runs Clippy and rustdoc with default and all workspace features and treats
+warnings as errors.
 
 ## Design is the source of truth
 
 - `design/` holds the design system: `design/src/cards/**` are the authored
   cards, `design/dist/` the built HTML, `design/tokens/` the token JSON, and
-  `design/baseline/` the gallery's own renders of every entry in both themes,
-  which every change is compared against (`scripts/gallery-baseline.py`).
-- `docs/02-component-spec.md` is the component contract — every card, every
-  state, every measurement.
-- `docs/03-parity-process.md` is the render-and-compare loop.
-- `docs/04-design-rules.md` is the taste guide the specs are written against.
+  `design/baseline/` the checked-in gallery renders that `scripts/gallery-baseline.py` compares.
+- The [component spec](docs/02-component-spec.md) and [parity notes](docs/03-parity-process.md)
+  record the original port. The [design rules](docs/04-design-rules.md)
+  describe the design conventions.
 
 When the design and the code disagree, the design wins; change the spec first,
 then the Rust, then regenerate the baselines it changes.
@@ -162,18 +141,17 @@ then the Rust, then regenerate the baselines it changes.
 ## The parity loop
 
 For each component: read its section of the spec, build it in `aui`, add a
-gallery entry covering every state, render it with
+gallery entry covering its relevant states, render it with
 `cargo run -p aui-gallery -- --screenshot <entry> <out.png>`, look at it in both
-themes, then run `scripts/gallery-baseline.py`, which compares every entry with its
-checked-in baseline in `design/baseline/`. Differences in spacing, weight, colour
-or motion are bugs in the Rust until the spec says otherwise. The full procedure,
-including when to regenerate a baseline and what counts as a pass, is in
-[`docs/03-parity-process.md`](docs/03-parity-process.md).
+themes, then run `scripts/gallery-baseline.py` to compare with the checked-in
+renders in `design/baseline/`. When a design change needs updated baselines,
+use `--update` and commit the new renders separately.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). The bundled Geist / Geist Mono fonts
+MIT — see [`LICENSE`](LICENSE). The bundled Inter and Geist Mono fonts
 (`crates/aui-tokens/fonts/*.ttf`) ship under the SIL Open Font License 1.1
-(`crates/aui-tokens/fonts/OFL.txt`), and the icon set adapts glyphs from
+(`crates/aui-tokens/fonts/Inter-OFL.txt` and `crates/aui-tokens/fonts/OFL.txt`).
+The icon set adapts glyphs from
 Lucide (ISC). See [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) for the
 full third-party attributions.
