@@ -4,9 +4,8 @@
 Each entry of `aui-gallery --list` is rendered with
 `aui-gallery --screenshot <entry> <png> --theme <dark|light>` (the card at its
 declared size, off-screen via `render_to_image`, downsampled to 1x) into
-`design/baseline/<group>/<name>-<theme>.png`. Those PNGs are checked in: they
-are the definition of what the library looks like (docs/81-audit C-17; they
-replace the v1 `design/reference/` renders, which were two generations old).
+`design/baseline/<group>/<name>-<theme>.png`. The checked-in PNGs are the
+reference images for visual comparisons.
 
     python3 scripts/gallery-baseline.py                 # check: render all, compare, exit 1 on a difference
     python3 scripts/gallery-baseline.py --update        # regenerate the baselines (a deliberate act, its own commit)
