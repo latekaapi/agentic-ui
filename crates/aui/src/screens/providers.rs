@@ -40,7 +40,7 @@ use gpui_kit::base::{h_flex, v_flex};
 
 use crate::interact::paint::{PaintStates, StatePaint};
 use crate::composer::{provider_display_name, provider_menu, PickerRow};
-use crate::data::{button, spinner, ButtonSize};
+use crate::data::{button, link, spinner, ButtonSize, LinkStyle};
 
 // Text roles supply the sizes and whole-pixel line heights.
 
@@ -466,21 +466,12 @@ fn assist_line(
             AssistRun::Link(key, label) => {
                 let handler = on_link.clone();
                 let key = key.clone();
-                line.child(
-                    div()
-                        .id((id.clone(), SharedString::from(format!("assist-{key}"))))
-                        .cursor_pointer()
-                        .underline()
-                        .role(gpui::Role::Link)
-                        .aria_label(label.clone())
-                        .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), p)
-                        .on_click(move |_, w, cx| {
-                            if let Some(handler) = handler.clone() {
-                                handler(key.clone(), w, cx);
-                            }
-                        })
-                        .child(label.clone()),
-                )
+                let link_id = (id.clone(), SharedString::from(format!("assist-{key}")));
+                line.child(link(link_id, label.clone(), LinkStyle::Muted, p, move |_, w, cx| {
+                    if let Some(handler) = &handler {
+                        handler(key.clone(), w, cx);
+                    }
+                }))
             }
         };
     }

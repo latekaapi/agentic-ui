@@ -9,7 +9,7 @@ use aui_tokens::{scale, ActiveAui, AuiStyled};
 use gpui::{div, prelude::*, px, App, ElementId, IntoElement, SharedString, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
-use crate::data::{record_ax_label, spinner};
+use crate::data::{link, record_ax_label, spinner, LinkStyle};
 use crate::icons::{icon, IconName};
 use crate::transcript::controls::{control, control_with, ControlKind};
 use crate::util::ClickHandler;
@@ -70,7 +70,7 @@ pub fn error_card(id: impl Into<ElementId>, title: impl Into<SharedString>, deta
 }
 
 impl ErrorCard {
-    /// A danger-coloured link at the end of the detail line (`details`).
+    /// A link below the error details.
     pub fn link(mut self, label: impl Into<SharedString>, on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.link = Some((label.into(), Box::new(on_click)));
         self
@@ -113,19 +113,7 @@ impl RenderOnce for ErrorCard {
             lines = lines.child(div().w_full().mono(TextRole::Caption, cx).child(code));
         }
         if let Some((label, on_click)) = self.link {
-            record_ax_label(&label);
-            lines = lines.child(
-                div()
-                    .id((id.clone(), "link"))
-                    .flex_none()
-                    .text_color(p.ink)
-                    .underline()
-                    .cursor_pointer()
-                    .role(gpui::Role::Link)
-                    .aria_label(label.clone())
-                    .on_click(move |e, window, cx| on_click(e, window, cx))
-                    .child(label),
-            );
+            lines = lines.child(link((id.clone(), "link"), label, LinkStyle::Underlined, &p, on_click).flex_none());
         }
         let ringed = self.on_retry.is_some();
         let mut row = crate::util::flat_block(h_flex().id(id.clone()).w_full().items_center().gap(px(ERR_COL_GAP)).rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2)
