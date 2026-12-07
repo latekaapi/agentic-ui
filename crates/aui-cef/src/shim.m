@@ -1,6 +1,5 @@
-// AppKit glue for aui-cef. Each piece was proven in spike S1 (Baaz
-// docs/24b-spike-s1.md); the patterns come from cmux PR #10197's stock-CEF
-// embedding (a frameless Chrome-style Views window adopted as a child window).
+// AppKit glue for aui-cef. The host adopts a frameless Chrome-style Views
+// window as a child window, following the stock-CEF embedding in cmux PR #10197.
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
@@ -250,10 +249,9 @@ static void aui_cef_install_hole_monitor(void) {
 // Cuts `n` rounded holes (x, y, w, h, radius — the page's own coordinates,
 // top-left origin, points) through the page window, so host chrome drawn
 // under it shows through and takes the clicks there: the closed shell's peek
-// card floats over the live page (v3, docs/31 §9). A fully
-// transparent pixel of a non-opaque window passes the click to the window
-// below. n = 0 removes the mask. No implicit animation: the mask follows the
-// host's frames exactly.
+// card floats over the live page. A fully transparent pixel of a
+// non-opaque window passes the click to the window below. n = 0 removes the
+// mask. It follows the host's frames exactly with no implicit animation.
 //
 // One mask layer per hole, chained through each layer's own `mask`: masks
 // multiply, so the cut is the UNION of the holes. A single even-odd path
