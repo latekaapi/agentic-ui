@@ -305,7 +305,7 @@ mod tests {
         ])
     }
 
-    /// F-185: a worker or a branch is a row of its own, right under its
+    /// A worker or a branch is a row of its own, right under its
     /// lead, found by its id like any other.
     #[test]
     fn a_leads_children_are_rows_under_it() {

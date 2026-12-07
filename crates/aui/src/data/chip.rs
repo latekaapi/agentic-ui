@@ -87,7 +87,7 @@ impl Chip {
         self
     }
 
-    /// The composer's quiet-row control (docs/83 §5): text with an
+    /// The composer's quiet-row control: text with an
     /// optional leading mark and a chevron — no border, no fill; 28 tall,
     /// 8 px sides, `t-caption` at 400, muted at rest and lit (ink on the
     /// `ov-hover` pill, radius 8) on hover or when [`Chip::active`].

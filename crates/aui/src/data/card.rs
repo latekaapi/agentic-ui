@@ -1,9 +1,9 @@
-//! The static containers of docs/83: [`card`] (a flat filled object),
+//! The static containers of [`card`] (a flat filled object),
 //! [`section`] (a page section: a title over line-separated rows, no card),
 //! [`settings_row`] (title + description left, a control right) and
 //! [`banner`] (the one-line notice above the composer).
 //!
-//! None of them casts a shadow or draws a border (docs/83 §1 rule 3): fill
+//! None of them casts a shadow or draws a border: fill
 //! draws objects, hairlines draw structure.
 
 use std::rc::Rc;
@@ -14,24 +14,24 @@ use gpui_kit::base::{h_flex, v_flex};
 
 use super::button::button;
 
-// Values docs/83 names that have no token yet; task 2.3 moves them into
+// Values names that have no token yet; moves them into
 // tokens.json (see `crate::interact` for the shared row metrics).
 
 /// The container radius of a card and a banner (`r-lg`, 10).
 pub(crate) const R_CARD: f32 = 10.0;
-/// A card's header row height (docs/83 §5: 36).
+/// A card's header row height (36).
 pub(crate) const CARD_HEADER_H: f32 = 36.0;
 /// A card's inner padding on x.
 pub const CARD_PAD_X: f32 = 16.0;
 /// A card's inner padding on y.
 pub const CARD_PAD_Y: f32 = 12.0;
-/// A settings row's vertical padding (docs/83 §7: 16).
+/// A settings row's vertical padding (16).
 pub const SETTINGS_ROW_PAD_Y: f32 = 16.0;
 /// The gap between a settings row's text and its control.
 pub const SETTINGS_ROW_GAP: f32 = 24.0;
 /// The space between a section title and its first row.
 pub(crate) const SECTION_TITLE_GAP: f32 = 8.0;
-/// A banner's height (docs/83 §5: 36).
+/// A banner's height (36).
 pub(crate) const BANNER_H: f32 = 36.0;
 /// A banner's inner padding on x.
 pub(crate) const BANNER_PAD_X: f32 = 12.0;
@@ -140,7 +140,7 @@ impl RenderOnce for Card {
 // ── section ────────────────────────────────────────────────────────────────
 
 /// A page section: a title in Subtitle (500) over rows separated by 1 px
-/// `line` — no card around it (docs/83 §7, Settings). Build with
+/// `line` — no card around it (Settings). Build with
 /// [`section`].
 #[derive(IntoElement)]
 pub struct Section {

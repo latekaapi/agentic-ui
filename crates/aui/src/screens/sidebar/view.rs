@@ -3,7 +3,7 @@
 //! projects with their virtualised sessions — or Browse mode's address,
 //! controls, pins, tabs, folders and spaces), and the footer.
 //!
-//! The measurements are docs/83 §4's, in tokens (default density):
+//! The measurements are 's, in tokens (default density):
 //!
 //! - list rows are `control_lg` tall (32; 28 compact) with a `ROW_GAP` (2)
 //!   between them, a pitch of 34; the two-line option is `row_2` (52). The
@@ -17,7 +17,7 @@
 //!   unread), the danger dot (failed) — or, under the pointer, the `⋯` row
 //!   menu with the age left of it ("N running" / "N pages" in the age's
 //!   place when the session has them). Idle and read shows nothing, or
-//!   "N running" / "N pages" (docs/82 6.5, 8.4);
+//!   "N running" / "N pages";
 //! - group labels (Pinned, Projects, each project, each date bucket) are
 //!   Caption, `fg-muted`, sentence case, 28 tall, label at 18; a project's
 //!   chevron follows its name while hovered or closed, its actions appear
@@ -58,7 +58,7 @@ use super::menus::{account_menu, avatar_tile, session_menu, view_options_menu};
 use super::{AccountAction, AccountStatus, BrowseIntent, BrowseMenu, BrowseMenuTarget, BrowseNaming, Bylines, FolderKind, Mode, SidebarIntent, SidebarModel};
 
 /// The sidebar's width beside the pane: Fluid Functionalism's 16rem
-/// (`sidebar-core.tsx`: `SIDEBAR_WIDTH = "16rem"`), owner 2026-10-11.
+/// (`sidebar-core.tsx`: `SIDEBAR_WIDTH = "16rem"`),.
 pub const SIDEBAR_WIDTH: f32 = 256.0;
 
 /// RowList indices: chrome rows count up from 0, pinned rows from
@@ -203,7 +203,7 @@ fn session_row_height(two_lines: bool, cx: &App) -> Pixels {
     }
 }
 
-/// A group label's height (docs/83 §4: 28).
+/// A group label's height (28).
 fn label_height(cx: &App) -> Pixels {
     cx.aui().metrics.control_md
 }
@@ -328,7 +328,7 @@ struct Ctx {
     rename_input: Option<RenameInput>,
     on_intent: Option<IntentHandler>,
     /// The column's width: tooltips stay inside it, since the native page
-    /// beside it draws above anything that crosses (owner 2026-10-11).
+    /// beside it draws above anything that crosses.
     width: Pixels,
 }
 
@@ -427,7 +427,7 @@ impl Ctx {
     /// the leading glyph if any — no title slot, so a skeleton bar sits
     /// right after the padding instead of past a flexing empty title.
     /// `nested` indents one `inset` (Browse's folder tabs). Labels are `fg`
-    /// (docs/83 §4).
+    ///
     fn row_frame(&self, lead: Option<AnyElement>, nested: bool, cx: &App) -> gpui::Div {
         let metrics = cx.aui().metrics;
         h_flex()
@@ -509,7 +509,7 @@ impl Ctx {
     /// byline) from the row's padding, no leading glyph in any state, and
     /// the trailing state slot. Selection and hover paint come from the row
     /// list's item box, never from the row; the title keeps its weight when
-    /// selected (docs/83 §4: selection is the fill).
+    /// selected (selection is the fill).
     fn session_row(&self, session: &SessionSummary, window: &mut Window, cx: &mut App) -> AnyElement {
         self.session_row_at(session, false, window, cx)
     }
@@ -532,7 +532,7 @@ impl Ctx {
         }
         let label: SharedString = format!("Open session {}", session.name).into();
         record_ax_label(&label);
-        // A right-click opens the row's menu at the pointer (docs/82 8.5):
+        // A right-click opens the row's menu at the pointer:
         // the same menu its `⋯` opens.
         let menu_ctx = self.clone();
         let menu_id = id.clone();
@@ -558,11 +558,11 @@ impl Ctx {
             .into_any_element()
     }
 
-    /// A session row's trailing slot at rest (docs/83 §4): exactly one of a
+    /// A session row's trailing slot at rest: exactly one of a
     /// spinner (running), the amber dot (needs you), the `accent-ring` dot
     /// (finished, unread), the danger dot (failed) — or "N running" /
     /// "N pages" ([`slot_words`]). Idle and read shows nothing and keeps no
-    /// slot, so the title runs to the row's padding (owner 2026-11-27: the
+    /// slot, so the title runs to the row's padding (the
     /// empty 20 px slot read as a gap at the sidebar's right edge).
     fn state_slot(&self, session: &SessionSummary, cx: &mut App) -> Option<AnyElement> {
         // At rest a state mark wins the slot (running, needs you, failed,
@@ -590,7 +590,7 @@ impl Ctx {
     /// row's paint-time hover ([`HOVER_GROUP`]), by the host's hover report
     /// or while its menu is open — not by the report alone: a press makes
     /// gpui report a leave, and the tray then vanished on every click until
-    /// the pointer moved again (owner 2026-11-27, "flicker after clicking").
+    /// the pointer moved again ("flicker after clicking").
     /// Nothing under it reflows when the pointer arrives.
     fn hover_tray(&self, session: &SessionSummary, window: &mut Window, cx: &mut App) -> AnyElement {
         let p = cx.aui().colors;
@@ -760,14 +760,14 @@ impl Ctx {
             AgentState::Idle | AgentState::Done => (None, ""),
         };
         // Idle and read: no mark, and no slot either — the title runs to
-        // the row's padding (owner 2026-11-27).
+        // the row's padding.
         let mark = mark?;
         record_ax_label(said);
         let holder = div().flex_none().size(slot).flex().items_center().justify_center();
         Some(holder.id(self.child(format!("state-{key}"))).role(gpui::Role::Status).aria_label(SharedString::from(said)).child(mark).into_any_element())
     }
 
-    /// The inline rename field (owner 2026-10-11): it stands in the row's
+    /// The inline rename field: it stands in the row's
     /// own pill rect — the row's height less the 1 px block inset, the full
     /// row width — as FF's focused InputField (`bg-card` = surface-3,
     /// `ring-border`, item radius, no focus ring), with no state slot and no
@@ -950,7 +950,7 @@ impl Ctx {
         }
     }
 
-    /// A project's group label (docs/83 §4): Caption, `fg-muted`, sentence
+    /// A project's group label: Caption, `fg-muted`, sentence
     /// case, 28 tall, its name at 18 with the chevron after it while
     /// hovered or closed; the branch (when the host shows it) and, while
     /// hovered, New session in it and its menu at the right. No count, no
@@ -992,7 +992,7 @@ impl Ctx {
             );
         } else if !group.open && (group.state.is_some_and(|s| s != AgentState::Idle && s != AgentState::Done) || group.unread) {
             // A closed group shows its strongest session state in the same
-            // 20 px slot, on the same x, as a session row's mark (task 3.2):
+            // 20 px slot, on the same x, as a session row's mark:
             // what is inside can need you even when it is out of sight.
             head = head.children(self.state_mark(format!("project-{}", group.id), group.state.unwrap_or(AgentState::Idle), group.unread, cx));
         }
@@ -1124,8 +1124,8 @@ pub(crate) fn second_line_for(session: &SessionSummary, bylines: Bylines) -> Opt
     said.or_else(|| session.branch.as_ref().and_then(nonblank))
 }
 
-/// Which quiet words a session row's trailing area says (docs/83 §4: one
-/// trailing slot): "N running" (docs/82 6.5) and "N pages" (8.4). Hovered
+/// Which quiet words a session row's trailing area says (one
+/// trailing slot): "N running" and "N pages" (8.4). Hovered
 /// (or with its menu open) each shows beside the `⋯` in place of the age.
 /// At rest only an empty slot says one — "N running" first, then "N
 /// pages": running, needs you, failed and unread each ask for the person,
@@ -1333,12 +1333,11 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
         targets.borrow_mut().insert(next, Target::Intent(SidebarIntent::NewSession));
         next += 1;
         for item in &model.nav {
-            // No trailing count unless non-zero (docs/83 §4).
+            // No trailing count unless non-zero.
             let trailing = item.count.filter(|count| *count > 0).map(|count| ctx.trailing(count.to_string(), cx));
             let lit = ctx.lit(&format!("nav-{}", item.id)) || item.active;
             let mut row = ctx.row(Some(ctx.lead_icon_lit(item.icon, lit, cx)), item.label.clone(), trailing, false, cx);
-            // A filter that is on holds the selection's fill (docs/83 §4:
-            // selection is the fill, radius 8).
+            // A filter that is on holds the selection's fill (selection is the fill, radius 8).
             if item.active {
                 row = row.rounded(px(scale::R_8)).bg(cx.aui().colors.selected_overlay());
             }
@@ -1559,7 +1558,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
             next += 1;
         }
         let tab_row = |ctx: &Ctx, rows: &mut Vec<AnyElement>, index: usize, tab: &super::BrowseTab, nested: bool, in_folder: bool, trailing: Option<AnyElement>, cx: &App| {
-            // A loading page spins in the favicon slot (owner 2026-10-11).
+            // A loading page spins in the favicon slot.
             let mark = if tab.loading {
                 div()
                     .id(ctx.child(format!("loading-{}", tab.id)))
@@ -1685,8 +1684,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 }
             }
         }
-        // New tab: the one filled row, directly under your tabs (owner
-        // 2026-10-11), with its 8 px above outside the highlightable box.
+        // New tab: the one filled row, directly under your tabs, with its 8 px above outside the highlightable box.
         scroll_rows.push(div().w_full().h(metrics.item_px).into_any_element());
         next += 1;
         let new_tab = ctx.row(Some(ctx.lead_icon(IconName::Plus, cx)), "New tab", Some(ctx.chip("⌘T", cx)), false, cx);
@@ -1705,8 +1703,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
         let scroll_host = div().id(ctx.child("browse-scroll")).size_full().overflow_y_scroll().child(v_flex().w_full().children(scroll_rows));
         list = list.item_static_fill(next, scroll_host);
         next += 1;
-        // Task folders: a shorter pane of their own at the foot (owner
-        // 2026-10-11), under a divider that spans the sidebar edge to edge,
+        // Task folders: a shorter pane of their own at the foot, under a divider that spans the sidebar edge to edge,
         // capped in height and scrolling on its own.
         if !browse.task_folders.is_empty() {
             let mut task_rows: Vec<AnyElement> = Vec::new();
@@ -1728,8 +1725,8 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                     ti += 1;
                 }
             }
-            // No heading (owner 2026-11-08): the hairline alone separates the
-            // task folders from your tabs, as docs/27 §4.3 draws it.
+            // No heading: the hairline alone separates the
+            // task folders from your tabs, as draws it.
             let pane = v_flex()
                 .w_full()
                 .flex_none()
@@ -1803,9 +1800,8 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
         if let Some(editing) = naming_space.filter(|e| e.target == BrowseNaming::Space(None)) {
             strip = strip.child(chips.child(ctx.space_field(&editing.draft, editing.target.clone(), cx)));
         } else {
-            // R4 (board R4Daily 4a): downloads live in the footer; its
-            // popover opens above the button. (Extensions went in docs/82
-            // 8.9: they do not run, so no button offers them.)
+            // Downloads live in the footer; its
+            // popover opens above the button. (Extensions went in they do not run, so no button offers them.)
             let running = browse.downloads == Some(true);
             let foot_button = |id: &str, glyph: IconName, label: &'static str, intent: fn(Option<gpui::Bounds<Pixels>>) -> BrowseIntent, dot: bool, cx: &mut App| {
                 let anchor: Rc<Cell<Option<gpui::Bounds<Pixels>>>> = Rc::new(Cell::new(None));
@@ -1833,10 +1829,10 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 .child(ctx.action("new-space".into(), IconName::Plus, "New space".into(), SidebarIntent::Browse(BrowseIntent::NewSpace), cx));
         }
         // Always under a divider spanning the sidebar edge to edge, the
-        // task pane's own (owner 2026-10-11): the strip is the foot's, not
+        // task pane's own: the strip is the foot's, not
         // the list's, whether or not task folders sit above it.
         let mut foot = v_flex().w_full().flex_none().child(div().mx(-metrics.item_px).h(px(1.0)).bg(p.line));
-        // docs/82 8.4: a mode switch keeps the person's place — what waits
+        // a mode switch keeps the person's place — what waits
         // on them and the session they left stand above the spaces, each a
         // way back to Sessions.
         let context = browse_context(ctx, browse, cx);
@@ -1882,7 +1878,7 @@ fn find_session<'a>(model: &'a SidebarModel, id: &SharedString) -> Option<&'a Se
     }
 }
 
-/// Browse's footer context (docs/82 8.4): "Needs you" with its count
+/// Browse's footer context: "Needs you" with its count
 /// while any session waits, then the session Sessions stood on with its
 /// state mark. Each row is a button back to Sessions; none draws when there
 /// is nothing to say.
@@ -2004,8 +2000,7 @@ impl Ctx {
         let highlighted = session.is_some() && model.highlighted.as_ref() == session.as_ref();
         // A session row opens on the press, so the selection is its answer:
         // a pressed tint on top flashed brighter than the selected look for
-        // as long as the button was held, then dropped (owner 2026-11-27,
-        // "flicker after clicking").
+        // as long as the button was held, then dropped ("flicker after clicking").
         let paint = StatePaint::new().selected(selected).highlighted(highlighted).pressable(session.is_none());
         self.items.wrap(index, element, paint, cx)
     }
@@ -2013,7 +2008,7 @@ impl Ctx {
 
 /// The virtualised list, filling its slot in the row list.
 fn list_host(ctx: &Ctx, render: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static, cx: &App) -> AnyElement {
-    // No scroll fade at the list's edges (docs/83 §1 rule 1): rows pass
+    // No scroll fade at the list's edges: rows pass
     // under the Projects header and the footer's line, cut flat.
     let state = ctx_state(ctx);
     div()
@@ -2024,7 +2019,7 @@ fn list_host(ctx: &Ctx, render: impl Fn(usize, &mut Window, &mut App) -> AnyElem
         .flex_1()
         .min_h(px(0.0))
         .child(list(state, render).w_full().h_full())
-        // The bar stands in the body's right gutter (owner 2026-10-11): its
+        // The bar stands in the body's right gutter: its
         // host reaches past the rows by the body's padding, so the track is
         // flush with the sidebar's edge like FF's on its scroll container,
         // and the thumb never sits over a row's trailing slot.
@@ -2086,9 +2081,9 @@ impl RenderOnce for SidebarScreen {
         let rows = build_list(&ctx, rows, window, cx);
         let body = div().w_full().flex_1().min_h(px(0.0)).flex().flex_col().px(metrics.item_px).pt(metrics.item_px).relative().child(rows);
 
-        // Footer (docs/83 §4): the neutral avatar tile, the name (Body) and
+        // Footer: the neutral avatar tile, the name (Body) and
         // the plan (Caption, muted), the settings gear at the right, in a
-        // 44 px row with a 1 px `line-region` on top (§3). While providers
+        // 44 px row with a 1 px `line-region` on top. While providers
         // are checked the tile spins and the name reads muted.
         let account = &self.model.account;
         let checking = account.status == AccountStatus::Checking;
@@ -2196,7 +2191,7 @@ impl RenderOnce for SidebarScreen {
                     .child(account_menu(ctx.child("account-menu"), account, menu_w, self.on_intent.clone(), window, cx)),
             );
         }
-        // A session row's right-click menu at the pointer (docs/82 8.5): the
+        // A session row's right-click menu at the pointer: the
         // same menu its `⋯` opens, seated where the click landed.
         if let (Mode::Sessions, Some(at), Some(id)) = (self.model.mode, self.model.row_menu_at, self.model.row_menu.as_ref()) {
             if let Some(session) = find_session(&self.model, id) {

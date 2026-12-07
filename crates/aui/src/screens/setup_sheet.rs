@@ -1,4 +1,4 @@
-//! The setup sheet (D5 B2, harness docs/66 §3): one modal for every
+//! The setup sheet is one modal for every
 //! Install, every Claude Code sign-in and every Update — a header with the
 //! provider's mark, a status line that follows the host's re-probe, a real
 //! terminal (the host's own session, passed in as an element) with the
@@ -9,7 +9,7 @@
 //! ([`Login::sheet`](super::Login::sheet)); [`dialog_sheet`] is the frame
 //! with no provider mark, for an app's own sheets (an import). [`sheet_scrim`] is the one scrim
 //! (black 50 %) the sheet sits on over whatever screen asked. The frame is the
-//! dialog's (docs/83 §7): `surface-2`, 1 px `line-strong`, radius 12, the
+//! dialog's: `surface-2`, 1 px `line-strong`, radius 12, the
 //! dialog shadow, the 44 px header over its `line-region`.
 //!
 //! Stateless: the host owns the terminal session, the watch that moves the
@@ -305,10 +305,10 @@ impl RenderOnce for SetupSheet {
             );
         }
         // A recessed well, told apart by its fill alone in dark: nothing
-        // nested in a sheet wears an edge (docs/83 §1 rule 3). Light's well
+        // nested in a sheet wears an edge. Light's well
         // (`#F7F7F7`) on the sheet's `surface-2` (`#FAFAFA`) is no step at
         // all, so light keeps the `line` hairline, as transcript blocks do
-        // (`flat_block`, docs/83 §9).
+        // (`flat_block`).
         let well = crate::util::flat_block(
             div().id((self.id.clone(), "terminal")).mx(px(PAD_X)).mt(px(10.0)).h(px(TERM_H)).rounded(px(TERM_R)),
             &p,

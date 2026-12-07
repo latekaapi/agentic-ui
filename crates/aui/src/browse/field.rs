@@ -532,7 +532,7 @@ fn command_row(command: &FieldCommand) -> FieldRow {
 
 // -------------------------------------------------------------- the element
 
-/// The Field is the command palette's panel (docs/83 §7): 640 wide (token
+/// The Field is the command palette's panel: 640 wide (token
 /// `palette-w`), the Dialog level (`surface-2`), a 1 px `line-strong`
 /// border, the dialog radius and the dialog shadow.
 const FIELD_W: f32 = scale::PALETTE_W;
@@ -1049,7 +1049,7 @@ fn field_row(
         .child(div().flex_shrink(1.0).min_w(px(0.0)).truncate().child(row.title.clone()));
     if let Some(detail) = &row.detail {
         // The description: `t-caption` `fg-muted` in the UI face, never mono
-        // (docs/83 §7).
+        //
         el = el.child(
             div()
                 .flex_shrink(1.0)

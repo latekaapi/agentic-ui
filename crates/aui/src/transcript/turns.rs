@@ -1,4 +1,4 @@
-//! The turns (D4, docs/41 §2.2): the person's bubble — `surface-3`, radius 10, no border,
+//! The turns: the person's bubble — `surface-3`, radius 10, no border,
 //! with what they sent above it (64 px picture tiles, 30 px file chips), a
 //! quotation at its top, or a Browse annotation batch in its place — and the
 //! assistant's answer, prose on the ground at the full measure. Neither shows
@@ -30,12 +30,12 @@ use gpui_kit::base::{h_flex, v_flex};
 use crate::data::{icon_button, icon_content_button, ButtonSize};
 
 /// The bubble's column: at most 80 % of the measure, right-aligned
-/// (docs/83 §5).
+///
 const USER_MAX: f32 = 0.80;
 /// Sent attachments sit 4 above the bubble, 6 apart.
 const ATTACH_ABOVE: f32 = 4.0;
 const ATTACH_GAP: f32 = 6.0;
-/// docs/83 §5: `surface-3`, no border, radius 10, padding 10 × 16, `t-read`
+/// `surface-3`, no border, radius 10, padding 10 × 16, `t-read`
 /// — in both themes.
 const BUBBLE_RADIUS: f32 = scale::SHAPE_CONTAINER;
 const BUBBLE_PAD_Y: f32 = 10.0;
@@ -66,11 +66,10 @@ const PIN: f32 = 18.0;
 /// Words the person added to a batch sit this far under its notes.
 const ANNOTATION_WORDS_GAP: f32 = 10.0;
 /// The assistant answer and the bubble are `TextRole::Read`, 16 / 26
-/// (docs/83 §2.4, the owner's reading scale of 2026-10-14), paragraphs 16
+/// (the owner's reading scale of 2026-10-14), paragraphs 16
 /// apart.
 const PARAGRAPH_GAP: f32 = 16.0;
-/// A person's message longer than this many lines draws clamped (docs/90
-/// 7.4, F-083): [`USER_CLAMP_LINES`] lines of it, then "Show all · N lines".
+/// A person's message longer than this many lines draws clamped: [`USER_CLAMP_LINES`] lines of it, then "Show all · N lines".
 pub(crate) const USER_CLAMP_AT: usize = 16;
 /// How many lines a clamped message shows.
 pub(crate) const USER_CLAMP_LINES: usize = 12;
@@ -89,8 +88,8 @@ pub const COPY_HOLD: Duration = Duration::from_millis(1200);
 /// File extensions drawn with the video treatment (a File by the wire).
 const VIDEO_EXTENSIONS: [&str; 6] = ["mp4", "mov", "m4v", "webm", "mkv", "avi"];
 
-/// Actions on a user turn: edit and copy (resend was removed, docs/41 §6),
-/// and — where the app can fork — branch (harness docs/85 16.3).
+/// Actions on a user turn: edit and copy (resend was removed),
+/// and — where the app can fork — branch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UserTurnAction {
     /// Edit and resend.
@@ -108,7 +107,7 @@ impl UserTurnAction {
     pub(crate) const ALL: &'static [UserTurnAction] = &[UserTurnAction::Edit, UserTurnAction::Copy];
 }
 
-/// Actions on an assistant turn: copy, the only one (docs/41 §6 — retry is
+/// Actions on an assistant turn: copy, the only one (retry is
 /// a typed ask, fork lives in the session menu).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AssistantTurnAction {
@@ -146,7 +145,7 @@ fn copy_morph(
     )
 }
 
-/// One Browse annotation batch drawn as the person's turn (docs/41 §2.2):
+/// One Browse annotation batch drawn as the person's turn:
 /// the page's screenshot with numbered pins, the address, one line per note.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnnotationBatch {
@@ -190,7 +189,7 @@ pub struct UserTurn {
     age: Option<SharedString>,
     max_width: f32,
     copied: bool,
-    /// `2 branches` under the bubble (harness docs/85 16.3), when any.
+    /// `2 branches` under the bubble, when any.
     branches: Option<SharedString>,
     actions: Vec<UserTurnAction>,
     on_action: Option<UserHandler>,
@@ -334,7 +333,7 @@ impl UserTurn {
         self
     }
 
-    /// Find marks for the body's markdown (docs/82 7.5): see
+    /// Find marks for the body's markdown: see
     /// [`Markdown::find_marks`](super::markdown::Markdown::find_marks).
     pub fn find_marks(mut self, marks: Option<std::rc::Rc<Vec<super::find::FindMark>>>) -> Self {
         self.find = marks;
@@ -525,11 +524,11 @@ fn file_chip(p: &Palette, id: ElementId, attachment: &Attachment, cx: &App) -> g
 }
 
 /// A quote attachment's code language: `meta` = `code` or `code:<lang>`
-/// marks a code quote (the quote flow, docs/43 §0); `None` is prose.
+/// marks a code quote (the quote flow); `None` is prose.
 ///
 /// The meta's encoding: its **first line** is the kind — `code` or
 /// `code:<lang>` (absent for prose). Lines quoted from a file or a diff
-/// (docs/82 7.1) carry where they came from on everything **after the first
+///  carry where they came from on everything **after the first
 /// newline**, verbatim (`code:rust\nsrc/a.rs:12–18`; read by
 /// [`quote_location`]). The language is a fence word and never holds a
 /// newline, so any path survives, and a meta written before 7.1 (one line)
@@ -557,8 +556,7 @@ pub fn quote_location(a: &Attachment) -> Option<&str> {
 /// record separator, which no path or language carries.
 const NOTE_MARK: char = '\u{1e}';
 
-/// The person's comment on a quote (harness docs/90 10.1: a comment on a
-/// rendered file is a quote with a note), from [`quote_meta_with_note`].
+/// The comment on a quote attachment, written by [`quote_meta_with_note`].
 pub fn quote_note(a: &Attachment) -> Option<&str> {
     a.meta.as_deref()?.split_once(NOTE_MARK).map(|(_, note)| note).filter(|note| !note.trim().is_empty())
 }
@@ -593,16 +591,16 @@ pub fn quote_source_line(code: Option<&str>, location: Option<&str>) -> String {
     }
 }
 
-/// The quote block at the top of a bubble (docs/43 §0, at the shipped
+/// The quote block at the top of a bubble (at the shipped
 /// scale): a 2 px rule at 18 %, the words 14.3 / 22 muted clamped to 3
 /// lines, "from the reply above" faint 12.1 (−4 above, 8 below). A code
 /// quote (`code` = its language, or "" when unknown) is mono 12.65 / 20,
 /// 4 lines, "from the reply above · rust" — "from src/a.rs:12–18 · rust"
-/// for lines quoted from a file or a diff (`location`, docs/82 7.1). A
+/// for lines quoted from a file or a diff (`location`). A
 /// click scrolls to the source.
 #[allow(clippy::too_many_arguments)]
 fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, location: Option<&str>, note: Option<&str>, source: Option<String>, on_quote: Option<QuoteHandler>, cx: &App) -> impl IntoElement {
-    // Between FG and muted: the `code-ink` token (docs/43 §0).
+    // Between FG and muted: the `code-ink` token.
     let code_ink = p.code_ink;
     let text = match code {
         Some(_) => div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).line_height(px(20.0)).text_color(code_ink).whitespace_nowrap().overflow_hidden().line_clamp(4).max_h(px(80.0)),
@@ -782,12 +780,10 @@ impl RenderOnce for UserTurn {
             // An annotation batch is wide: the bubble takes the column.
             bubble = bubble.w_full().child(annotation_body(&p, &id, batch, 600.0, cx));
         }
-        // The person's own words: the whole bubble, or under a batch the
-        // words they added to it (harness docs/90 10.2, F-049: words typed
-        // with a pinned note were sent but never drawn).
+        // Render the message text as its own bubble or below its annotation batch.
         if !annotated || !self.markdown.trim().is_empty() {
             // A long message clamps to its first lines with "Show all · N
-            // lines" (docs/90 7.4); expanded, "Show less" folds it again.
+            // lines"; expanded, "Show less" folds it again.
             // The choice is the element's own state, per turn id. A find
             // landing in the message shows it whole, so a match is never
             // hidden under the clamp.
@@ -850,7 +846,7 @@ impl RenderOnce for UserTurn {
         }
         col = col.child(bubble);
 
-        // docs/85 16.3: how many branches start here — at rest, on its own
+        // how many branches start here — at rest, on its own
         // line (the rail below shows only on hover).
         if let Some(branches) = self.branches.clone() {
             crate::data::record_ax_label(&branches);
@@ -1026,7 +1022,7 @@ impl AssistantTurn {
         self
     }
 
-    /// Find marks for the body's markdown (docs/82 7.5): see
+    /// Find marks for the body's markdown: see
     /// [`Markdown::find_marks`](super::markdown::Markdown::find_marks).
     pub fn find_marks(mut self, marks: Option<std::rc::Rc<Vec<super::find::FindMark>>>) -> Self {
         self.find = marks;
@@ -1166,7 +1162,7 @@ pub fn format_age(sent_ms: u64, now_ms: u64) -> SharedString {
 }
 
 /// `model · 3.1 s · 2.4k tokens · 120 reasoning`: the footer cells
-/// (docs/41 §2.2 — the age, when known, is appended by [`AssistantTurn::age`]).
+/// (the age, when known, is appended by [`AssistantTurn::age`]).
 ///
 /// Reasoning tokens get their own cell and only when there are any: a provider
 /// can bill a reasoning budget and emit no reasoning item at all, so the number
@@ -1201,7 +1197,7 @@ impl RenderOnce for AssistantTurn {
         // positioned sibling of the prose: last frame's prose bounds give the
         // wrap width, the last paragraph is re-shaped with the same runs the
         // prose paints, and the caret lands after the final visual line. It
-        // is solid (docs/41 §3: nothing animates in prose).
+        // is solid (nothing animates in prose).
         let bounds: Rc<RefCell<Option<Bounds<Pixels>>>> = window
             .use_keyed_state((id.clone(), "caret-bounds"), cx, |_, _| Rc::new(RefCell::new(None)))
             .read(cx)
@@ -1391,7 +1387,7 @@ mod tests {
 
     #[test]
     fn user_turns_offer_edit_and_copy_only() {
-        // D4: resend was removed (docs/41 §6, decision 1).
+        // Resend was removed (decision 1).
         assert_eq!(UserTurnAction::ALL, &[UserTurnAction::Edit, UserTurnAction::Copy]);
     }
 

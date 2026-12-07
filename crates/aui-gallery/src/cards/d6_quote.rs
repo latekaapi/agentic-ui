@@ -1,4 +1,4 @@
-//! The quote flow (docs/43 §0; canvas v49 `D4QuoteSelect`,
+//! The quote flow (canvas v49 `D4QuoteSelect`,
 //! `D4QuoteCompose`, `D4Quote`): the selection bar over a selected passage,
 //! quote blocks in the composer (prose and code), and the sent bubble's quote.
 

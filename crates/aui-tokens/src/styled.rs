@@ -1,4 +1,4 @@
-//! The type ladder: one mechanism for every text size (docs/83 §2.4).
+//! The type ladder: one mechanism for every text size.
 //!
 //! Every size in aui and its hosts resolves through a [`TextRole`]. A role
 //! fixes size, whole-pixel line height and weight for the [`Density`] and
@@ -52,7 +52,7 @@ impl TextSize {
     }
 }
 
-/// The named text roles of the design (docs/83 §2.4). Each role fixes
+/// The named text roles of the design. Each role fixes
 /// family, size, whole-pixel line height and weight; colour is applied
 /// separately from the palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -304,7 +304,7 @@ mod tests {
         assert_eq!(at(TextRole::Read), (16.0, 26.0));
         assert_eq!(at(TextRole::ReadMono), (13.5, 22.0));
         assert_eq!((at(TextRole::H1), at(TextRole::H2), at(TextRole::H3)), ((22.0, 30.0), (19.0, 28.0), (17.0, 26.0)));
-        // Rule 6: no semibold in chrome; headings in reading context only.
+        // No semibold in chrome; headings in reading context only.
         assert_eq!(TextRole::Title.spec_in(c, d).weight, FontWeight::MEDIUM);
         assert_eq!(TextRole::Micro.spec_in(c, d).weight, FontWeight::NORMAL);
     }

@@ -1,4 +1,4 @@
-//! `composer/attachments` · the composer's states (D4, docs/41 §2.9, the
+//! `composer/attachments` · the composer's states (D4, the
 //! D4Composer board): the raised composer empty, typed, with attachment
 //! chips, with a quotation, with chips uploading and failed, running with a
 //! queued line above it — the send button the composer's only solid fill —

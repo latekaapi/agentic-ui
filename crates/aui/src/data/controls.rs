@@ -1,4 +1,4 @@
-//! The form controls (docs/83 §7): [`switch`], the tri-state [`checkbox`],
+//! The form controls: [`switch`], the tri-state [`checkbox`],
 //! [`segmented`] and [`tabs`]. They were spread over feature modules
 //! (`skills::controls` and the workbench) and live here now, with
 //! the other primitives; hover and press are the one model
@@ -28,7 +28,7 @@ pub enum SwitchIntent {
 type SwitchHandler = Rc<dyn Fn(SwitchIntent, &mut Window, &mut App)>;
 type CheckboxHandler = Rc<dyn Fn(CheckboxIntent, &mut Window, &mut App)>;
 
-/// The toggle (docs/83 §2.5, §7): 36 × 20 with a 16 px thumb, `accent-ring`
+/// The toggle: 36 × 20 with a 16 px thumb, `accent-ring`
 /// when on, and a focus ring. It wraps gpui-kit's `Switch` at `Medium`
 /// (exactly 36 × 20 / 16); the disabled fade is the kit's alpha-only track
 /// fade, so the thumb never shows the track through. Build with [`switch`].
@@ -267,7 +267,7 @@ const SEG_PAD_X: f32 = 10.0;
 
 type SelectHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
-/// The segmented control (docs/83 §7): a `surface-4` track on radius 8
+/// The segmented control: a `surface-4` track on radius 8
 /// ([`R_ITEM`]), the active segment on `segment_on` (radius 8 − 2, the
 /// concentric rule), the others hovering with the one model. No sliding
 /// thumb: the active segment is a fill, not a motion. Build with
@@ -286,10 +286,10 @@ pub struct Segmented {
     preview: Option<(usize, InteractState)>,
 }
 
-/// The active segment's fill: `surface-6` in dark (§7). Light's `surface-6`
+/// The active segment's fill: `surface-6` in dark. Light's `surface-6`
 /// (`#E8E8E8`) on its `surface-4` track (`#EEEEEE`) is a 1.03:1 step the eye
 /// does not see, so light lifts the segment to `overlay` (white) instead —
-/// the chip lighter than its track, as dark's is (docs/83 §9, task 2.11).
+/// the chip lighter than its track, as dark's is.
 pub(crate) fn segment_on(p: &aui_tokens::Palette) -> gpui::Hsla {
     if p.is_dark() { p.surface_6 } else { p.overlay }
 }
@@ -408,13 +408,13 @@ impl RenderOnce for Segmented {
 
 // ── tabs ───────────────────────────────────────────────────────────────────
 
-/// A tab's height and side padding (docs/83 §6: a tab in a 44 px header).
+/// A tab's height and side padding (a tab in a 44 px header).
 const TAB_H: f32 = 28.0;
 const TAB_PAD_X: f32 = 10.0;
 /// The gap between tabs.
 const TAB_GAP: f32 = 2.0;
 
-/// A row of tabs (docs/83 §6): Body text, muted at rest; the active tab is
+/// A row of tabs: Body text, muted at rest; the active tab is
 /// the `ov-selected` pill on radius 8 ([`R_ITEM`]) in the foreground; the
 /// others hover with the one model. A `tablist` of `tab`s, each named by
 /// its label. Build with [`tabs`].

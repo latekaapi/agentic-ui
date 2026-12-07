@@ -4,7 +4,7 @@
 //! sections and which row is selected, and receives intents (select, hover,
 //! dismiss) back. It knows nothing about how it is anchored: the host lays
 //! it on [`super::scrim`], centred, its top at [`palette_top`] of the window
-//! (docs/83 §7).
+//!
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -25,7 +25,7 @@ use crate::nav::project_mark;
 use crate::interact::R_ITEM;
 use crate::util::{interaction_flags, Interaction};
 
-/// The palette and the Browse Field are one floating panel (docs/83 §7):
+/// The palette and the Browse Field are one floating panel:
 /// 640 wide (token `palette-w`) on the Dialog level (`surface-2`) with the
 /// dialog shadow, a 1 px `line-strong` border and the dialog radius.
 const PAL_W: f32 = scale::PALETTE_W;
@@ -45,7 +45,7 @@ const Q_PAD_X: f32 = 14.0;
 const Q_ICON: f32 = 16.0;
 
 /// A section's padding, and its group label's (sentence case, `t-caption`
-/// `fg-muted`, docs/83 §2.4).
+/// `fg-muted`).
 const SEC_PAD_TOP: f32 = 8.0;
 const SEC_PAD_X: f32 = 6.0;
 const SEC_PAD_BOTTOM: f32 = 4.0;
@@ -76,7 +76,7 @@ const FT_PAD_X: f32 = 14.0;
 const FT_KEY_GAP: f32 = 4.0;
 
 /// The top of the palette (and the Browse Field) in a window `height` tall:
-/// 18 % of the height (token `palette-top`, docs/83 §7).
+/// 18 % of the height (token `palette-top`).
 pub fn palette_top(height: gpui::Pixels) -> gpui::Pixels {
     height * scale::PALETTE_TOP
 }
@@ -287,7 +287,7 @@ impl CommandPalette {
     /// What the body says when nothing in it draws — every section has
     /// neither a row nor a lead ("Nothing matches" for a query that left no
     /// row). One row-high line, `t-body` `fg-muted`, at a row's inset (the
-    /// hand-off menu's empty line; docs/83 §9, 19 Nov 2026). Without it an
+    /// hand-off menu's empty line, 19 Nov 2026). Without it an
     /// empty palette is its query row and footer alone.
     pub fn empty(mut self, text: impl Into<SharedString>) -> Self {
         self.empty = Some(text.into());
@@ -637,7 +637,7 @@ fn palette_row(
         // inside the row instead of running past the card's right edge. A
         // few characters (a duration, a count) never do.
         // The description: `t-caption` `fg-muted` in the UI face, never mono
-        // (docs/83 §7).
+        //
         row = row.child(
             div()
                 .map(|this| if context.chars().count() <= SHORT_CONTEXT { this.flex_none() } else { this.flex_shrink(1.0).min_w(px(0.0)) })
@@ -709,7 +709,7 @@ mod tests {
         if lead { section.lead(div().child("a lead")) } else { section }
     }
 
-    /// docs/83 §7: 640 wide, never the full window, its top at 18 %.
+    /// 640 wide, never the full window, its top at 18 %.
     #[test]
     fn the_palette_is_640_wide_with_its_top_at_18_percent() {
         assert_eq!(palette_top(px(900.0)), px(162.0));
@@ -742,7 +742,7 @@ mod tests {
         assert_eq!(selected_child_index(&counts, &leads, 3), None);
     }
 
-    /// Gate 4: a section with nothing in it drew its group label alone (an
+    /// A section with nothing in it drew its group label alone (an
     /// empty "Commands" heading when nothing matched). It is not drawn; a
     /// lead keeps its section, and no row index moves.
     #[test]

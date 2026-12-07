@@ -34,7 +34,7 @@ pub(crate) const CARET_MARGIN_LEFT: f32 = 1.0;
 /// `vertical-align:-3px`: the caret's box hangs 3 px below the text baseline.
 pub(crate) const CARET_BASELINE_DROP: f32 = 3.0;
 /// Whether the streaming caret is on this frame: always — D4's caret is
-/// solid (docs/41 §3, nothing animates in prose), so it never asks for a
+/// solid (nothing animates in prose), so it never asks for a
 /// frame of its own.
 #[expect(dead_code)]
 pub(crate) fn caret_visible(_id: impl Into<gpui_kit::base::TransitionId>, _window: &mut Window, _cx: &mut App) -> bool {

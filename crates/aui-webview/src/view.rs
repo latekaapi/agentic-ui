@@ -50,7 +50,7 @@ const NOTE_H: f32 = 132.0;
 /// Where the note popover opens for an element at `origin` × `size` on a page
 /// of `page` (all page coordinates): clear of the element's right edge, then
 /// pulled back inside the page. A full-width heading put it past the pane's
-/// right edge, where nothing could be typed into it (owner 2026-10-21).
+/// right edge, where nothing could be typed into it.
 fn note_seat(origin: (f32, f32), size: (f32, f32), page: (f32, f32)) -> (f32, f32) {
     let left = (origin.0 + size.0 + NOTE_GAP).min(page.0 - NOTE_W - 8.0).max(8.0);
     let top = (origin.1 + NOTE_DROP).min(page.1 - NOTE_H - 8.0).max(8.0);
@@ -185,11 +185,11 @@ pub struct WebviewState {
     note: Option<usize>,
     /// The address field was opened by a click on the URL display and no
     /// press has landed in it since: a second click of that same double
-    /// click keeps the whole address selected (docs/90 8.10, F-098).
+    /// click keeps the whole address selected.
     opened_by_click: bool,
     /// A pin whose note waits for its element's box: a pin filed with no
     /// box yet, or a tray row's reveal while the page scrolls to it and
-    /// measures (docs/90 8.6). The note opens once the box is known.
+    /// measures. The note opens once the box is known.
     awaiting_box: Option<usize>,
     /// The open note's text field (D6 follow-up: Save used to keep a fixed
     /// stand-in). Made on the first render with a note open; one per page,
@@ -259,7 +259,7 @@ pub struct WebviewState {
     obscured: bool,
     /// The native page's corner radius ([`Self::set_corner_radius`]): the
     /// snapshot stand-in rounds to it too, so covering the page never
-    /// squares a rounded card's corners (owner 2026-10-11).
+    /// squares a rounded card's corners.
     corner_radius: f32,
     /// While set, the page is covered but its native view stays up until a
     /// picture taken NOW lands ([`Self::set_obscured`]), or until the
@@ -428,13 +428,12 @@ impl WebviewState {
     }
 
     /// The addresses this page has shown, newest first, each once, at most
-    /// `RECENT_PAGES` (D6's "Recent pages" menu, docs/43 §2.7).
+    /// `RECENT_PAGES` (D6's "Recent pages" menu).
     pub fn recent_pages(&self) -> &[RecentPage] {
         &self.recent
     }
 
-    /// Take `url` off [`Self::recent_pages`] (the menu's ✕, owner
-    /// 2026-11-28); false when it was not there. The page itself is left as
+    /// Take `url` off [`Self::recent_pages`] (the menu's ✕); false when it was not there. The page itself is left as
     /// it is: a host removing the address on screen closes the page.
     pub fn forget_recent(&mut self, url: &str) -> bool {
         let before = self.recent.len();
@@ -481,7 +480,7 @@ impl WebviewState {
     }
 
     /// Annotate ends because the page is needed for something else: an agent
-    /// acts on it, or asks the person to (harness F-202). While it is on every
+    /// acts on it, or asks the person to. While it is on every
     /// click is a pin, the agent's and the person's sign-in alike. The notes
     /// stay, with the one being written; Annotate shows them again.
     pub fn end_annotate(&mut self, cx: &mut Context<Self>) {
@@ -503,8 +502,7 @@ impl WebviewState {
         self.backend.navigate(url);
     }
 
-    /// Reloads the page, as the nav row's Reload does (harness docs/90
-    /// 10.3: a `file://` page follows its file on disk).
+    /// Reloads the current page, including a `file://` page from disk.
     pub fn reload(&mut self) {
         self.navigation_pending = true;
         self.load_failed = None;
@@ -513,7 +511,7 @@ impl WebviewState {
 
     /// Whether the person has notes on this page they have not sent: pins
     /// in the panel or a note being written. A host's own reload waits on
-    /// them (harness docs/90 10.3), so a file change never drops them.
+    /// them, so a file change never drops them.
     pub fn has_unsent_notes(&self) -> bool {
         !self.annotations.is_empty() || self.note.is_some()
     }
@@ -1157,13 +1155,12 @@ impl WebviewState {
                 }
                 WebEvent::Loading(loading) => {
                     // A load start never clears a failure: Chromium's own
-                    // error page loads after the failure it reports (live
-                    // 2026-10-19, its page showed in place of Baaz's). A
+                    // error page loads after the failure it reports (its page showed in place of Baaz's). A
                     // navigation we ask for, or a different real address
                     // committing, clears it.
                     self.loading = loading;
                     // A new document starts with the annotator off: while
-                    // annotate is lit, turn it back on (live 2026-10-19).
+                    // annotate is lit, turn it back on.
                     if !loading && self.annotate {
                         self.backend.set_annotate(true);
                     }
@@ -1288,7 +1285,7 @@ impl WebviewState {
         // host decides whether to cover the page from the address (a blank
         // tab stays covered), so a page that committed its first navigation
         // while covered stayed dark until some unrelated event re-rendered
-        // the host (seen live 2026-10-13: Browse dark at launch until the
+        // the host (seen: Browse dark at launch until the
         // pointer moved). Its title and icon count too: a host that observes
         // its pages lists a background tab by them.
         if screenshot || became_visible || heading_moved || (changed && !hidden) {
@@ -1388,7 +1385,7 @@ impl WebviewState {
         self.elements.push(info);
         let position = self.annotations.len() - 1;
         self.selected = Some(position);
-        // A note opens only on a known box (docs/90 8.6, F-049: a pin with
+        // A note opens only on a known box (a pin with
         // none held a note that never drew and could not be typed); one
         // without waits for the backend to report it.
         if known {
@@ -1407,7 +1404,7 @@ impl WebviewState {
         self.note_input = None;
     }
 
-    /// A notes-tray row (docs/90 8.6, F-049: a click did nothing): selects
+    /// A notes-tray row (a click did nothing): selects
     /// that pin and scrolls the page to it; its note opens once the page
     /// answers with the element's box there. A backend that cannot run the
     /// script leaves the pin selected and the note shut.
@@ -1456,8 +1453,7 @@ impl WebviewState {
     /// Whether pointer input over the pane may reach the page. A native page
     /// that is hidden (covered, parked, another mode on screen) takes none:
     /// what gpui sees there is its stand-in, and a hover or click handed to
-    /// the page behind it would act on a page nobody can see (owner
-    /// 2026-10-31: link hovers from a hidden Browse page over Sessions).
+    /// the page behind it would act on a page nobody can see (link hovers from a hidden Browse page over Sessions).
     pub(crate) fn takes_pointer(&self) -> bool {
         !self.native || self.shown
     }
@@ -1487,7 +1483,7 @@ impl WebviewState {
     }
 
     /// Runs a nav-row control picked somewhere else — the host's page menu
-    /// under the compact width (docs/90 8.6) — answering with the intent the
+    /// under the compact width — answering with the intent the
     /// host handles, exactly as the row's own button would raise it.
     pub fn nav_action(&mut self, action: aui::workbench::PageNavAction, window: &mut Window, cx: &mut Context<Self>) -> Option<WebviewIntent> {
         use aui::workbench::PageNavAction as A;
@@ -1542,7 +1538,7 @@ impl WebviewState {
     /// Drops every pin and note — the panel's Clear, and what a host calls
     /// once it has taken a [`WebviewIntent::SendAnnotations`] batch (the
     /// batch moved into the composer; a panel still listing it read as
-    /// unsent, owner 2026-10-21). Annotate mode stays on.
+    /// unsent). Annotate mode stays on.
     pub fn clear_annotations(&mut self, cx: &mut Context<Self>) {
         self.annotations.clear();
         self.elements.clear();
@@ -1660,8 +1656,7 @@ fn normalize_url(typed: &str) -> String {
         return format!("https://duckduckgo.com/?q={}", urlencode(typed));
     }
     // `localhost`, `localhost:3000/checkout`, `127.0.0.1:8080`, `app.localhost`:
-    // the dev server the session's agent works on opens over http (live
-    // 2026-10-19: `localhost:3999` became a search). Any `host:port` is a host.
+    // the dev server the session's agent works on opens over http (`localhost:3999` became a search). Any `host:port` is a host.
     let host_port = typed.split(['/', '?', '#']).next().unwrap_or(typed);
     let (host, port) = host_port.rsplit_once(':').map_or((host_port, None), |(h, p)| (h, Some(p)));
     let port_ok = port.is_none_or(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
@@ -1779,7 +1774,7 @@ impl WebviewPane {
     /// The host's page menu ([`aui::workbench::page_menu`], seated like the
     /// Recent pages menu): when [`aui::workbench::page_nav_narrow`] is true the
     /// nav row's `⋯` calls `toggle`, and the menu carries Annotate,
-    /// Screenshot, Send page and Keep this tab (docs/90 8.6). The host runs
+    /// Screenshot, Send page and Keep this tab. The host runs
     /// a picked row through [`WebviewState::nav_action`].
     pub fn page_menu(mut self, toggle: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.extras.page_menu = true;
@@ -1840,7 +1835,7 @@ impl RenderOnce for WebviewPane {
                 state.update(cx, |state, cx| state.leave_editing(cx));
             })
         };
-        // D6's 36 px nav row (docs/43 §2.7): the address at rest or the
+        // D6's 36 px nav row: the address at rest or the
         // editing input in the same Well frame.
         let address: gpui::AnyElement = match (view.editing, view.address.clone()) {
             (true, Some(input)) => aui::workbench::address_frame((id.clone(), "url"), cx)
@@ -1848,7 +1843,7 @@ impl RenderOnce for WebviewPane {
                 // The second click of a double click that opened the field
                 // lands in the new input, whose own double click selects a
                 // word ("com" of the host): typing then replaced only that
-                // (F-098). It keeps the whole address selected instead; any
+                // It keeps the whole address selected instead; any
                 // later press is the input's own.
                 .on_mouse_up(MouseButton::Left, {
                     let state = state.clone();
@@ -1894,7 +1889,7 @@ impl RenderOnce for WebviewPane {
                 annotate,
                 // The pane's controls at the row's end leave the row's own
                 // contents that much less room: it narrows sooner, so the
-                // address keeps its width (owner 2026-11-27).
+                // address keeps its width.
                 f32::from(view.page_size.width) - if self.trailing.is_some() { aui::workbench::PANE_CONTROLS_W } else { 0.0 },
                 (view.loading && view.load_failed.is_none()).then_some(0.6),
                 self.extras,
@@ -1944,7 +1939,7 @@ impl RenderOnce for WebviewPane {
         // gpui document.
         // Rounded to the page's own radius: gpui's `overflow_hidden` clips to
         // a rectangle, so a square ground showed in the four corners around a
-        // rounded page (owner 2026-10-13: "a slight weird border at all the 4
+        // rounded page ("a slight weird border at all the 4
         // rounded edges").
         let base = if native {
             div().relative().flex_1().min_w(px(0.0)).overflow_hidden().rounded(corner_radius).bg(p.surface_1)
@@ -2021,7 +2016,7 @@ impl RenderOnce for WebviewPane {
                 // Never stretched: the page's rect can change while it is
                 // covered (the window resized, the sidebar toggled), and a
                 // picture filled to the new box read as the page itself
-                // squashed sideways (owner 2026-10-13). Cover keeps the
+                // squashed sideways. Cover keeps the
                 // proportions; the live page replaces it once uncovered.
                 Some(image) => cover.child(img(image).size_full().object_fit(gpui::ObjectFit::Cover).rounded(corner_radius)).into_any_element(),
                 None => cover.into_any_element(),
@@ -2060,7 +2055,7 @@ impl RenderOnce for WebviewPane {
                         .child(aui::workbench::annotate_outline(info.size.0, info.size.1)),
                 );
             }
-            // D6: the pin's centre sits on the element's top-right corner.
+            // The pin's centre sits on the element's top-right corner.
             let _ = is_selected;
             page = page.child(div().absolute().left(px(info.origin.0 + info.size.0 - 12.0)).top(px(info.origin.1 - 12.0)).child(aui::workbench::annotate_pin(annotation.index, cx)));
         }
@@ -2088,8 +2083,7 @@ impl RenderOnce for WebviewPane {
             );
         }
 
-        // D6: the notes collect in a panel 8 in from the page's foot
-        // (docs/43 §2.7), over the page.
+        // The notes collect in a panel 8 in from the page's foot, over the page.
         // Over a native page the host draws the panel in an overlay window
         // (the page window sits above everything gpui paints) — except while
         // the page is covered by its picture (a note being typed), when it
@@ -2240,7 +2234,7 @@ mod tests {
         assert!(top + NOTE_H <= page.1 - 8.0, "inside at the foot: {top}");
     }
 
-    /// D6 follow-up (docs/60 §3 item 3): Save kept a fixed stand-in, "Note
+    /// Save kept a fixed stand-in, "Note
     /// for the agent.", whatever was meant. The note has a real field now:
     /// Save keeps what was typed, and a new pin starts with an empty field.
     #[gpui::test]
@@ -2275,7 +2269,7 @@ mod tests {
         let _ = state.apply_pending();
     }
 
-    /// docs/90 8.6, F-049 part 3: a pin whose element has no box yet opens
+    /// A pin whose element has no box yet opens
     /// no note (it drew nowhere and could not be typed), until the box is
     /// known.
     #[gpui::test]
@@ -2302,7 +2296,7 @@ mod tests {
         });
     }
 
-    /// docs/90 8.6, F-049 part 3: a notes-tray row click selects its pin,
+    /// A notes-tray row click selects its pin,
     /// scrolls the page to it and opens its note with what was written;
     /// Cancel then closes it without dropping the pin. The reveal's answer
     /// stays the state's own.
@@ -2337,7 +2331,7 @@ mod tests {
         });
     }
 
-    /// harness docs/90 10.3: a host reloads a file page when its file
+    /// A host reloads a file page when its file
     /// changes, but never under notes the person has not sent — a pin in
     /// the panel or a note being written holds it; Clear lets it go.
     #[gpui::test]
@@ -2385,7 +2379,7 @@ mod tests {
         });
     }
 
-    /// Harness F-202: an agent about to act on the page ends Annotate; the
+    /// Harness an agent about to act on the page ends Annotate; the
     /// saved notes stay for the person, an empty pin does not.
     #[gpui::test]
     fn an_agent_acting_ends_annotate_and_keeps_the_notes(cx: &mut gpui::TestAppContext) {
@@ -2945,10 +2939,10 @@ mod tests {
         });
     }
 
-    // L4: a host action standing in for Baaz's root-context `escape` binding.
+    // A host action standing in for Baaz's root-context `escape` binding.
     gpui::actions!(l4_test_host, [HostCancel]);
 
-    /// L4: a host that notices when a root `escape → HostCancel` binding
+    /// A host that notices when a root `escape → HostCancel` binding
     /// dispatches while the pane is open.
     struct CancelHost {
         state: Entity<WebviewState>,
@@ -2965,7 +2959,7 @@ mod tests {
         }
     }
 
-    /// L4: a host with a second focusable element beside the pane: the pane
+    /// A host with a second focusable element beside the pane: the pane
     /// gets a fixed height so the element below it is laid out and hittable.
     struct BlurHost {
         state: Entity<WebviewState>,
@@ -2987,7 +2981,7 @@ mod tests {
         }
     }
 
-    /// L4: while editing, the input fills the address slot — its laid-out
+    /// While editing, the input fills the address slot — its laid-out
     /// text bounds span the slot's content width at a 360 px pane — and it
     /// holds the page URL.
     #[gpui::test]
@@ -3014,7 +3008,7 @@ mod tests {
         });
     }
 
-    /// L4: escape while editing leaves editing even when the host binds
+    /// Escape while editing leaves editing even when the host binds
     /// `escape` at the root context (no predicate outranks the input's own
     /// Escape binding), and the host action does not fire for that keystroke.
     #[gpui::test]
@@ -3036,7 +3030,7 @@ mod tests {
         assert!(!cancelled, "the host Cancel action must not fire for the editing escape");
     }
 
-    /// L4: pressing on another focusable element in the same window — which
+    /// Pressing on another focusable element in the same window — which
     /// moves the keyboard there — leaves editing without navigating. (A bare
     /// focus move between two painted elements changes no focus path, so no
     /// focus event or input blur ever fires for it; the press itself is what
@@ -3074,7 +3068,7 @@ mod tests {
         assert!(!editing, "pressing outside the input leaves editing");
     }
 
-    /// L4: a press in the address box's own padding — outside the input
+    /// A press in the address box's own padding — outside the input
     /// element but inside the rounded field — keeps editing.
     #[gpui::test]
     fn a_press_in_the_field_padding_keeps_editing(cx: &mut TestAppContext) {
@@ -3096,7 +3090,7 @@ mod tests {
         assert!(vcx.update(|_, cx| state.read(cx).is_editing()), "a press inside the field box keeps editing");
     }
 
-    /// L5: the host a real-input test renders in, shaped like Baaz: a root
+    /// The host a real-input test renders in, shaped like Baaz: a root
     /// `escape → HostCancel` binding with no context, and the pane inside a
     /// focusable ancestor that activates (focuses) itself on click, the way
     /// a pane container takes selection when anything inside it is pressed.
@@ -3125,7 +3119,7 @@ mod tests {
         }
     }
 
-    /// L5: runs `f` with a pane in the Baaz-shaped host: theme and input
+    /// Runs `f` with a pane in the Baaz-shaped host: theme and input
     /// bindings installed, the root escape binding bound, one frame drawn.
     fn with_l5_host(
         cx: &mut TestAppContext,
@@ -3142,7 +3136,7 @@ mod tests {
         f(state, cancelled, vcx);
     }
 
-    /// L5: clicks the painted URL display the way a mouse does — through the
+    /// Clicks the painted URL display the way a mouse does — through the
     /// real mouse path, never through `begin_editing` directly.
     fn click_address_display(vcx: &mut VisualTestContext) {
         vcx.update(|window, cx| {
@@ -3153,7 +3147,7 @@ mod tests {
         vcx.run_until_parked();
     }
 
-    /// L5 (E2): a mouse click on the URL display enters editing AND leaves
+    /// A mouse click on the URL display enters editing AND leaves
     /// the keyboard in the field, the way `⌘L` does — typed text replaces
     /// the selected URL instead of going nowhere.
     #[gpui::test]
@@ -3177,7 +3171,7 @@ mod tests {
         });
     }
 
-    /// docs/90 8.10, F-098: a double click on the URL display (its first
+    /// a double click on the URL display (its first
     /// click opens the field, its second lands in the new input) keeps the
     /// whole address selected, so what is typed replaces it. The input's own
     /// double click selected the word under the pointer ("com"), and
@@ -3223,7 +3217,7 @@ mod tests {
         });
     }
 
-    /// L5 (E1): escape after a click-driven edit ends the edit, brings the
+    /// Escape after a click-driven edit ends the edit, brings the
     /// URL display back, and never reaches the host's root binding.
     #[gpui::test]
     fn escape_after_a_click_leaves_editing_without_firing_the_host_action(cx: &mut TestAppContext) {
@@ -3248,7 +3242,7 @@ mod tests {
         });
     }
 
-    /// L4: a settled 360 px pane drops the `⌘L` keycap so the host/path keeps
+    /// A settled 360 px pane drops the `⌘L` keycap so the host/path keeps
     /// room; a settled 500 px pane keeps it (~24 URL characters still fit).
     #[gpui::test]
     fn narrow_pane_drops_back_and_forward(cx: &mut TestAppContext) {
@@ -3432,7 +3426,7 @@ mod tests {
 
     /// A hidden native page takes no pointer input: over its stand-in, a
     /// move or a click in annotate mode never reaches the page behind it
-    /// (owner 2026-10-31 — a hidden Browse page hovered links under the
+    /// (a hidden Browse page hovered links under the
     /// Sessions screen); shown again, it does.
     #[gpui::test]
     fn a_hidden_native_page_takes_no_pointer_input(cx: &mut TestAppContext) {
@@ -3701,8 +3695,7 @@ mod tests {
         }
         tick(&state, cx);
         assert!(state.update(cx, |s, _| s.load_failed().is_some()), "the failure stays up");
-        // The server came up and an agent opened the same address again
-        // (live 2026-12-03): the page is there, so the card goes.
+        // The server came up and an agent opened the same address again: the page is there, so the card goes.
         events.borrow_mut().push(WebEvent::DocumentStarted);
         tick(&state, cx);
         assert!(state.update(cx, |s, _| s.load_failed().is_none()), "a document that loaded ends it");

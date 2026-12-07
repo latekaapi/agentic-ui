@@ -121,7 +121,7 @@ impl RenderOnce for GenericItemCard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        // D4 (docs/41 §2.7): the tool header's layout — a status glyph, the
+        // The tool header's layout — a status glyph, the
         // kind as the verb, the provider's status in mono muted — folded by
         // default; open, the fallback text at 8 / 12.
         let status = self.status.to_lowercase();
@@ -220,7 +220,7 @@ impl RenderOnce for GoalCard {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        // D4 (docs/41 §2.7): Raised, radius 8; the title 600 with the
+        // Raised, radius 8; the title 600 with the
         // provider's status as a tag; the 3 px bar (clamped) with the number
         // as given; the two-column list in caption.
         let header = h_flex()

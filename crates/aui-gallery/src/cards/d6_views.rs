@@ -1,4 +1,4 @@
-//! D6 · the views the transcript opens (docs/43 §2.9–2.10; canvas v49
+//! The views the transcript opens (2.10; canvas v49
 //! `D6Output`, `D6Image`, `D6StatesViews`): the full output (done with a
 //! non-zero exit and the cap footer, still running, fetching) and the image
 //! view (fitted, not available). Click the image to toggle fit ↔ 100 %.

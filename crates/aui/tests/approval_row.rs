@@ -1,5 +1,5 @@
 //! The approval card's action row fits on one line at every text size and
-//! density (docs/82 5.9): "Once · Always here · Deny" with the rule
+//! density: "Once · Always here · Deny" with the rule
 //! "Always here" would install under the row, cut with an ellipsis — never
 //! inside its button, where at Large text it pushed Deny onto a line of its
 //! own. Measured on real frames of the test platform (its text system

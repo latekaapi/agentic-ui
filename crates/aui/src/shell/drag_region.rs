@@ -19,11 +19,11 @@
 //! Interactive children keep their clicks: pointer events hit the innermost
 //! element first, so a click on a button reaches the button — only a press
 //! *followed by motion* moves the window, exactly like `TitleBar`. Children
-//! that call `cx.stop_propagation()` on mouse-down opt out of arming entirely,
+//! that call `cx.stop_propagation` on mouse-down opt out of arming entirely,
 //! and so does a press a text field takes (it suppresses the window's text
 //! selection for that press, `GlobalState::suppress_text_selection`): a drag
 //! that starts in a field selects its text rather than moving the window
-//! (live 2026-11-28, the maximised pane's address field).
+//! (the maximised pane's address field).
 
 use gpui::{div, prelude::*, App, ElementId, IntoElement, MouseButton, Window};
 use gpui_kit::base::GlobalState;

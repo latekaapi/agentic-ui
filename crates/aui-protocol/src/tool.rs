@@ -121,7 +121,7 @@ pub enum ToolBody {
         live: bool,
     },
     /// A file read: the header carries the count; opened, the card shows
-    /// what was read on the Well (D4, docs/41 §2.5).
+    /// what was read on the Well.
     Read {
         /// Number of lines read.
         lines: usize,

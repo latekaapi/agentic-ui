@@ -5,12 +5,12 @@ use gpui::{px, Pixels};
 use crate::generated::scale;
 
 /// How tightly rows are packed (Settings › Appearance › Density).
-/// Comfortable is the design (docs/83 §2.4–2.5); Compact is the type and
-/// row height Baaz drew before task 2.10 — every text role at its `-c`
+/// Comfortable is the design (2.5); Compact is the type and
+/// row height Baaz drew before — every text role at its `-c`
 /// size and the shared row/control at 28 instead of 32.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Density {
-    /// The design's values (docs/83 §2.4–2.5).
+    /// The design's values (2.5).
     #[default]
     Comfortable,
     /// Today's (pre-2.10) type and 28 px rows.
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn standard_matches_design() {
-        // docs/83 §2.5: rows 32, bars 44, two-line rows 52.
+        // rows 32, bars 44, two-line rows 52.
         let m = Metrics::for_density(Density::Comfortable);
         assert_eq!(m.control, px(32.0));
         assert_eq!(m.row, px(32.0));

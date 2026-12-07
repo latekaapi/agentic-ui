@@ -74,7 +74,7 @@ const PARSED_CACHE_CAP: usize = 128;
 /// Markdown from a model never nests this deep; the cap turns adversarial
 /// input into flat text instead of a stack overflow.
 const MAX_NESTING: u8 = 32;
-/// List indent (docs/41 §2.3): the marker column — 24, the owner's one
+/// List indent: the marker column — 24, the owner's one
 /// answer rhythm (line 23 / paragraph 12 / indent 24, 2026-10-14).
 const LIST_INDENT: f32 = 24.0;
 /// Gap after a list block: prose gives lists a 6 px trailing margin where
@@ -83,7 +83,7 @@ const LIST_INDENT: f32 = 24.0;
 /// Quote rail inset from the rail.
 const LIST_AFTER_GAP: f32 = 6.0;
 const QUOTE_INDENT: f32 = 14.0;
-/// Table cell padding (docs/41 §2.3: 10 / 14, header and body alike).
+/// Table cell padding (10 / 14, header and body alike).
 const CELL_PAD_X: f32 = 14.0;
 /// Table cell vertical padding.
 const CELL_PAD_Y: f32 = 10.0;
@@ -105,9 +105,9 @@ const TABLE_CHAR_W: f32 = 0.62;
 const IMAGE_GLYPH: f32 = 16.0;
 /// Link underline thickness.
 const LINK_UNDERLINE: f32 = 1.0;
-/// The underline's alpha over the link ink: the faint step (docs/41 §2.3).
+/// The underline's alpha over the link ink: the faint step.
 const LINK_UNDERLINE_ALPHA: f32 = 0.42;
-/// Headings at the 16 / 26 reading scale (owner 2026-10-14): h2 28 above
+/// Headings at the 16 / 26 reading scale: h2 28 above
 /// and 10 below, h3 22 above and 8 below. A heading that opens the answer
 /// has nothing above it.
 const H2_ABOVE: f32 = 28.0;
@@ -127,7 +127,7 @@ const QUOTE_PAD_Y: f32 = 2.0;
 const IMAGE_MAX_H: f32 = 480.0;
 const IMAGE_CAPTION_PAD_Y: f32 = 8.0;
 const IMAGE_CAPTION_PAD_X: f32 = 12.0;
-/// Heading roles in the reading scale (docs/83 §2.4): h1 22 / 30, h2 19 /
+/// Heading roles in the reading scale: h1 22 / 30, h2 19 /
 /// 28, h3 17 / 26, all 600; h4–h6 stay at the body's `t-read` and read as
 /// headings through weight alone.
 const HEADING_ROLES: [TextRole; 6] = [TextRole::H1, TextRole::H2, TextRole::H3, TextRole::Read, TextRole::Read, TextRole::Read];
@@ -255,7 +255,7 @@ pub enum Block {
     },
     /// A `-`/`*` list, its nested lists flattened into the same item vector
     /// in document order, each item carrying its depth and its own marker
-    /// (docs/90 7.11: a sub-list draws nested, never run into its parent's
+    /// (a sub-list draws nested, never run into its parent's
     /// line). Other blocks nested inside an item (a second paragraph, a
     /// fence) are flattened to space-joined text: list items keep their
     /// words, and full sub-block rendering would need recursive rows the
@@ -717,8 +717,7 @@ fn inline_until(events: &[Event], pos: &mut usize, end: &TagEnd, nested: u8) -> 
                 *pos += 1;
                 push_frag(&mut out, Frag::Span(code_span(code)));
             }
-            // A single newline is a line break (docs/90 7.11, F-036,
-            // F-102): chat text is not hard-wrapped prose, and a poem, an
+            // A single newline is a line break: chat text is not hard-wrapped prose, and a poem, an
             // address or a pasted table keeps its lines. A document opts back
             // into CommonMark's joining space ([`Markdown::commonmark_breaks`]).
             Event::SoftBreak => {
@@ -759,7 +758,7 @@ fn inline_until(events: &[Event], pos: &mut usize, end: &TagEnd, nested: u8) -> 
                 out.extend(inline_until(events, pos, &TagEnd::Paragraph, nested + 1));
             }
             // A sub-list inside a list item: hand back to `list_items`,
-            // which draws it nested (docs/90 7.11). Past the nesting cap it
+            // which draws it nested. Past the nesting cap it
             // flattens to words like any other block below.
             Event::Start(Tag::List(_)) if *end == TagEnd::Item && nested <= MAX_NESTING => {
                 return out;
@@ -1430,7 +1429,7 @@ pub(crate) fn span_runs(
                 font: ui.clone(),
                 color: link_ink,
                 background_color: None,
-                // D4: the link in the foreground, its underline faint —
+                // The link in the foreground, its underline faint —
                 // the foreground at 42 % lands on the faint step (#6E6E78)
                 // over the sheet, and stays right in light.
                 underline: Some(UnderlineStyle {
@@ -1505,7 +1504,7 @@ struct SelCtx {
     color: Hsla,
     prefix: String,
     span: Option<SpanCtx>,
-    /// Find marks for this view and their two tints (docs/82 7.5).
+    /// Find marks for this view and their two tints.
     find: Option<FindCtx>,
 }
 
@@ -1663,7 +1662,7 @@ fn list_item_marked(
 
 /// The width each column asks for: its longest cell's, padding included, at
 /// most [`TABLE_MAX_COL`]. Every column was as wide as every other, so a row
-/// number took as much as the sentence beside it (seen live 2026-12-03).
+/// number took as much as the sentence beside it.
 fn column_widths(header: &[Vec<Span>], rows: &[Vec<Vec<Span>>], size: f32) -> Vec<f32> {
     let mut widths = vec![0.0_f32; header.len()];
     for row in std::iter::once(header).chain(rows.iter().map(Vec::as_slice)) {
@@ -1677,8 +1676,6 @@ fn column_widths(header: &[Vec<Span>], rows: &[Vec<Vec<Span>>], size: f32) -> Ve
 
 /// The width each column never goes under: its longest word's, so no word is
 /// cut in half, and [`TABLE_MIN_COL`] where a body cell has that much to say.
-/// Five columns in the side pane read "Cheape / st" and "unlimite / d" (seen
-/// live 2026-12-04).
 fn column_floors(header: &[Vec<Span>], rows: &[Vec<Vec<Span>>], size: f32) -> Vec<f32> {
     let px_of = |chars: usize| chars as f32 * size * TABLE_CHAR_W + 2.0 * CELL_PAD_X;
     let mut floors = vec![0.0_f32; header.len()];
@@ -1822,8 +1819,8 @@ fn render_blocks(
     out
 }
 
-/// The space between two consecutive blocks (docs/41 §2.3): a heading
-/// keeps its own above and below, a rule 16 each side, a list its short
+/// The space between two consecutive blocks: a heading
+/// keeps its own above and below, a each side, a list its short
 /// trailing gap, everything else the paragraph gap.
 fn block_gap(block: &Block, next: &Block, style: &ProseStyle) -> f32 {
     let above = |b: &Block| match b {
@@ -2110,7 +2107,7 @@ fn percent_decoded(text: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
 }
 
-/// The image block (docs/41 §2.3): a Raised block, radius 8, the picture
+/// The image block: a Raised block, radius 8, the picture
 /// whole in its own shape (at most 480 tall, never larger than it is; one
 /// whose size is not known covers the width) with its caption inside in caption
 /// muted. A picture that cannot be loaded keeps the place: the file glyph,
@@ -2304,7 +2301,7 @@ impl Markdown {
     /// The selection tint at `strength` (0–1) of its colour: a host fades a
     /// span it paints as a flash rather than a held selection — a sent
     /// quote's source, flashed once when the transcript scrolls back to it
-    /// (docs/43 §0).
+    ///
     pub(crate) fn selection_strength(mut self, strength: f32) -> Self {
         self.selection_strength = strength;
         self
@@ -2319,7 +2316,7 @@ impl Markdown {
         self
     }
 
-    /// Find marks (docs/82 7.5): the host's matches in this view, from
+    /// Find marks: the host's matches in this view, from
     /// [`markdown_find`](super::markdown_find) over the same source and
     /// settledness. Each paints behind its glyphs in the find tint, the
     /// current one stronger; `None` (the default) paints nothing and costs
@@ -2896,9 +2893,8 @@ fn document_block_sources(source: &str) -> Vec<BlockSource> {
 }
 
 /// The source lines (1-based, inclusive) of the blocks `selection` touches
-/// in a document view of `source` (harness docs/90 10.1: a comment on a
-/// rendered Markdown file names the lines to edit). Block granularity, where
-/// a list item and a table row are blocks of their own (docs/90 10.9): a word
+/// in a document view of `source`. This uses block granularity, where
+/// a list item and a table row are blocks of their own: a word
 /// picked in a paragraph names the paragraph's lines, one picked in an item
 /// the item's. `None` when a key no longer names a block of this source.
 pub fn document_source_lines(source: &str, selection: &MessageSelection) -> Option<(usize, usize)> {
@@ -3033,7 +3029,7 @@ mod tests {
         assert_eq!(header[0], vec![Span::Text("a".into())]);
     }
 
-    /// docs/90 7.11 (F-102): a single newline inside an answer paragraph is
+    /// a single newline inside an answer paragraph is
     /// a line break — the limerick keeps its five lines.
     #[test]
     fn a_single_newline_is_a_line_break() {
@@ -3059,7 +3055,7 @@ mod tests {
         items.iter().map(|item| (item.depth, item.marker_text(), spans_text(&item.spans))).collect()
     }
 
-    /// docs/90 7.11 (F-103): Codex's bullet answer with a 2-space sub-list
+    /// Codex's bullet answer with a 2-space sub-list
     /// draws the sub-items nested under their parent, never run into its
     /// line ("**Introduction**Streets are …").
     #[test]
@@ -3205,7 +3201,7 @@ mod tests {
         assert!(spans.contains(&Span::CodeLink { code: "crates/aui/src/lib.rs:12".into(), target: LinkTarget::Path("crates/aui/src/lib.rs:12".into()) }));
     }
 
-    /// Harness docs/90 F-278: a note's fields at the top of the file are not
+    /// Harness a note's fields at the top of the file are not
     /// its text, and the lines after them keep their numbers.
     #[test]
     fn a_documents_front_matter_is_not_drawn() {
@@ -3624,7 +3620,7 @@ mod tests {
     }
 
 
-    /// harness docs/90 10.1: a selection in a rendered document names the
+    /// A selection in a rendered document names the
     /// source lines of the blocks it touches, and its text is what the
     /// document view drew (a soft break reads as a space).
     #[test]
@@ -3654,7 +3650,7 @@ mod tests {
         assert_eq!(document_source_lines(source, &gone), None);
     }
 
-    /// harness docs/90 10.9 (F-160): each list item and each table row is
+    /// harness each list item and each table row is
     /// its own block for the anchor, nested and wrapped ones too.
     #[test]
     fn a_list_item_and_a_table_row_name_their_own_lines() {

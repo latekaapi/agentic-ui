@@ -1,8 +1,8 @@
-//! Orchestration's transcript surfaces (harness docs/85 14.9): the Workers
+//! Orchestration's transcript surfaces: the Workers
 //! block pinned at the foot of a lead's transcript, and the per-criterion
 //! summary card a lead's work ends with.
 //!
-//! Flat (docs/83): one card, hairlines between rows, colour only on the
+//! Flat: one card, hairlines between rows, colour only on the
 //! state word and dot. Every control carries a role and a label.
 
 use std::rc::Rc;

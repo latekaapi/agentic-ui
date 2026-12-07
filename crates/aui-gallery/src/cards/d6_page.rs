@@ -1,4 +1,4 @@
-//! D6 · Page (docs/43 §2.7; canvas v49 `D6Page`, `D6StatesPage`): the nav
+//! Page (canvas v49 `D6Page`, `D6StatesPage`): the nav
 //! row (wide, loading, narrow), the agent pill, annotating (outline, pins,
 //! the notes panel), no page yet, couldn't load. The page itself is a white
 //! stand-in here; in Baaz it is the native page window.
@@ -59,7 +59,7 @@ fn screen(label: &str, w: f32, body: impl IntoElement, cx: &App) -> Div {
 }
 
 /// A Page screen whose title is the Recent pages button, its menu open
-/// (owner 2026-10-18, canvas v50 `D6PageRecent`).
+/// (canvas v50 `D6PageRecent`).
 fn screen_recent(label: &str, w: f32, body: impl IntoElement, cx: &App) -> Div {
     let p = cx.aui().colors;
     let rows = [
@@ -167,7 +167,7 @@ pub fn build_offers(_window: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// `workbench/page-nav-compact` (docs/90 8.6): at 380 — a ~480 pane less
+/// `workbench/page-nav-compact`: at 380 — a ~480 pane less
 /// its controls — Annotate, Screenshot, Send and Keep stand behind the
 /// row's `⋯`, and the page menu it opens leads with them.
 pub fn build_compact(_window: &mut Window, cx: &mut App) -> AnyElement {

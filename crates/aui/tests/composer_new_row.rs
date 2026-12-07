@@ -1,4 +1,4 @@
-//! The raised composer's new-session row (docs/83 §5): the folder control
+//! The raised composer's new-session row: the folder control
 //! and the "Own worktree" toggle sit at the left of the quiet row; each reports its own intent, and neither reports while the
 //! draft is moving. Headless windows have no rasterizer, so what a test can
 //! prove is intent: a click sweep across the quiet row logs only through

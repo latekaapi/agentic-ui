@@ -1,4 +1,4 @@
-//! Find in a transcript (docs/82 7.5): the matching a host runs over its
+//! Find in a transcript: the matching a host runs over its
 //! markdown views, and the marks it hands back for them to paint.
 //!
 //! The host owns the search. [`markdown_find`] walks a message exactly as

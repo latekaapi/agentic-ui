@@ -175,13 +175,13 @@ fn browser_card(status: ToolStatus) -> impl IntoElement {
 }
 
 // ---------------------------------------------------------------------------
-// Streaming clocks (finding `performance-13`): the ambient loops a transcript
+// Streaming clocks: the ambient loops a transcript
 // runs — the caret's blink, the working shimmer and spinner, the question and
 // code rows' springs. Each pair asserts both halves of the gate: the active
 // card keeps the frames it needs, the settled one asks for none.
 // ---------------------------------------------------------------------------
 
-/// The caret is solid (D4, docs/41 §3: nothing animates in prose), so a
+/// The caret is solid (D4, nothing animates in prose), so a
 /// streaming turn asks for no frames of its own once its caret is placed,
 /// and neither does finished prose.
 #[gpui::test]

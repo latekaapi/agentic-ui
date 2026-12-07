@@ -1,6 +1,6 @@
-//! The fenced code block (docs/83 §5: a `surface-3` body with no border, a
+//! The fenced code block (a `surface-3` body with no border, a
 //! 32 px `surface-4` header with copy on hover, radius 10; numbered lines,
-//! folding past twelve lines in place, docs/41 §2.3) and — card 37 — the unified diff block with the per-line note
+//! folding past twelve lines in place) and — card 37 — the unified diff block with the per-line note
 //! affordance and the note editor.
 
 
@@ -24,9 +24,9 @@ use crate::util::indexed_child;
 
 /// `.cb .hd{height:30px;gap:8px;padding:0 6px 0 12px;font:500 11.5px mono}`.
 const HEADER_H: f32 = 30.0;
-/// The fenced code block's header (docs/83 §5): 32.
+/// The fenced code block's header: 32.
 const CODE_HEADER_H: f32 = scale::H_LG;
-/// A fenced block past this many lines folds (docs/41 §2.3).
+/// A fenced block past this many lines folds.
 pub(crate) const CODE_FOLD_AT: usize = 12;
 const HEADER_GAP: f32 = 8.0;
 const HEADER_PAD_L: f32 = 12.0;
@@ -144,7 +144,7 @@ pub(crate) fn line_cache_key(code: &str) -> (u64, usize) {
     (hasher.finish(), code.len())
 }
 
-/// Actions on a code block (D4: copy is the only one; docs/41 §2.3).
+/// Actions on a code block (D4: copy is the only one).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CodeBlockAction {
     /// Copy the code.
@@ -304,7 +304,7 @@ impl CodeBlock {
     }
 
     /// Folds a block past twelve lines behind an in-place "N more lines"
-    /// row (docs/41 §2.3) — the transcript's fences. A file view leaves it
+    /// row — the transcript's fences. A file view leaves it
     /// off and shows every line.
     pub fn fold_long(mut self, fold: bool) -> Self {
         self.fold_long = fold;
@@ -338,7 +338,7 @@ impl CodeBlock {
         self
     }
 
-    /// Find marks (docs/82 7.5) in block-wide byte indices with their tints:
+    /// Find marks in block-wide byte indices with their tints:
     /// each line paints the part it holds, under the selection. Only drawn
     /// with a [`selection_key`](Self::selection_key) (the selectable rows).
     pub(crate) fn find_marks(mut self, marks: Vec<(Range<usize>, Hsla)>) -> Self {
@@ -717,7 +717,7 @@ impl RenderOnce for CodeBlock {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        // docs/83 §5: a 32 px header in `surface-4` over the `surface-3`
+        // a 32 px header in `surface-4` over the `surface-3`
         // body, no rule between them — the file glyph, `code <lang>` (or the
         // file name) in `t-micro` muted — and one copy button at the right
         // that shows only while the block is hovered.

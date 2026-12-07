@@ -1,10 +1,9 @@
-//! The project's file tree — D6's Files screen (docs/43 §2.4; canvas v49
+//! The project's file tree — D6's Files screen (canvas v49
 //! `D6Files`, `D6StatesFiles`). Rows 28, r 6, padding-right 8, padding-left
 //! 2 + 16 × depth, gap 6: a 16 px chevron slot (folders: chevron 12 muted),
-//! the glyph 14 muted, the name in the sidebar rows' Body role (13 / 20; owner
-//! 2026-10-21: "make it same as the sidebar items", over the canvas's 14.3),
+//! the glyph 14 muted, the name in the sidebar rows' Body role (13 / 20;: "make it same as the sidebar items", over the canvas's 14.3),
 //! faint when ignored, and the git letter at the right in `t-micro`, 14 wide
-//! (docs/83 §6: rows 28, `t-body`, folders and files in one muted glyph
+//! (rows 28, `t-body`, folders and files in one muted glyph
 //! style). Hover and selected are the one model's overlays, painted per row
 //! by the [`RowList`](crate::interact::RowList); keyboard focus adds a 1 px
 //! `accent-ring` ring. A capped folder ends with one faint Caption line.
@@ -68,7 +67,7 @@ impl GitBadge {
         }
     }
 
-    /// The badge colour (docs/43 §2.4): M muted, A success, D danger, U faint.
+    /// The badge colour: M muted, A success, D danger, U faint.
     pub(crate) fn color(self, colors: &aui_tokens::Palette) -> Hsla {
         match self {
             GitBadge::M => colors.fg_muted,
@@ -161,7 +160,7 @@ impl FileNode {
     }
 }
 
-/// The glyph for a row's kind (docs/43 §2.4).
+/// The glyph for a row's kind.
 fn glyph_for(kind: FileType) -> IconName {
     match kind {
         FileType::Folder | FileType::FolderOpen => IconName::Folder,
@@ -268,7 +267,7 @@ impl FileTree {
         self
     }
 
-    /// Called on a secondary click on a row (owner 2026-10-21: every file
+    /// Called on a secondary click on a row (every file
     /// gets Open in default app and Reveal in Finder). The tree draws no
     /// menu itself; the host seats one at [`FileTreeMenu::at`].
     pub fn on_context_menu(mut self, f: impl Fn(&FileTreeMenu, &mut Window, &mut App) + 'static) -> Self {

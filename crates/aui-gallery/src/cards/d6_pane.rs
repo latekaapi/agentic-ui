@@ -1,7 +1,7 @@
-//! D6 · the right pane's chrome (docs/43 §2.2, §2.3, §2.11; canvas v49
+//! The right pane's chrome (canvas v49
 //! `D6Header`, `D6Carousel`). The transcript row's toggles drive a live strip:
 //! click Files with the pane closed → it opens on Files; another toggle slides
-//! (240 ms ease-out) under the pane's tab row (docs/83 §6); the lit toggle
+//! (240 ms ease-out) under the pane's tab row; the lit toggle
 //! closes. Beside it: an open file's tab and sub-header and the shared state
 //! blocks.
 
@@ -18,7 +18,7 @@ use gpui_kit::base::{h_flex, v_flex};
 const SCREENS: [(IconName, &str); 3] = [(IconName::Git, "Changes"), (IconName::Folder, "Files"), (IconName::Globe, "Page")];
 const PANE_W: f32 = 360.0;
 
-/// The pane's tab header as Baaz draws it (docs/83 §6): the bar's 44 with its
+/// The pane's tab header as Baaz draws it: the bar's 44 with its
 /// `line-region`, the tab row inside — `active` lit, or the file's tab when
 /// one is open.
 pub fn tab_header(id: &str, active: &str, file: Option<&str>, cx: &App) -> Div {

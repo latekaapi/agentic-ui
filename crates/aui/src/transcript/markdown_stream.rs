@@ -343,8 +343,7 @@ fn open_emphasis(tail: &str) -> Vec<Opener> {
 
 /// `tail` with a link whose address is still arriving made whole, pointing
 /// nowhere yet, or `None` when it does not end in one: `[the notes](/Users/me/…`
-/// showed as raw text and the line jumped when the `)` came (seen live
-/// 2026-12-03). An image still arriving is held back.
+/// showed as raw text and the line jumped when the `)` came. An image still arriving is held back.
 fn mend_link(tail: &str) -> Option<String> {
     let line = tail.rfind('\n').map_or(0, |at| at + 1);
     let middle = line + tail[line..].rfind("](")?;
@@ -370,7 +369,7 @@ fn mend_link(tail: &str) -> Option<String> {
 /// `tail` with its unmatched emphasis made whole, or `None` when nothing is
 /// unmatched: markers typed at the very end with nothing after them yet are
 /// held back, and an opener with words after it is closed there, so the words
-/// stream in their final weight instead of behind a raw `**` (F-007).
+/// stream in their final weight instead of behind a raw `**`.
 fn mend_tail(tail: &str) -> Option<String> {
     let text = tail.trim_end();
     // A complete line ends in a closer, a rule or plain text.
@@ -593,7 +592,7 @@ Images ![alt text](img/a.png) inline, ~~struck~~ and a café ☕ naïve 日本�
         super::super::markdown::slice_cells(blocks).into_iter().map(|(_, text, _)| text + "\n").collect()
     }
 
-    /// F-007 (docs/90 11.3): whatever prefix of an answer has arrived, the
+    /// Whatever prefix of an answer has arrived, the
     /// turn never paints an emphasis marker, and the whole answer paints as
     /// the plain parse does.
     #[test]

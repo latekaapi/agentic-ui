@@ -1,14 +1,13 @@
 //! Provider surfaces: the first-run connect screen, the Settings provider
 //! card with its Details, the signed-out banner and the account-menu usage
-//! card (`docs/23-providers-connect.md` §4, redrawn as the D5 Providers board,
-//! harness docs/66 §3).
+//! card.
 //!
 //! Everything here is stateless like [`login`](super::login): the caller owns
 //! the statuses (it runs the probes, caches them and words the status line)
 //! and receives intent callbacks back. Nothing here opens a browser, runs an
 //! installer, copies to the clipboard or writes state.
 //!
-//! Five concepts, no more (docs/65 §3): a **provider**, its **status line**
+//! Five concepts, no more: a **provider**, its **status line**
 //! ([`StatusLine`]: a tone and one line of text), its **one next action**
 //! ([`ProviderActionDef`]), the **setup sheet** where that action happens
 //! ([`setup_sheet`](super::setup_sheet)) and the **default provider** (the
@@ -43,9 +42,7 @@ use crate::interact::paint::{PaintStates, StatePaint};
 use crate::composer::{provider_display_name, provider_menu, PickerRow};
 use crate::data::{button, spinner, ButtonSize};
 
-// The board's measures (harness `docs/34-refs/v3-redo/canvas/gen_d5p.py`,
-// the `p5*` CSS). Text sizes are text roles (docs/83 §2.4); line heights
-// are the roles' whole pixels.
+// Text roles supply the sizes and whole-pixel line heights.
 
 /// The connect column: wide enough for the footer with the longest
 /// provider name in the default picker (about 465), so Continue ends
@@ -717,7 +714,7 @@ impl RenderOnce for ConnectScreen {
                     .child(self.intro),
             );
 
-        // The rows on the Settings row pattern (docs/83 §7): no box around
+        // The rows on the Settings row pattern: no box around
         // them, a 1 px `line` between rows and one above and below the
         // group, so the list reads as one block under the masthead.
         let mut rows_el = v_flex().w_full().border_y_1().border_color(p.line);
@@ -1137,7 +1134,7 @@ impl RenderOnce for ProviderCard {
             ));
         }
 
-        // A flat card (docs/83 §1 rule 3): the fill draws it, no border.
+        // A flat card: the fill draws it, no border.
         let mut card = v_flex().id(self.id.clone()).w_full().rounded(px(PANEL_R)).bg(p.surface_2).child(top);
 
         if !data.assist.is_empty() {
@@ -1320,7 +1317,7 @@ impl SignedOutBanner {
 impl RenderOnce for SignedOutBanner {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
-        // docs/83 §5: the action is a text button at the right.
+        // the action is a text button at the right.
         let mut btn = button((self.id.clone(), "action"), self.action.clone())
             .size(ButtonSize::Row)
             .ghost()
@@ -1328,7 +1325,7 @@ impl RenderOnce for SignedOutBanner {
         if let Some(handler) = self.on_action {
             btn = btn.on_click(move |_, w, cx| handler(w, cx));
         }
-        // docs/83 §5: a banner above the composer — `surface-2`, radius 10,
+        // a banner above the composer — `surface-2`, radius 10,
         // no border, 36 px, `t-body`; the warning dot says why it is there.
         crate::util::flat_block(
             h_flex()
@@ -1439,7 +1436,7 @@ pub struct UsageCard {
     windows: Vec<UsageWindow>,
     as_of: Option<SharedString>,
     /// Why no window is known, in place of "Not reported yet" (harness
-    /// docs/90 9.5: a connected provider with no reading still has its
+    /// a connected provider with no reading still has its
     /// card, saying why).
     note: Option<SharedString>,
     /// Take the width it is given instead of the popover's (`fill`).
@@ -1477,7 +1474,7 @@ impl UsageCard {
 
     /// Fill the width the parent gives (the Usage page's equal columns)
     /// instead of the account menu's fixed card width: two cards share a
-    /// row edge to edge rather than leaving a gap (harness docs/87 18.11).
+    /// row edge to edge rather than leaving a gap.
     pub(crate) fn fill(mut self) -> Self {
         self.fill = true;
         self

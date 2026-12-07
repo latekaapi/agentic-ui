@@ -271,19 +271,7 @@ fn take_pending_popup_by_id(pending: &mut Vec<(i32, QueuedPopup)>, popup_id: i32
     pending.iter().position(|(id, _)| *id == popup_id).map(|at| pending.remove(at).1)
 }
 
-/// A popup page's [`Shared`]: hidden at zero size until the host tabs it, and
-/// with no pending URL. CEF is already navigating the popup browser, so a
-/// pending URL would navigate it twice — breaking POST/form-target popups,
-/// re-requesting OAuth URLs, and wiping `about:blank` popups the opener
-/// writes into. The setup scripts still register; [`release_first_navigation`]
-/// then only marks the page ready. Pure, so the no-reload rule is
-/// unit-testable without CEF.
 /// A host window's content `NSView`, retained while a page points at it.
-/// Held as a raw address it outlived its window: a page created while a
-/// Baaz overlay window handled an event kept that window's view after the
-/// overlay closed, and the next placement read freed memory (owner
-/// 2026-11-29: a segfault in `aui_cef_place`, `objc_retain`). Retained, a
-/// closed host's view only answers `window == nil`, and placing does nothing.
 #[derive(Default)]
 pub(crate) struct HostView(usize);
 
@@ -314,6 +302,8 @@ impl Drop for HostView {
     }
 }
 
+/// CEF handles the popup's initial navigation. Leaving the pending URL
+/// empty avoids reissuing form submissions and replacing opener-written pages.
 fn new_popup_shared(parent_view: usize) -> Shared {
     Shared { parent_view: HostView::hold(parent_view), bounds: ((0.0, 0.0), (0.0, 0.0)), visible: false, ..Shared::default() }
 }
@@ -369,10 +359,8 @@ thread_local! {
     static LAST_SIZE: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((1024.0, 768.0)) };
 }
 
-/// Where a page is laid out, and whether it shows. A page no pane has laid
-/// out has no size of its own; at one point square its document had no room
-/// and a picture of it was two pixels wide (an agent's second tab, seen live
-/// 2026-12-04). It stands hidden [`NOWHERE`], at the size of the last page.
+/// Pages without a measured layout stay hidden at the last known size so
+/// their documents still have a usable viewport.
 fn placed_at(rect: HostRect, visible: bool, last: &std::cell::Cell<(f32, f32)>) -> (HostRect, bool) {
     let (_, (w, h)) = rect;
     if w < 1.0 || h < 1.0 {
@@ -415,10 +403,8 @@ fn browser_of(page: &Page) -> Option<Browser> {
 
 /// Sends one DevTools method call; `None` when there is no channel yet.
 fn send(page: &Page, method: &str, params: Value, purpose: Pending) -> Option<i32> {
-    // Chromium drops the page's white ground when an address is opened in
-    // another renderer: the picture under Annotate, and the one an agent
-    // took, were black with the page's black text on it (seen live
-    // 2026-12-03). Set again for each picture.
+    // Restore the white background before each screenshot. A renderer
+    // switch can clear the background override.
     if method == "Page.captureScreenshot" {
         white_ground(page);
     }
@@ -438,10 +424,7 @@ fn send(page: &Page, method: &str, params: Value, purpose: Pending) -> Option<i3
     Some(id)
 }
 
-/// Sends a host's call, or keeps it until the page can take it. A page is
-/// handed to its host before Chromium has made its browser, so an agent's
-/// first call on a new page came back "the page is not ready" (seen live
-/// 2026-12-03).
+/// Queue the call until Chromium has created the browser and the page is ready.
 fn send_or_wait(page: &Page, method: &str, params: Value, purpose: Pending) {
     locked(page).waiting_calls.push_back((method.to_owned(), params, purpose));
     flush_waiting(page);
@@ -478,7 +461,7 @@ fn page_scripts() -> String {
     format!("{IPC_PRELUDE}\n{ANNOTATOR_JS}\n{SCROLLBAR_JS}\n{LINK_GESTURE_JS}")
 }
 
-/// R4: ⌥-click on a link opens it in Split. Chromium in CEF neither downloads
+/// ⌥-click on a link opens it in Split. Chromium in CEF neither downloads
 /// nor reports it (no `SAVE_TO_DISK` reaches `on_open_urlfrom_tab`, found
 /// live 11 Nov), so the page catches it in the capture phase, cancels the
 /// default and posts the address through the binding.
@@ -506,7 +489,7 @@ fn white_ground(page: &Page) -> bool {
 /// first navigation when the last one is answered.
 fn install_page_scripts(page: &Page, first: bool) -> bool {
     // Page.enable first: Chromium's page agent only evaluates on-new-document
-    // scripts while the Page domain is on (live 2026-10-19: the binding
+    // scripts while the Page domain is on (the binding
     // existed, `window.ipc` and the annotator never did).
     let ok = send(page, "Page.enable", json!({}), Pending::Setup { last: false }).is_some()
         && send(page, "Runtime.enable", json!({}), Pending::Setup { last: false }).is_some()
@@ -665,7 +648,7 @@ struct HitRect {
 /// One annotator click, as `ANNOTATOR_JS` posts it (same handling as the wry
 /// backend's `on_ipc`, minus eval answers, which CDP returns directly).
 fn on_annotator_message(shared: &mut Shared, body: &str) {
-    // R4: a page link gesture (`LINK_GESTURE_JS`), not an annotator hit.
+    // A page link gesture (`LINK_GESTURE_JS`), not an annotator hit.
     if let Ok(value) = serde_json::from_str::<Value>(body) {
         if value.get("__aui_click").is_some() {
             shared.clicked = true;
@@ -1724,7 +1707,7 @@ pub(crate) fn release_profiles() {
     drop((slots, forgotten));
 }
 
-/// R4: the host's veto over sub-resource loads (ad and tracker blocking).
+/// The host's veto over sub-resource loads (ad and tracker blocking).
 /// Asked on Chromium's IO thread with `(url, initiator, type)`, where type is
 /// the Adblock Plus request type (`script`, `image`, `stylesheet`,
 /// `xmlhttprequest`, `subdocument`, `font`, `media`, `ping`, `other`).
@@ -1768,7 +1751,7 @@ fn blocked(url: &str, initiator: &str, kind: ResourceType) -> bool {
     blocker.is_some_and(|f| f(url, initiator, abp_request_type(kind)))
 }
 
-// R4: the page took the keyboard (a click into it). The event wakes the host
+// The page took the keyboard (a click into it). The event wakes the host
 // view, so a quiet window still takes the frame that notices (Split's halves).
 wrap_focus_handler! {
     struct AuiFocus {
@@ -1889,7 +1872,7 @@ wrap_request_handler! {
             if url.is_empty() || is_devtools_url(&url) {
                 return 0;
             }
-            // R4: ⇧-click (NEW_WINDOW) peeks and ⌥-click (SAVE_TO_DISK, which
+            // ⇧-click (NEW_WINDOW) peeks and ⌥-click (SAVE_TO_DISK, which
             // Chromium would download) splits. Context-menu opens never come
             // through here (`on_context_menu_command`), so its "Open Link in
             // New Window" stays a tab.
@@ -2573,7 +2556,7 @@ wrap_window_delegate! {
             // window is non-opaque (rounded corners, holes), and with no colour
             // of its own Chromium let a page without a background of its own
             // (Hacker News' body) show whatever sits under the window — the
-            // host's dark ground in the margins (owner 2026-10-13).
+            // host's dark ground in the margins.
             window.set_background_color(PAGE_GROUND);
             child.set_background_color(PAGE_GROUND);
             window.add_child_view(Some(&mut child));
@@ -2954,7 +2937,7 @@ impl WebBackend for CefBackend {
         if !visible {
             // The renderer still thinks the pointer is where it last was: tell
             // it the pointer left, so hover, the link-status text and the
-            // cursor it asked for all clear with the page (owner 2026-10-31).
+            // cursor it asked for all clear with the page.
             // The shim's monitor keeps any further input away while hidden.
             if let Some(host) = browser_of(&self.page).and_then(|b| b.host()) {
                 host.send_mouse_move_event(Some(&MouseEvent { x: -1, y: -1, modifiers: 0 }), 1);
@@ -3634,7 +3617,7 @@ mod tests {
             assert!(!link_opens_as_host_tab(disposition), "{disposition:?} stays with Chromium");
         }
     }
-    /// R4: ⇧-click peeks, ⌥-click splits; every other disposition is no gesture.
+    /// ⇧-click peeks, ⌥-click splits; every other disposition is no gesture.
     #[test]
     fn an_alt_clicked_link_from_the_page_is_a_split_gesture() {
         let mut shared = Shared::default();

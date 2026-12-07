@@ -1,5 +1,4 @@
-//! The overlay that covers the sheet while files are dragged over it (D4,
-//! docs/41 §2.9). Attachments themselves are the composer's chips
+//! The overlay that covers the sheet while files are dragged over it. Attachments themselves are the composer's chips
 //! ([`crate::composer::ComposerChip`]).
 
 use std::time::Duration;
@@ -103,7 +102,7 @@ impl RenderOnce for DropOverlay {
                     .bottom(shrink)
                     .items_center()
                     .justify_center()
-                    // D4 (docs/41 §2.9): a 2 px dashed ring at white 20 %,
+                    // A 2 px dashed ring at white 20 %,
                     // radius 8; the sheet itself does not dim.
                     .rounded(px(8.0))
                     .border(px(OVERLAY_BORDER))

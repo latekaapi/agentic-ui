@@ -1,4 +1,4 @@
-//! D6's full-output and image views (docs/43 §2.9–2.10; canvas v49
+//! D6's full-output and image views (2.10; canvas v49
 //! `D6Output`, `D6Image`, `D6StatesViews`). Both are pushed views: the
 //! transcript opens them on the screen the pane is showing.
 
@@ -21,7 +21,7 @@ const OUT_LH: f32 = 20.0;
 /// The cap the footer names.
 pub(crate) const OUTPUT_LINE_CAP: usize = 10_000;
 
-/// A colour for an ANSI span on the pane (docs/43 §2.9): green → success,
+/// A colour for an ANSI span on the pane: green → success,
 /// red → danger, yellow → warning, dim → faint; other hues keep the
 /// palette's ANSI table; plain text is the foreground.
 fn status_color(span: &AnsiSpan, p: &Palette) -> Hsla {
@@ -88,7 +88,7 @@ pub fn output_title(command: &str, exit: Option<i32>, time: Option<SharedString>
     row
 }
 
-/// The full output on the Well (docs/43 §2.9): mono 12.65 / 20, padding
+/// The full output on the Well: mono 12.65 / 20, padding
 /// 12 / 16 / 40, no wrap, a virtual list. `capped` adds the 28 px footer
 /// "N lines · capped at 10 000". While `follow` is set the view keeps the
 /// newest line in view until the reader scrolls up.
@@ -230,7 +230,7 @@ pub fn output_fetching(cx: &App) -> gpui::Div {
 
 // ─────────────────────────────────────────────────────────────── image
 
-/// The image view (docs/43 §2.10): padding 16, the picture fitted (or at
+/// The image view: padding 16, the picture fitted (or at
 /// 100 % when `actual`), r 6 with a `line` border, and under it 10 px the facts in
 /// mono 12.1 faint (`1440 × 900 · PNG · 312 KB`). Click toggles fit ↔ 100 %
 /// (the host flips `actual`); at 100 % the view scrolls both ways.
@@ -285,7 +285,7 @@ pub fn image_view(
         let scroll = window.use_keyed_state((id.clone(), "pan-scroll"), cx, |_, _| gpui::ScrollHandle::new()).read(cx).clone();
         let drag = window.use_keyed_state((id.clone(), "pan-drag"), cx, |_, _| None::<gpui::Point<gpui::Pixels>>);
         // Whether this press moved the picture: its release is then a pan,
-        // not the host's click (live 2026-10-19: a drag toggled back to fit).
+        // not the host's click (a drag toggled back to fit).
         let moved = window.use_keyed_state((id.clone(), "pan-moved"), cx, |_, _| false);
         let (s_down, d_down, m_down) = (scroll.clone(), drag.clone(), moved.clone());
         let (s_move, d_move, m_move) = (scroll.clone(), drag.clone(), moved.clone());

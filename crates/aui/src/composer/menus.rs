@@ -734,7 +734,7 @@ fn highlighted(p: &Palette, text: &SharedString, matched: &Option<Range<usize>>)
 }
 
 /// The key hints under both caret menus: faint, over a 7 % rule, padded
-/// 6 / 10 / 2, 4 above (docs/41 §2.9).
+/// 6 / 10 / 2, 4 above.
 fn footer(p: &Palette, enter: &'static str, cx: &App) -> impl IntoElement {
     h_flex()
         .flex_none()

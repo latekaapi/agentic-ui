@@ -1,4 +1,4 @@
-//! The quote flow's selection bar (docs/43 §0; canvas v49 `D4QuoteSelect`):
+//! The quote flow's selection bar (canvas v49 `D4QuoteSelect`):
 //! on mouse-up after a selection inside one turn, one bar — Floating, r 8,
 //! a `line-strong` border + the float shadow, 32 tall, padding 3 — with one text control,
 //! **Quote** (26, r 6, padding 0 / 10 / 0 / 8, the quote glyph 14 muted, the
@@ -6,9 +6,9 @@
 //! leaves in 60 ms (`EnterExit::POPUP`). The host places it: 6 px above the
 //! selection's first line at the selection's start, or 6 under the last line
 //! when that would sit within 38 px of the sheet's top. Lines selected in the
-//! pane's diff or file preview (docs/82 7.1) get the same bar through
+//! pane's diff or file preview get the same bar through
 //! [`crate::workbench::line_quote_bar`], which places it by the same rule.
-//! Words selected in a rendered file (harness docs/90 10.1) get
+//! Words selected in a rendered file get
 //! [`selection_bar`]: the same bar with a second control, **Comment**.
 
 use aui_icons::{icon, IconName};
@@ -47,7 +47,7 @@ pub fn quote_bar(id: impl Into<ElementId>, present: bool, on_quote: impl Fn(&Cli
 
 /// [`quote_bar`] with a second control, **Comment** (the message-plus
 /// glyph, "Comment on selection"), when `on_comment` is given (harness
-/// docs/90 10.1: a selection in a rendered file takes a note).
+/// a selection in a rendered file takes a note).
 pub fn selection_bar(
     id: impl Into<ElementId>,
     present: bool,

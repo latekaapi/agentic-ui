@@ -33,7 +33,7 @@ use crate::data::icon_button;
 
 /// The secret control box is the one input frame ([`crate::data::field`]:
 /// `surface-4`, 1 px `line-strong` that turns `accent-ring` with focus,
-/// radius 8, 32 tall — docs/83 §7), padded 10 on the left.
+/// radius 8, 32 tall — ), padded 10 on the left.
 const SECRET_PAD_LEFT: f32 = 10.0;
 const SECRET_PAD_RIGHT: f32 = scale::SP_2;
 const SECRET_GAP: f32 = scale::SP_3;

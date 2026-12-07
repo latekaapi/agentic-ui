@@ -1,4 +1,4 @@
-//! Tool-call group (D4, docs/41 §2.5): consecutive tool calls as ONE
+//! Tool-call group: consecutive tool calls as ONE
 //! surface. Closed: the header (status glyph, summary, chevron) over a
 //! caption preview of the first two calls plus `+k more`. Open: every call
 //! is a row in the same card — the tool header's layout over a 7 % rule,
@@ -88,7 +88,7 @@ pub struct ToolGroup {
 ///
 /// Borrowed, not owned: a caller that keeps the group in its own state used to
 /// have to clone the whole payload to hand it over, once per frame, on top of
-/// the clone the card itself needs (finding `library-hotpaths-8`).
+/// the clone the card itself needs.
 pub fn tool_group(id: impl Into<ElementId>, group: &ToolGroupData, open: bool) -> ToolGroup {
     let calls_open = vec![true; group.calls.len()];
     let calls_unfolded = vec![false; group.calls.len()];
@@ -264,8 +264,7 @@ impl RenderOnce for ToolGroup {
                 );
             }
             // The closed preview is part of the toggle: a click anywhere on
-            // it — the `+k more` row most of all — opens the group (owner
-            // 2026-10-14: "not able to click/toggle this").
+            // it — the `+k more` row most of all — opens the group ("not able to click/toggle this").
             let preview = match self.on_intent.clone() {
                 Some(on_intent) => {
                     record_ax_label("Show all calls");

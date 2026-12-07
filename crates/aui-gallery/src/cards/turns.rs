@@ -250,8 +250,7 @@ pub fn build(window: &mut Window, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// A Browse annotation turn sent with words of the person's own (harness
-/// docs/90 10.2, F-049): the batch, then what they typed, in one bubble.
+/// An annotation batch followed by the sender's text in the same bubble.
 pub fn build_annotation_words(_window: &mut Window, _cx: &mut App) -> AnyElement {
     let picture = std::path::Path::new(PICTURE).is_file().then_some(PICTURE);
     let batch = AnnotationBatch {

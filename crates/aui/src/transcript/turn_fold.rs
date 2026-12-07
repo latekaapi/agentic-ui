@@ -154,7 +154,7 @@ impl RenderOnce for TurnFold {
         let mut row = quiet_row(id.clone(), self.open).part(div().flex_none().child(title));
         if let Some(stat) = &self.diff_stat {
             // The `+N −M` chip, 4 after the title: the only action a quiet
-            // row carries (docs/41 §4) — it opens the turn's diff.
+            // row carries — it opens the turn's diff.
             let open = self.on_intent.clone();
             let label = "Open diff for this turn";
             record_ax_label(label);
@@ -226,7 +226,7 @@ pub fn live_activity_row(id: impl Into<ElementId>, verb: impl Into<SharedString>
 impl LiveActivityRow {
     /// The running call's newest output line, shown under the closed row
     /// while it runs — a long command visibly progresses instead of
-    /// sitting silent behind its timer (owner 2026-10-14: "working for 2
+    /// sitting silent behind its timer ("working for 2
     /// mins without any output").
     pub fn tail(mut self, tail: Option<SharedString>) -> Self {
         self.tail = tail.filter(|t| !t.trim().is_empty());
@@ -241,7 +241,7 @@ impl LiveActivityRow {
     }
 
     /// Whether the current call waits on the person: an empty ring, no time
-    /// and no shimmer — it has neither run nor finished (F-108).
+    /// and no shimmer — it has neither run nor finished.
     pub fn waiting(mut self, waiting: bool) -> Self {
         self.waiting = waiting;
         self
@@ -280,7 +280,7 @@ impl RenderOnce for LiveActivityRow {
         // Spinner 12 while a call runs, an empty ring while it waits on the
         // person, the done check once the run settles;
         // the verb shimmers (muted → foreground → muted, 1.6 s) only while
-        // it runs (docs/41 §2.4).
+        // it runs.
         let running = self.running && !self.waiting;
         let lead = if self.waiting {
             status_waiting(p.fg_muted).into_any_element()

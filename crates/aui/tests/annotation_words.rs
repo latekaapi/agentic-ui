@@ -1,5 +1,5 @@
 //! A Browse annotation turn draws the words the person added under the
-//! batch (harness docs/90 10.2, F-049): the agent got them, the card did
+//! batch: the agent got them, the card did
 //! not show them. A batch sent with no words of its own draws the batch
 //! alone, as before.
 

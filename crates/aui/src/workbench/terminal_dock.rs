@@ -388,7 +388,7 @@ impl RenderOnce for TerminalDock {
         let id = self.id.clone();
 
         // The resize strip along the top edge: the shell's handle, from the
-        // dock's top line down (a pane docked at the bottom, docs/83 §3: one
+        // dock's top line down (a pane docked at the bottom, one
         // 1 px `line-region`, no card; the host clips anything above the
         // dock's box). Drag callbacks pass straight to the host, which owns
         // the height.
@@ -425,7 +425,7 @@ impl RenderOnce for TerminalDock {
             .gap(px(scale::SP_3))
             .pr(px(scale::SP_3))
             .bg(p.surface_1)
-            // A header's underline is a region line (docs/83 §2.1, rule 2).
+            // A header's underline is a region line.
             .border_b_1()
             .border_color(p.line_region)
             .child(div().flex_1().min_w(px(0.0)).flex().child(self.header));
@@ -522,7 +522,7 @@ mod tests {
         frames
     }
 
-    /// D16: a settled two-tab strip requests no frames.
+    /// A settled two-tab strip requests no frames.
     #[gpui::test]
     fn terminal_tabs_with_two_tabs_settle(cx: &mut TestAppContext) {
         let frames = frames_at_rest(cx, "terminal-tabs/2", |_, _| {
@@ -532,7 +532,7 @@ mod tests {
         assert_eq!(frames, 0, "a settled two-tab strip kept requesting frames");
     }
 
-    /// D16: an empty strip (a project with no terminal tab) requests no
+    /// An empty strip (a project with no terminal tab) requests no
     /// frames. Without the fix the indicator's unguarded frame request
     /// redraws it forever.
     #[gpui::test]
@@ -543,7 +543,7 @@ mod tests {
         assert_eq!(frames, 0, "an empty strip kept requesting frames");
     }
 
-    /// D16: a strip with an out-of-range `active` requests no frames.
+    /// A strip with an out-of-range `active` requests no frames.
     /// Without the fix the missing target still asks for a frame per draw.
     #[gpui::test]
     fn terminal_tabs_with_out_of_range_active_settle(cx: &mut TestAppContext) {
@@ -553,7 +553,7 @@ mod tests {
         assert_eq!(frames, 0, "a strip with an out-of-range active kept requesting frames");
     }
 
-    /// F-186: closing the last tab takes the indicator with it.
+    /// Closing the last tab takes the indicator with it.
     #[gpui::test]
     fn an_emptied_strip_has_no_indicator(cx: &mut TestAppContext) {
         cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));

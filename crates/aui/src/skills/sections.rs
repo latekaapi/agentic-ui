@@ -12,7 +12,7 @@ use crate::data::segmented;
 
 use super::row::SkillMode;
 
-/// A scope section's label (docs/83 §2.4, §7): the scope in sentence case,
+/// A scope section's label: the scope in sentence case,
 /// Caption `fg-muted`; the discovery-dirs hint in mono (a path) at `ink-4`;
 /// the count at the right in Caption `ink-4`. No rule beside the label.
 /// Build with [`scope_section_header`].
@@ -135,8 +135,7 @@ pub fn cost_meter(
 }
 
 /// `.bar{height:6px}` with a 2 px gutter between slices; the legend is
-/// Caption `fg-muted` on a 16 px gap. The total is `t-title` (docs/83 §7:
-/// "the 3.5k hero number becomes `t-title`"), its caption Body `fg-muted`.
+/// Caption `fg-muted` on a 16 px gap. The total is `t-title` ("the 3.5k hero number becomes `t-title`"), its caption Body `fg-muted`.
 const BAR_H: f32 = 6.0;
 const BAR_GAP: f32 = 2.0;
 const LEGEND_GAP: f32 = 16.0;

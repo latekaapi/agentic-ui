@@ -1592,7 +1592,7 @@ fn drain_side(
 const UNDERLINE_W: f32 = 1.0;
 /// Strikethrough thickness, in px.
 const STRIKE_W: f32 = 1.0;
-/// The grid's text size, in px: `TextRole::Mono` (docs/83 §2.4 "code and
+/// The grid's text size, in px: `TextRole::Mono` ( "code and
 /// terminals").
 fn term_px(cx: &gpui::App) -> f32 {
     TextRole::Mono.spec(cx).size
@@ -3398,7 +3398,7 @@ mod tests {
         out
     }
 
-    /// V3: the chrome sits at the row's trailing edge, not after the text. A
+    /// The chrome sits at the row's trailing edge, not after the text. A
     /// short tail row carries the strip right-aligned — its own text width
     /// back from the last column — so the prompt and the pill never touch. A
     /// full-width tail row hides the chrome entirely and keeps its text
@@ -3438,7 +3438,7 @@ mod tests {
         );
     }
 
-    /// V3: the chrome hides when the row's text reaches within one cell of
+    /// The chrome hides when the row's text reaches within one cell of
     /// it. Grown one cell at a time from a short tail: still drawn with
     /// exactly one blank cell of separation, gone the cell after. Without
     /// the fix the strip follows the text and both halves fail.
@@ -3462,7 +3462,7 @@ mod tests {
         assert!(h.session.overlay_chrome().is_empty(), "chrome drawn touching the text");
     }
 
-    /// V3: a row of wide characters reaching the trailing edge hides the
+    /// A row of wide characters reaching the trailing edge hides the
     /// chrome too. The trailing cell is a wide-char spacer, so only a
     /// cell-counting measure sees the row as full; a character count would
     /// park the strip mid-text. Without the fix the strip is drawn at the
@@ -3531,7 +3531,7 @@ mod tests {
         assert!(y + h < line_height, "spills past the row: {} + {h}", y);
     }
 
-    /// V5: at a realistic column the cursor's drawn x equals the painted
+    /// At a realistic column the cursor's drawn x equals the painted
     /// text's advance × column, within a fraction of a cell. Column 48: a
     /// 5% metric error there is 2.4 cells — the owner's ~45-column prompt
     /// drifted four cells — while at column 13 the same error is barely one
@@ -3568,7 +3568,7 @@ mod tests {
         );
     }
 
-    /// V5: the selection highlight's left edge and the chrome strip's column
+    /// The selection highlight's left edge and the chrome strip's column
     /// use the cursor's metric. Selecting wide cells 10..=19 must paint from
     /// 10 cells of advance; without the fix the span counts 5 characters, so
     /// both the left edge and the width land five cells left.
@@ -3609,7 +3609,7 @@ mod tests {
         );
     }
 
-    /// V5: `cell_at` inverts the cursor metric — mapping a cell to x and back
+    /// `cell_at` inverts the cursor metric — mapping a cell to x and back
     /// returns the same column, including the high columns (20, 45) where a
     /// metric mismatch would strand clicks and selections.
     #[test]
@@ -3636,7 +3636,7 @@ mod tests {
         }
     }
 
-    /// V5: wide characters at a high column land on display cells, not
+    /// Wide characters at a high column land on display cells, not
     /// character counts. Forty narrow cells plus five wide chars are fifty
     /// cells; without the fix every helper below counts 45 characters.
     #[test]
@@ -3903,7 +3903,7 @@ mod tests {
         assert_eq!(find_urls("no links here"), Vec::new());
     }
 
-    /// V2: the chrome carries the command text the `C` marker reports, so
+    /// The chrome carries the command text the `C` marker reports, so
     /// the overlay renders the payload — not a scrape, not nothing.
     #[test]
     fn chrome_carries_the_reported_command_text() {
@@ -3930,7 +3930,7 @@ mod tests {
         assert_eq!(runs.iter().map(|r| r.len).sum::<usize>(), chrome[0].command.len());
     }
 
-    /// V2: the grid's own row rendering is unchanged — a row of program
+    /// The grid's own row rendering is unchanged — a row of program
     /// output with its own SGR renders from that SGR alone, even when its
     /// text looks like a shell command the chrome would highlight.
     #[test]
@@ -4265,7 +4265,7 @@ mod tests {
         assert_eq!(chrome[0].row, 5, "chrome not clamped to the viewport bottom");
     }
 
-    /// D1: the final output line and `D` arriving in ONE pump (what a real
+    /// The final output line and `D` arriving in ONE pump (what a real
     /// pty delivers) keeps the block's id and host-set author: the carry-over
     /// keys on the START anchor, which cannot move at finish.
     #[test]
@@ -4304,7 +4304,7 @@ mod tests {
         out
     }
 
-    /// D2 (`ESC[3J`): `clear` between two commands keeps the tail monotonic,
+    /// `clear` between two commands keeps the tail monotonic,
     /// block ends strictly increasing, and a pre-clear cursor reading forward.
     ///
     /// Exact count: the `clear` genuinely evicts the first command's 11,000
@@ -4363,7 +4363,7 @@ mod tests {
         assert!(polled.contains("three-fill"), "poll stalled after clear");
     }
 
-    /// D2 (`ESC c` / RIS): same assertions as the `ESC[3J` case.
+    /// Same assertions as the `ESC[3J` case.
     #[test]
     fn esc_c_ris_between_commands_keeps_tail_and_order() {
         let h = live_session("l2d2b", 80, 24);
@@ -4403,7 +4403,7 @@ mod tests {
         assert!(polled.contains("three-fill"), "poll stalled after RIS");
     }
 
-    /// D3: `ESC[24S` bursts push 24 lines from ~5 bytes, breaking any byte
+    /// `ESC[24S` bursts push 24 lines from ~5 bytes, breaking any byte
     /// bound. Row-sized slices keep the accounting exact; where the safety
     /// net fires the desync is reported rather than silently wrong.
     #[test]
@@ -4450,7 +4450,7 @@ mod tests {
         );
     }
 
-    /// D4: plain cursor-up redraws (progress bars, `docker pull`, `ink`)
+    /// Plain cursor-up redraws (progress bars, `docker pull`, `ink`)
     /// move no line out of the retained window, so they must not inflate the
     /// evicted count, prune a block that is still on screen, or drift a
     /// finished block's text.
@@ -4486,7 +4486,7 @@ mod tests {
         assert_eq!(blocks.len(), 2, "a block was pruned while still on screen: {blocks:?}");
     }
 
-    /// D5: `clear` + alt-screen enter in one pump (`clear; vim`). The switch
+    /// `clear` + alt-screen enter in one pump (`clear; vim`). The switch
     /// is a slice boundary, so the clear is accounted on its own slice and
     /// the tail does not regress.
     #[test]
@@ -4506,7 +4506,7 @@ mod tests {
         assert!(polled.contains("after-00099"), "poll stalled: {polled:?}");
     }
 
-    /// D5: alt-screen exit + `ESC[3J` in one pump (`tput rmcup; clear`).
+    /// Alt-screen exit + `ESC[3J` in one pump (`tput rmcup; clear`).
     /// The exit resumes from the snapshot and the clear is accounted on its
     /// own slice, so the tail does not regress.
     #[test]
@@ -4523,7 +4523,7 @@ mod tests {
         assert!(polled.contains("after-00099"), "poll stalled: {polled:?}");
     }
 
-    /// D6: two blocks sharing a start anchor (a stray first-precmd `D`, then
+    /// Two blocks sharing a start anchor (a stray first-precmd `D`, then
     /// a prompt on the same line) keep their own ids and authors once the
     /// first is pruned. Identity is minted at the event, not matched on the
     /// anchor.
@@ -4552,7 +4552,7 @@ mod tests {
         assert_eq!(real.author, BlockAuthor::Human, "real-cmd inherited the stray block's author");
     }
 
-    /// D6: a `C`-only block (no `A`) with a prompt landing on its line keeps
+    /// A `C`-only block (no `A`) with a prompt landing on its line keeps
     /// its own id and author once the older block is pruned.
     #[test]
     fn c_started_block_then_prompt_on_same_line() {
@@ -4629,7 +4629,7 @@ mod tests {
         feed_chunked(h, &stream, 1024);
     }
 
-    /// D1 (grid path): a 1,500-character command fed in 1024-byte pty reads
+    /// A 1,500-character command fed in 1024-byte pty reads
     /// keeps its `C` marker. Sized from the real bound, not a round number:
     /// the marker (~2 KB) exceeds one 1024-byte read plus the old 512-byte
     /// hold, so some pump strands more than 512 pending bytes and the old
@@ -4653,7 +4653,7 @@ mod tests {
         assert_eq!(blocks[0].exit, Some(0));
     }
 
-    /// D1 (grid path): a 1,505-character command across several 1024-byte
+    /// A 1,505-character command across several 1024-byte
     /// reads — the marker head, middle and tail all land in different pumps.
     #[test]
     fn longer_c_marker_survives_1024_byte_pty_reads() {
@@ -4668,7 +4668,7 @@ mod tests {
         assert_eq!(blocks[0].exit, Some(0));
     }
 
-    /// D1 (grid path): a command exactly at the 4 KB payload cap arrives
+    /// A command exactly at the 4 KB payload cap arrives
     /// whole through 1024-byte reads.
     #[test]
     fn c_marker_at_the_4kb_cap_survives_1024_byte_pty_reads() {
@@ -4681,7 +4681,7 @@ mod tests {
         assert_eq!(blocks[0].command, cmd);
     }
 
-    /// D1 (grid path): a 5 KB command truncates to the first 4096 bytes on
+    /// A 5 KB command truncates to the first 4096 bytes on
     /// this path too — the equivalent of the decoder-level cap test, driven
     /// through `TerminalSession` in 1024-byte reads.
     #[test]
@@ -4696,7 +4696,7 @@ mod tests {
         assert_eq!(blocks[0].command, cmd[..crate::marks::MAX_CMD_LEN]);
     }
 
-    /// D1 (grid path): the worst split boundary — one byte of the `C` marker
+    /// The worst split boundary — one byte of the `C` marker
     /// in the first chunk, the rest arriving later. Sized from the real
     /// bound: the ~2 KB marker spans three 1024-byte pumps after the split,
     /// so no chunk boundary can complete it exactly and the old 512-byte
@@ -4730,7 +4730,7 @@ mod tests {
         assert_eq!(blocks[0].exit, Some(0));
     }
 
-    /// D7: an `ESC`-prefixed run of 20,000 lines in one pump advances the
+    /// An `ESC`-prefixed run of 20,000 lines in one pump advances the
     /// tail by exactly 20,000 with no desync — the row-sized cap applies past
     /// the escape's final byte, exactly as in the plain-text case.
     #[test]
@@ -4773,7 +4773,7 @@ mod tests {
         }
     }
 
-    /// D14: a title OSC cut off by CAN (0x18) or SUB (0x1a), or a DCS
+    /// A title OSC cut off by CAN (0x18) or SUB (0x1a), or a DCS
     /// closed by 8-bit ST (0x9c), ends there,
     /// exactly like vte, so the 20,000 lines after it advance the tail by
     /// exactly 20,000 with no desync. Without the fix the whole burst is a
@@ -4803,7 +4803,7 @@ mod tests {
         }
     }
 
-    /// D8: `clear` plus 100 lines in one pump — the `ESC[3J` is its own
+    /// `clear` plus 100 lines in one pump — the `ESC[3J` is its own
     /// advance, so the wipe is counted before the text lands: the tail moves
     /// exactly 100 and the poll resumes at the first line after the cursor
     /// (`after-00001` sits past it; `after-00000` lands exactly on the
@@ -4878,7 +4878,7 @@ mod tests {
     // V4 (D15–D21).
     // ------------------------------------------------------------------
 
-    /// D17: the chrome accounts for its real rendered width — the agent mark
+    /// The chrome accounts for its real rendered width — the agent mark
     /// counts its cells, and the strip's text right edge sits exactly at the
     /// grid edge, so the whole strip stays visible. Without the fix the mark
     /// is free and the strip's tail runs off the grid.
@@ -4921,7 +4921,7 @@ mod tests {
         out
     }
 
-    /// D18: a failed block degrades instead of hiding — the command text
+    /// A failed block degrades instead of hiding — the command text
     /// goes first, then the duration — keeping the status glyph and exit
     /// code visible. Without the fix a tight row hides the failure entirely.
     /// Related, same site: SGR-painted trailing spaces count as occupied.
@@ -4966,7 +4966,7 @@ mod tests {
         assert_eq!(chrome[0].label, "exit 1", "painted blanks read as free: {chrome:?}");
     }
 
-    /// D19: the cursor blinks by default — only an explicit steady shape (a
+    /// The cursor blinks by default — only an explicit steady shape (a
     /// DECSCUSR steady variant, or mode 12 off) holds it still — in both
     /// themes. Without the fix the untouched default never blinks.
     #[test]
@@ -5006,7 +5006,7 @@ mod tests {
         }
     }
 
-    /// D19: reduced motion is a steady VISIBLE cursor — the resting phase
+    /// Reduced motion is a steady VISIBLE cursor — the resting phase
     /// must never read as off. Without the fix the `resting(1.0)` phase
     /// hides the cursor permanently under reduced motion.
     #[test]
@@ -5019,7 +5019,7 @@ mod tests {
         assert!(blink_visible(false, true, 0.9));
     }
 
-    /// D20: blink frames share one snapshot — rebuilt only on new output, a
+    /// Blink frames share one snapshot — rebuilt only on new output, a
     /// selection change or a palette change. Without the fix every frame
     /// rebuilds the whole grid at refresh rate.
     #[test]
@@ -5042,7 +5042,7 @@ mod tests {
         assert!(std::sync::Arc::ptr_eq(&e, &h.session.snapshot_cached(&light())));
     }
 
-    /// D21: positions in the grid's side padding clamp to the nearest cell
+    /// Positions in the grid's side padding clamp to the nearest cell
     /// instead of missing, so a drag past the text keeps extending. Without
     /// the fix the padding maps to `None` and the selection stalls.
     #[test]
@@ -5128,7 +5128,7 @@ mod tests {
         assert_eq!(session.marked_text(), None);
     }
 
-    /// D15: the element takes its focus handle from the caller and holds it
+    /// The element takes its focus handle from the caller and holds it
     /// across renders instead of minting one per frame. This pins the API
     /// shape the dock host programs against — `aui-terminal` has no
     /// `test-support`, so the click-keeps-focus behaviour itself is proven by

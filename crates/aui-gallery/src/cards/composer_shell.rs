@@ -1,4 +1,4 @@
-//! `composer/shell-line` · docs/90 10.4: a draft that starts with `!` is a
+//! `composer/shell-line` · a draft that starts with `!` is a
 //! shell line. The raised composer shows the quiet "Shell" chip in its
 //! left row (Enter runs the line on this Mac; nothing goes to the agent
 //! yet), and the line once run is the command card a shell line draws:

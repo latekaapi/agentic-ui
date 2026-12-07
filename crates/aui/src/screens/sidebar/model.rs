@@ -8,7 +8,7 @@
 //! folds and branches); this module adds the chrome around them and the
 //! Browse mode's own rows.
 //!
-//! The shapes mirror the approved mock (`harness/docs/30-sidebar-spec`,
+//! The shapes mirror the approved mock (`harness/`,
 //! the "Baaz sidebar v2" canvas); the gallery's `sample_model` is that
 //! mock's data, so a gallery capture and the mock PNG can be diffed one to
 //! one.
@@ -31,7 +31,7 @@ pub enum Mode {
     Browse,
 }
 
-/// How much every session row says under its title (docs/83 §4: Settings ›
+/// How much every session row says under its title (Settings ›
 /// Sidebar › "Show a summary line", default off).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Bylines {
@@ -53,7 +53,7 @@ pub struct NavItem {
     /// The leading glyph, on the icon axis.
     pub icon: IconName,
     /// The trailing count, if the row carries one; zero draws nothing
-    /// (docs/83 §4: no trailing counts unless non-zero).
+    /// (no trailing counts unless non-zero).
     pub count: Option<u32>,
     /// The row is a filter that is on (Baaz's "Needs you"): it holds the
     /// selected fill, and its spoken name says so.
@@ -104,7 +104,7 @@ pub struct Account {
     pub usage: Vec<ProviderUsage>,
 }
 
-/// The footer tile's state (docs/83 §4): the tile itself stays neutral.
+/// The footer tile's state: the tile itself stays neutral.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AccountStatus {
     /// An account to show: the initial on the neutral tile.
@@ -159,7 +159,7 @@ pub struct BrowseTab {
 }
 
 /// A folder of tabs in Browse mode: one you made, or a session's task
-/// folder (its tabs, named after it, below a hairline; docs/27 §4.3).
+/// folder (its tabs, named after it, below a hairline).
 #[derive(Debug, Clone, PartialEq)]
 pub struct BrowseFolder {
     /// Stable id: the folder's own id, or the session id for a task folder.
@@ -186,7 +186,7 @@ pub enum FolderKind {
     Task {
         /// The session's state (whether Stop applies).
         state: AgentState,
-        /// The face drawn on the icon axis (docs/27 §4.3; owner 8 Nov: faces).
+        /// The face drawn on the icon axis (owner 8 Nov: faces).
         face: crate::browse::TaskFace,
         /// "reading", "typing", "needs you", "done"; empty for none.
         status: SharedString,
@@ -195,14 +195,14 @@ pub enum FolderKind {
     },
 }
 
-/// One space in Browse mode: the browser's own set of tabs (docs/27 §4.2).
+/// One space in Browse mode: the browser's own set of tabs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BrowseSpace {
     /// Stable id, reported by the space intents.
     pub id: SharedString,
     /// The chip's label.
     pub name: SharedString,
-    /// R4: the space keeps its own sign-ins (cookies and site data): the chip
+    /// The space keeps its own sign-ins (cookies and site data): the chip
     /// wears a lock.
     pub own_signins: bool,
 }
@@ -395,11 +395,11 @@ pub enum SpaceAction {
     Rename,
     /// Delete space.
     Delete,
-    /// R4: give the space its own sign-ins, or share them again.
+    /// Give the space its own sign-ins, or share them again.
     SignIns,
 }
 
-/// One place a session row's "Move to project" can list it (docs/82 8.5).
+/// One place a session row's "Move to project" can list it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MoveTarget {
     /// The project id; `None` is Unfiled.
@@ -411,7 +411,7 @@ pub struct MoveTarget {
 }
 
 /// What a session row's menu offers beside Rename, Pin and Archive — the
-/// host says which work for that session (docs/82 8.5), and the menu draws
+/// host says which work for that session, and the menu draws
 /// a row only where it works.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RowMenuOffers {
@@ -436,7 +436,7 @@ pub struct RowMenuOffers {
     pub host_rows: Vec<SharedString>,
 }
 
-/// The session Sessions stood on when the person left it (docs/82 8.4):
+/// The session Sessions stood on when the person left it:
 /// the Browse footer's way back, with its state mark.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LastSession {
@@ -486,10 +486,10 @@ pub struct BrowseModel {
     /// the page controls): always there; `Some(true)` draws its 6 px
     /// foreground dot while one runs. Its popover opens above it.
     pub downloads: Option<bool>,
-    /// How many sessions wait on the person (docs/82 8.4): above zero the
+    /// How many sessions wait on the person: above zero the
     /// footer says "Needs you" with the count, a way to them from Browse.
     pub needs_you: u32,
-    /// The session Sessions stood on (docs/82 8.4), drawn above the spaces
+    /// The session Sessions stood on, drawn above the spaces
     /// so a mode switch keeps the person's place.
     pub last_session: Option<LastSession>,
 }
@@ -625,7 +625,7 @@ pub struct SidebarModel {
     /// The session whose row menu (the trailing `⋯`, or a right-click on
     /// the row) is open.
     pub row_menu: Option<SharedString>,
-    /// What the open row menu offers (docs/82 8.5).
+    /// What the open row menu offers.
     pub row_menu_offers: RowMenuOffers,
     /// Where a right-click opened the row menu, in window coordinates:
     /// the menu stands at the pointer. `None`: under the row's `⋯`.
@@ -652,7 +652,7 @@ pub enum AccountAction {
     /// Providers…
     Providers,
     /// Usage…: every provider's limits and the spend, on one page
-    /// (harness docs/85 16.1).
+    ///
     Usage,
     /// Sign out.
     SignOut,
@@ -728,7 +728,7 @@ pub enum BrowseIntent {
     Name(BrowseNaming, SharedString),
     /// A name field was abandoned.
     NameCancel,
-    /// A press landed outside a name field (owner 2026-11-28: a new
+    /// A press landed outside a name field (a new
     /// space's field stayed up after a click elsewhere): the target and the
     /// text it held. The host keeps a typed name and drops an empty one.
     NameLeave(BrowseNaming, SharedString),

@@ -29,7 +29,7 @@ use crate::overlay::popover_layer;
 
 /// The panel's bottom edge, measured from the bottom of the chip it hangs off
 /// (the layers below fill the chip's box): the chip's 28 px plus a 6 px gap,
-/// so the menu attaches to its button (owner 2026-10-15).
+/// so the menu attaches to its button.
 const MENU_BOTTOM: f32 = 28.0 + 6.0;
 /// The model menu carries a context limit and two badges, so it is wider than
 /// the `+` menu's 200; effort and mode share the floor so the three read as one
@@ -52,12 +52,12 @@ const MENU_W_MIN: f32 = 360.0;
 const MENU_W_MAX: f32 = 520.0;
 /// The gap between a row's meta and its badges.
 const ITEM_GAP: f32 = 8.0;
-/// Rows padded 10 at the sides (docs/41 §2.10).
+/// Rows padded 10 at the sides.
 const ROW_PAD_X: f32 = 10.0;
 /// The provider picker's width.
 const PROVIDER_W: f32 = 240.0;
 /// The approval-mode and effort lists: 320, their meanings wrapping under the
-/// name (owner 2026-10-14: the mode menu ran 520 wide, past the sheet).
+/// name (the mode menu ran 520 wide, past the sheet).
 const NARROW_W: f32 = 320.0;
 /// How many lines a mode's meaning may wrap to before it clamps: the
 /// longest (Codex's Read-only, ~100 characters) needs three in the 320
@@ -92,7 +92,7 @@ pub struct PickerRow {
     pub(crate) submenu: Option<PickerSubmenu>,
 }
 
-/// A row's nested submenu (docs/41 §2.10): drawn beside its row, 4 px to the
+/// A row's nested submenu: drawn beside its row, 4 px to the
 /// right, top-aligned, inside the menu's own box so a pick in it is never an
 /// outside press.
 #[derive(Debug, Clone, PartialEq)]
@@ -216,7 +216,7 @@ fn menu(id: impl Into<ElementId>, title: &'static str, rows: Vec<PickerRow>, sel
     }
 }
 
-/// The provider picker (docs/41 §2.10, the owner, 2026-10-13): just the
+/// The provider picker (the owner, 2026-10-13): just the
 /// providers — mark and name, the current one checked — 240 wide.
 pub fn provider_menu(id: impl Into<ElementId>, rows: Vec<PickerRow>, selected: usize, open: bool) -> PickerMenu {
     let mut menu = menu(id, "Provider", rows, selected, open);
@@ -224,7 +224,7 @@ pub fn provider_menu(id: impl Into<ElementId>, rows: Vec<PickerRow>, selected: u
     menu
 }
 
-/// The new-session row's folder picker (docs/83 §5): the adopted
+/// The new-session row's folder picker: the adopted
 /// projects, the current one first and checked, then "Choose a folder…" —
 /// as wide as the provider picker; it hangs from the control's left edge.
 pub fn folder_menu(id: impl Into<ElementId>, rows: Vec<PickerRow>, selected: usize, open: bool) -> PickerMenu {
@@ -474,7 +474,7 @@ impl RenderOnce for PickerMenu {
             div().on_prepaint(move |bounds, _, cx| nest.update(cx, |n, _| n.panel = Some(bounds))).child(panel)
         });
         // The open submenu: 4 px beside the panel, its first row level with
-        // its parent row — fitted inside the window (owner 2026-10-30: a
+        // its parent row — fitted inside the window (a
         // submenu opened from the bottom composer ran past the window's
         // bottom edge). The fit needs the submenu's own height, so a
         // submenu not yet measured lays out invisibly for one frame.
@@ -570,7 +570,7 @@ impl RenderOnce for PickerMenu {
 const SCRIM_REACH: f32 = 4000.0;
 
 
-/// The effort picker as a slider (docs/41 §2.10; the owner chose it,
+/// The effort picker as a slider (the owner chose it,
 /// 2026-10-14): the levels as stops on a 4 px track at 12 %, filled to the
 /// current stop in the foreground, a tick at every stop (2 × 10, 18 %), a
 /// 16 px foreground thumb with a 1 px 40 % black ring; the current level's
@@ -601,7 +601,7 @@ pub fn effort_slider_menu(id: impl Into<ElementId>, levels: Vec<PickerRow>, curr
 impl EffortSliderMenu {
     /// Hang from the chip's right edge (see [`PickerMenu::align_end`]): the
     /// chip's label changes width as the level changes, and a panel pinned
-    /// to its left edge slid sideways with every step (owner 2026-10-15).
+    /// to its left edge slid sideways with every step.
     pub fn align_end(mut self, end: bool) -> Self {
         self.align_end = end;
         self
@@ -825,7 +825,7 @@ impl RenderOnce for EffortSliderMenu {
     }
 }
 
-/// The slider's geometry (docs/41 §2.10).
+/// The slider's geometry.
 const SLIDER_HIT: f32 = 20.0;
 const SLIDER_TRACK: f32 = 4.0;
 const SLIDER_TICK_W: f32 = 2.0;

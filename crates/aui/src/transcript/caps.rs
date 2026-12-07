@@ -94,7 +94,7 @@ pub(crate) fn cut_preview_line(line: &str) -> String {
 
 /// What a one-line row shows of a command: its first written line, with an
 /// ellipsis when more follow. A heredoc drawn whole in a fixed-height row
-/// shows slivers of the lines above and below (F-032); the card's own body
+/// shows slivers of the lines above and below; the card's own body
 /// and the host's full text keep every line.
 pub(crate) fn one_line(text: &str) -> gpui::SharedString {
     let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());

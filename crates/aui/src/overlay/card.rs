@@ -35,7 +35,7 @@ pub(crate) fn modal_presence(
     PresenceStyle::fade_rise_scale(sample, MODAL_DROP, MODAL_FROM_SCALE)
 }
 
-/// The card shell both modals share (docs/83 §7): the Dialog level
+/// The card shell both modals share: the Dialog level
 /// (`surface-2`) with the dialog shadow (one deep drop), a 1 px
 /// `line-strong` border and the dialog radius (12), riding the shared
 /// motion. Padding, gap and
@@ -56,7 +56,7 @@ pub(crate) fn modal_card(p: &Palette, width: f32, style: &PresenceStyle) -> gpui
         .text_color(p.ink)
 }
 
-/// A modal's header (docs/83 §7): 44 tall including its 1 px `line-region`
+/// A modal's header: 44 tall including its 1 px `line-region`
 /// underline, padded 16 on the left and 8 on the right, `lead` (a kind tile,
 /// a provider mark) before the title in `t-title`, `trail` (a ✕) at the
 /// right. Dialogs, sheets and the import preview all draw this one.
@@ -92,7 +92,7 @@ pub fn modal_header(
         .children(trail)
 }
 
-/// A modal's footer (docs/83 §7): `hint` at the left, then the actions
+/// A modal's footer: `hint` at the left, then the actions
 /// right-aligned in the order given — secondary, then primary last.
 pub fn modal_footer(hint: Option<gpui::AnyElement>, actions: Vec<gpui::AnyElement>) -> gpui::Div {
     div()

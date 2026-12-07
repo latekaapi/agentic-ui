@@ -1,10 +1,10 @@
-//! One catalog row per skill across providers (harness docs/85 16.2, W8):
+//! One catalog row per skill across providers.
 //! the skill's name and description, where it lives, and a switch per
 //! provider that sees it — each provider's own switch, so one can be off
 //! for Codex and on for Claude Code. A provider that loads no skill folder
 //! reads "pasted" instead of a switch: the skill reaches it as text. A
 //! provider that cannot see the skill reads "not seen", its reason on the
-//! row (harness docs/90 4.5); a provider's own built-in reads "built in",
+//! row; a provider's own built-in reads "built in",
 //! with no switch.
 
 use std::rc::Rc;
@@ -203,7 +203,7 @@ impl RenderOnce for CatalogRow {
 mod tests {
     use super::*;
 
-    /// harness docs/90 4.5: a reason two providers share is drawn once.
+    /// A reason two providers share is drawn once.
     #[test]
     fn each_not_seen_reason_is_drawn_once() {
         let prov = |id: &str, reach: CatalogReach| CatalogProvider { id: id.to_owned().into(), name: id.to_owned().into(), reach };

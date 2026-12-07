@@ -1,4 +1,4 @@
-//! The thinking row (D4, docs/41 §2.4): a quiet row — "Thinking" shimmering
+//! The thinking row: a quiet row — "Thinking" shimmering
 //! with its elapsed while it streams, "Thought for 4.2 s · summary" once
 //! done — whose open content is the trace in caption muted, 32 in from the
 //! measure, capped with a 34 px top fade while it streams.
@@ -16,7 +16,7 @@ use crate::util::ClickHandler;
 
 /// The thinking glyph after the chevron.
 const GLYPH: f32 = 14.0;
-/// The live label's shimmer sweep (docs/41 §3).
+/// The live label's shimmer sweep.
 const SHIMMER: std::time::Duration = std::time::Duration::from_millis(1600);
 /// The streaming viewport's cap.
 const VIEWPORT_MAX: f32 = 96.0;
@@ -78,7 +78,7 @@ impl RenderOnce for ThinkingBlock {
         let thinking = self.state == ThinkingState::Thinking;
         let open = thinking || self.expanded;
 
-        // D4 (docs/41 §2.4): a quiet row — chevron, the thinking glyph 14
+        // A quiet row — chevron, the thinking glyph 14
         // muted, "Thought for 4.2 s · summary" — whose open content is the
         // trace in caption muted, 32 in from the measure.
         let mut row = quiet_row(id.clone(), open).part(div().flex_none().child(icon(IconName::Brain).size(px(GLYPH)).color(p.fg_muted)));

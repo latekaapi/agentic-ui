@@ -1,5 +1,4 @@
-//! Settings › Usage (harness docs/85 16.1, rule 30: the mock before the
-//! build): three providers' limits — two windows each with their resets,
+//! Settings › Usage shows three providers' limits — two windows each with their resets,
 //! one not reported yet — and thirty days of the ledger split by model.
 
 use aui::screens::{usage_page, UsageLimits, UsageLine, UsagePageModel, UsageWindow};
@@ -28,8 +27,7 @@ pub fn build_page(_window: &mut Window, _cx: &mut App) -> AnyElement {
                 as_of: Some("1m ago".into()),
                 note: None,
             },
-            // Two providers: the row the owner saw with a gap (harness
-            // docs/87 18.11); the cards share it equally.
+            // The two cards share the row equally.
         ],
         range: 1,
         split: 1,
@@ -44,7 +42,7 @@ pub fn build_page(_window: &mut Window, _cx: &mut App) -> AnyElement {
     usage_page("usage-page", model).into_any_element()
 }
 
-/// `usage/page-no-reading` (harness docs/90 9.5): every connected provider
+/// `usage/page-no-reading`: every connected provider
 /// has a card — one with no reading says why — and a subscription's cost
 /// reads as an estimate at API prices, never as billed.
 pub fn build_page_no_reading(_window: &mut Window, _cx: &mut App) -> AnyElement {

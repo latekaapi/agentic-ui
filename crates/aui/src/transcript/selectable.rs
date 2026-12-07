@@ -731,7 +731,7 @@ impl SelectableText {
         self
     }
 
-    /// Find-in-page marks (docs/82 7.5): ranges painted behind the glyphs in
+    /// Find-in-page marks: ranges painted behind the glyphs in
     /// their own colour, under the selection (a selection over a mark wins).
     /// Ranges past the text or off a char boundary are dropped, so marks
     /// computed for an older text never panic.

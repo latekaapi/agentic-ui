@@ -1,6 +1,6 @@
 //! [`RowList`]: a column of rows that each hover with the one model.
 //!
-//! It replaced `FluidList` (audit C-11, docs/83 §9): no gliding block, no
+//! It replaced `FluidList` (audit): no gliding block, no
 //! last-frame geometry, no pointer session. Each highlightable item is
 //! wrapped in a rounded box that paints its own states ([`StatePaint`]):
 //! hover and press are gpui refinements, the selected item holds

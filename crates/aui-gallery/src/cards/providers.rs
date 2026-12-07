@@ -1,4 +1,4 @@
-//! Screens · Providers — the D5 Providers board (harness docs/66 §3), one
+//! Screens · Providers — the D5 Providers board, one
 //! band per board state: the connect screen (proposed, nothing ready,
 //! checking, too old · couldn't check, Codex signing in, Codex's device
 //! code), the setup sheet (install, sign in, done) and the Muse sign-in

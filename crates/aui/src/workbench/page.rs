@@ -1,10 +1,10 @@
-//! D6's Page screen (docs/43 §2.7; canvas v49 `D6Page`, `D6StatesPage`):
+//! D6's Page screen (canvas v49 `D6Page`, `D6StatesPage`):
 //! the session's one page. Its 44 px nav row (back, forward,
 //! reload; the address on the Well; annotate, screenshot to the composer,
 //! open in Browse), the page below. While the agent acts, one pill floats 16
 //! above the page's foot; annotating outlines elements, pins numbered notes
 //! and collects them in a panel 8 in from the bottom. The pill and the panel
-//! take the app's theme (docs/83 §8 item 6); the pins stay dark in both, as
+//! take the app's theme ( item 6); the pins stay dark in both, as
 //! marks on the page, whose colours are its own. Over a native page every one of them
 //! is an overlay window in the host; these draw the content.
 
@@ -19,10 +19,9 @@ use gpui_kit::base::{h_flex, v_flex};
 use crate::interact::paint::{PaintStates, StatePaint};
 use crate::data::{icon_button, spinner};
 
-/// The Page's nav row (owner 2026-10-21, canvas board `D6OneBar`; docs/83
-/// §6): back, forward, reload, the address (with the Recent pages chevron),
+/// The Page's nav row (canvas board `D6OneBar`): back, forward, reload, the address (with the Recent pages chevron),
 /// annotate, screenshot, open in Browse. It is the Page's own row — the
-/// column header's 44 incl. its line (owner 2026-11-27): in Sessions the
+/// column header's 44 incl. its line: in Sessions the
 /// pane's title bar, which the host ends with the pane's controls.
 pub const PAGE_NAV_H: f32 = scale::BAR_DEFAULT;
 /// Under this pane width back / forward, Annotate, Screenshot, Send and Keep
@@ -30,9 +29,9 @@ pub const PAGE_NAV_H: f32 = scale::BAR_DEFAULT;
 pub(crate) const PAGE_NAV_NARROW: f32 = 300.0;
 /// Under this width Annotate, Screenshot, Send and Keep leave the nav row but
 /// back and forward stay: a row that also ends in the pane's controls (the
-/// pane's title bar, owner 2026-11-27) left the address "ex…" at the
+/// pane's title bar) left the address "ex…" at the
 /// default pane width with all four beside it. They move into the host's
-/// page menu behind a `⋯` ([`PageNavExtras::page_menu`], docs/90 8.6:
+/// page menu behind a `⋯` ([`PageNavExtras::page_menu`],
 /// Annotate is always reachable).
 pub(crate) const PAGE_NAV_COMPACT: f32 = 400.0;
 
@@ -171,7 +170,7 @@ fn percent_decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The address at rest (docs/43 §2.7): the Well, 28, r 6, a field border, padding
+/// The address at rest: the Well, 28, r 6, a field border, padding
 /// 0 8, gap 6 — lock 12 muted, the host 13.2 foreground, the path muted
 /// (ellipsis). A click starts editing.
 pub fn page_address(id: impl Into<ElementId>, url: &str, cx: &App) -> gpui::Stateful<gpui::Div> {
@@ -296,7 +295,7 @@ pub fn page_nav_row_with(
     // Under [`PAGE_NAV_COMPACT`] Annotate, Screenshot, Send and Keep leave
     // the row (under [`PAGE_NAV_NARROW`] back and forward too): beside them
     // the address had room for "ex…". They move into the host's page menu
-    // behind a `⋯` (docs/90 8.6, F-049: at the default pane width a person
+    // behind a `⋯` (at the default pane width a person
     // never saw Annotate). A host with no page menu (the gallery's frozen
     // rows) has nowhere to put them.
     if !compact {
@@ -327,10 +326,10 @@ pub fn page_nav_row_with(
 
 // ─────────────────────────────────────────────────────────────── over the page
 
-/// The agent pill (docs/43 §2.7): Floating (`overlay`, a `line-strong` border +
+/// The agent pill: Floating (`overlay`, a `line-strong` border +
 /// the float shadow, full radius), 32 tall, padding 0 14 / 0 10, gap 8 — the
 /// provider mark 16, the action 13.2, a 12 px spinner. In the app's theme (it
-/// was dark in both until docs/83 §8 item 6: light renders light everywhere);
+/// was dark in both until item 6: light renders light everywhere);
 /// centre it 16 above the page's foot.
 pub fn agent_pill(id: impl Into<ElementId>, provider: Provider, text: impl Into<SharedString>, cx: &App) -> gpui::Stateful<gpui::Div> {
     let d = cx.aui().colors;
@@ -411,7 +410,7 @@ pub struct PageNote {
 
 type Click = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
-/// The notes panel (docs/43 §2.7): Floating r 10, padding 6, 8 in from the
+/// The notes panel: Floating r 10, padding 6, 8 in from the
 /// page's bottom and sides; rows 13.2 (number cap 18 at 9 %, selector mono
 /// 12.1 muted, the note); a footer over a rule: "Click an element to pin a
 /// note" faint, Clear, **Send N to &lt;agent&gt;**. In the app's theme, like the
@@ -432,7 +431,7 @@ pub fn notes_panel(
 /// What a notes-panel row does when clicked: it gets the row's position.
 pub type NotePick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
-/// [`notes_panel`] whose rows answer a click (docs/90 8.6, F-049: a tray
+/// [`notes_panel`] whose rows answer a click (a tray
 /// row did nothing): `on_pick` gets the row's position, and the host
 /// selects that pin, scrolls the page to it and opens its note.
 #[allow(clippy::too_many_arguments)]
@@ -500,7 +499,7 @@ pub fn notes_panel_with(
         .child("Clear")
         .when_some(on_clear, |b, f| b.on_click(move |e, w, cx| f(e, w, cx)));
     // `compact` (a narrow page): "Send N" and no hint, so the footer fits
-    // (live 2026-10-19: "Send 1 to Claude Code" ran off a 264 px panel).
+    // ("Send 1 to Claude Code" ran off a 264 px panel).
     let label = if compact { format!("Send {}", notes.len()) } else { format!("Send {} to {agent}", notes.len()) };
     let send = h_flex()
         .id((id.clone(), "send"))
@@ -559,7 +558,7 @@ pub fn notes_panel_with(
 
 // ─────────────────────────────────────────────────────────────── states
 
-/// No page yet (docs/43 §2.7): the state block over a 32 px address field
+/// No page yet: the state block over a 32 px address field
 /// "Search or enter an address" (the host's input in a Well frame).
 pub fn no_page_state(id: impl Into<ElementId>, field: impl IntoElement, agent: &str) -> gpui::Div {
     v_flex()
@@ -595,7 +594,7 @@ pub fn address_field_frame(focused: bool, cx: &App) -> gpui::Div {
         .child(icon(IconName::Search).size(px(14.0)).color(p.fg_muted))
 }
 
-/// Couldn't load (docs/43 §2.7): Baaz's own page on the sheet — "This page
+/// Couldn't load: Baaz's own page on the sheet — "This page
 /// couldn’t load", the reason with the host in mono, a secondary Try again.
 pub fn page_error_state(id: impl Into<ElementId>, host: &str, reason: &str, on_retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static, cx: &App) -> super::pane::StateBlock {
     let id: ElementId = id.into();
@@ -635,8 +634,7 @@ impl RecentRow {
     }
 }
 
-/// The Recent pages menu under the Page row's title (owner 2026-10-18,
-/// canvas v50 `D6PageRecent`): the app's one dropdown, a "Recent pages"
+/// The Recent pages menu under the Page row's title (canvas v50 `D6PageRecent`): the app's one dropdown, a "Recent pages"
 /// label, then one row per address, newest first; the page on screen is
 /// checked. Width = pane − 12, at most 320. `on_select` gets the row index.
 ///
@@ -655,7 +653,7 @@ pub fn recent_pages_menu(
     page_menu(id, None, rows, pane_width, on_select, on_remove, on_close)
 }
 
-/// The page menu's controls the nav row had no room for (docs/90 8.6):
+/// The page menu's controls the nav row had no room for:
 /// under `PAGE_NAV_COMPACT` Annotate and Screenshot (and Send page / Keep
 /// this tab where the host offers them) stand here, above Recent pages.
 #[derive(Clone)]
@@ -846,7 +844,7 @@ mod tests {
         }
     }
 
-    /// docs/90 8.6, F-049 part 1: Annotate is always reachable. At 380 pt
+    /// Annotate is always reachable. At 380 pt
     /// (a ~480 pt pane less its controls) the row's tools move behind a
     /// `⋯` that opens the host's page menu, whose first row is Annotate.
     mod compact {
@@ -957,7 +955,7 @@ mod tests {
     }
 
 
-    /// docs/90 8.6, F-049 part 3: a notes-tray row answers a click with its
+    /// A notes-tray row answers a click with its
     /// position (it was a plain row that did nothing).
     mod tray {
         use super::super::{notes_panel_with, PageNote};

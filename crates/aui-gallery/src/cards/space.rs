@@ -266,7 +266,7 @@ fn radius_row(p: Palette, cx: &App) -> impl IntoElement {
     row
 }
 
-/// `.el`: the flat design's depth (docs/83 §2.3) — a nested block (fill +
+/// `.el`: the flat design's depth — a nested block (fill +
 /// `line`), a float (overlay + `line-strong` + the float shadow) and a
 /// dialog (the dialog shadow).
 fn elevation_row(p: Palette, cx: &App) -> impl IntoElement {

@@ -156,7 +156,7 @@ pub(crate) fn handoff_pill_text(state: &HandoffState) -> SharedString {
     }
 }
 
-/// The hand-off marker (D4, docs/41 §2.8; the owner retired the hand-off
+/// The hand-off marker (D4; the owner retired the hand-off
 /// card, 2026-10-13): both provider marks with an arrow, then where the move
 /// is. A host that can open the new session adds the link with
 /// [`MarkerRow::link`](crate::transcript::MarkerRow::link) ("Open the new

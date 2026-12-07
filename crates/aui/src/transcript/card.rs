@@ -1,6 +1,5 @@
 //! `.card` / `.card-h` / `.card-b`: the collapsible card frame shared by the
-//! tool cards, the tool group, the tasks list and the item cards — D4
-//! (docs/83 §5): `surface-2` fill, radius 10, no border and no shadow; a
+//! tool cards, the tool group, the tasks list and the item cards — D4: `surface-2` fill, radius 10, no border and no shadow; a
 //! 36 px `t-body` header padded 0 / 8 / 0 / 12 that tints on hover and
 //! carries the chevron at the right; a body behind a 1 px `line` rule that
 //! opens on `spring.moderate` and closes on a 0.12 s exit, its content
@@ -23,11 +22,11 @@ use crate::util::ClickHandler;
 const HEADER_GAP: f32 = 8.0;
 const HEADER_PAD_LEFT: f32 = 12.0;
 const HEADER_PAD_RIGHT: f32 = 8.0;
-/// The header height (docs/83 §5), in both densities.
+/// The header height, in both densities.
 pub(crate) const CARD_HEADER_H: f32 = scale::CARD_HEAD;
 /// The chevron at the header's right: 12 px, muted, 4 px in from the cluster.
 const CHEVRON: f32 = 12.0;
-/// Cards and blocks: the container radius, 10 (docs/83 §5).
+/// Cards and blocks: the container radius, 10.
 pub(crate) const CARD_RADIUS: f32 = scale::SHAPE_CONTAINER;
 /// The status ring's alpha on a card that needs the person.
 pub(crate) const ATTENTION_RING_ALPHA: f32 = 0.7;
@@ -98,7 +97,7 @@ impl TranscriptCard {
     }
 
     /// Draws the card as a row inside another card (a tool group's calls,
-    /// docs/41 §2.5 "nothing nests"): no surface, no radius, a 1 px `line` rule
+    ///  "nothing nests"): no surface, no radius, a 1 px `line` rule
     /// above the header.
     pub(crate) fn flat(mut self, flat: bool) -> Self {
         self.flat = flat;
@@ -190,9 +189,8 @@ impl RenderOnce for TranscriptCard {
     }
 }
 
-/// The border colour of a card that needs the person: `status` at 70 %
-/// (docs/41 §2.6), drawn as the card's own 1 px border — the only border a
-/// transcript card ever wears (docs/83 §5).
+/// The border colour of a card that needs the person: `status` at 70 %, drawn as the card's own 1 px border — the only border a
+/// transcript card ever wears.
 pub(crate) fn attention_edge(status: gpui::Hsla) -> gpui::Hsla {
     status.alpha(ATTENTION_RING_ALPHA)
 }

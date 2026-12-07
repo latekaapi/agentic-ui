@@ -8,7 +8,7 @@
 //! rows 28 on radius 6, labels muted at rest and lit to the foreground,
 //! checked rows with the check mark, the current row of a single-choice
 //! submenu on `ov-selected`, separators 1 px `line-strong` inset 8,
-//! disabled rows at 50 % (docs/83 §7). A menu enters on the popup tier (fade and a 4 px slide); a
+//! disabled rows at 50 %. A menu enters on the popup tier (fade and a 4 px slide); a
 //! submenu opens on hover, 2 px clear of its menu, its first row level with
 //! the row that opened it.
 //!
@@ -234,12 +234,12 @@ pub(crate) fn view_options_menu(id: impl Into<ElementId>, options: &ViewOptions,
     });
     // The submenu is laid out beside the menu, not absolutely: the host's
     // outside-press dismissal measures this box, and a submenu outside it
-    // turned every pick into an outside press (seen live 2026-10-12: Sort
+    // turned every pick into an outside press (seen: Sort
     // by → Created closed the menu and sorted nothing).
     gpui_kit::base::h_flex().items_start().child(div().flex_none().w(width).child(main)).children(submenu).into_any_element()
 }
 
-/// The account's avatar tile (docs/83 §4): 20 px, neutral — `surface-4`
+/// The account's avatar tile: 20 px, neutral — `surface-4`
 /// fill, the initial in `fg-muted` — never a label colour. While providers
 /// are checked it spins instead of naming anyone; a provider problem adds
 /// the 6 px amber dot at its corner.
@@ -266,7 +266,7 @@ pub(super) fn avatar_tile(initial: SharedString, status: AccountStatus, id: Elem
 /// The label of the row menu's Move to project row (its submenu trigger).
 const MOVE_TO: &str = "Move to project";
 
-/// A session's one menu's rows, in order (docs/82 8.5, 8.9): Rename, Pin
+/// A session's one menu's rows, in order: Rename, Pin
 /// or Unpin, Fork, Continue in…, Move to project, Reveal folder, then
 /// Archive and Delete… — each optional row only where `offers` says it
 /// works. An archived row offers Unarchive, Reveal folder and Delete…
@@ -333,7 +333,7 @@ pub(crate) fn session_menu(
 }
 
 /// A session's one menu — the row's `⋯`, a right-click on the row, and the
-/// session header's `⋯` (docs/82 8.9): the rows of `session_menu_rows`,
+/// session header's `⋯`: the rows of `session_menu_rows`,
 /// with the Move to project submenu on `side` while the pointer rests on
 /// that row — the projects it can be listed under, the current one
 /// checked, under a line saying its folder stays where it is. The header's
@@ -826,7 +826,7 @@ mod tests {
         rows.iter().map(|r| r.label.to_string()).collect()
     }
 
-    /// docs/82 8.5: the row menu draws a row only where the host offers it,
+    /// the row menu draws a row only where the host offers it,
     /// in one order; an archived row offers Unarchive, Reveal and Delete.
     #[test]
     fn the_row_menu_draws_only_what_the_host_offers() {
@@ -894,7 +894,7 @@ mod tests {
             close(browse_menu_size(&task_run, 0, cx).height - browse_menu_size(&task_idle, 0, cx).height, control);
             let space = menu(BrowseMenuTarget::Space { id: "p".into(), last: true });
             let folder = menu(BrowseMenuTarget::Folder("f".into()));
-            // R4: the space menu gained "Use its own sign-ins…" — three rows, like a folder's.
+            // The space menu gained "Use its own sign-ins…" — three rows, like a folder's.
             close(browse_menu_size(&folder, 0, cx).height - browse_menu_size(&space, 0, cx).height, px(0.0));
             close(browse_menu_size(&task_idle, 0, cx).height + control, browse_menu_size(&space, 0, cx).height);
             // The folder count only matters through the tab menu's submenu.

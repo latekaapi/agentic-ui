@@ -1,21 +1,20 @@
 //! [`Surface`]: a flat fill on an explicit surface step, and
 //! [`menu_panel`], the one floating panel.
 //!
-//! A surface states its step: there is no ambient elevation (audit C-14,
-//! docs/83 §1 rule 3 — fill draws objects, one or two steps above their
-//! ground, and only floating things cast a shadow).
+//! A surface declares its fill step above the surrounding ground.
+//! Only floating surfaces cast a shadow.
 
 use aui_tokens::ActiveAui;
 use gpui::{div, prelude::*, px, AnyElement, App, Div, ElementId, IntoElement, Pixels, RenderOnce, Stateful, Window};
 
 use super::Shape;
 
-/// The floating panel's padding around its rows (docs/83 §7: 4 px, token
+/// The floating panel's padding around its rows (4 px, token
 /// `menu-pad`).
 pub(crate) const PANEL_PAD: f32 = aui_tokens::scale::MENU_PAD;
 
 /// A surface step painted flat: `colors.surface(step)`, no shadow and no
-/// edge (docs/83 §1 rule 3: nothing nested casts a shadow). Build with
+/// edge ( nothing nested casts a shadow). Build with
 /// [`surface`]; menus, popovers and hover cards take [`menu_panel`].
 #[derive(IntoElement)]
 pub struct Surface {
@@ -53,7 +52,7 @@ impl Surface {
 
 /// The one floating panel — every dropdown, popover, hover card and
 /// picker: the `overlay` fill, a 1 px `line-strong` edge, the container
-/// radius (10), the one float shadow and `PANEL_PAD` inside (docs/83 §7).
+/// radius (10), the one float shadow and `PANEL_PAD` inside.
 /// Returns a plain `Div` so a host can size it.
 pub fn menu_panel(child: impl IntoElement, cx: &App) -> Div {
     let p = cx.aui().colors;

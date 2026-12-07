@@ -306,8 +306,7 @@ mod ts {
 /// The colour for a token class.
 pub(crate) fn token_color(kind: TokenKind, p: &Palette) -> Hsla {
     // Keywords, functions and strings have their own `syntax-*` tokens: dark
-    // holds the ANSI magenta / blue / green, light its own three hues
-    // (docs/43 §2.8), because the ANSI hues are tuned for a terminal ground
+    // holds the ANSI magenta / blue / green, light its own three hues, because the ANSI hues are tuned for a terminal ground
     // and read washed out on the light sheet.
     match kind {
         TokenKind::Plain => p.term_fg,

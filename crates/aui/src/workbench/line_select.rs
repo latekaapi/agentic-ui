@@ -1,4 +1,4 @@
-//! Line-granular selection in the pane's code views (docs/82 7.1): the
+//! Line-granular selection in the pane's code views: the
 //! Changes diff ([`DiffBody`](super::DiffBody)) and the file preview
 //! ([`CodeView`](super::CodeView)) let a person pick whole lines and quote
 //! them into the composer with the transcript's own selection bar
@@ -244,8 +244,7 @@ const COMMENT_BAR_ROOM: f32 = 220.0;
 const NOTE_ROOM: f32 = 248.0;
 const NOTE_HEIGHT: f32 = 136.0;
 
-/// [`line_quote_bar`] with **Comment** beside Quote when `on_comment` is given
-/// (harness docs/90 10.9: lines take a note as words in a rendered file do).
+/// [`line_quote_bar`] with **Comment** beside Quote when `on_comment` is given.
 /// `note`, the box the comment is written in, stands in the bar's place while
 /// it is open, kept whole inside the body.
 #[allow(clippy::too_many_arguments)]
@@ -323,7 +322,7 @@ mod tests {
         }
     }
 
-    /// harness docs/90 10.9 (F-157): lines take Comment beside Quote, and the
+    /// The line selection offers Comment beside Quote, and the
     /// note stands whole inside the body even over its last line.
     #[gpui::test]
     fn comment_stands_beside_quote_and_its_note_stays_inside(cx: &mut gpui::TestAppContext) {

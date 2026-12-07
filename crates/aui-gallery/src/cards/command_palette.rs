@@ -16,7 +16,7 @@ const PLACEHOLDER: &str = "Search actions, worktrees, files…";
 /// The row the card shows highlighted (`.it.on`): the first worktree.
 const SELECTED: usize = 0;
 
-/// The card's ground: the window ground under the one scrim (docs/83 §7),
+/// The card's ground: the window ground under the one scrim,
 /// 470 tall, the palette centred 56 below its top.
 fn card_scrim(child: impl IntoElement, cx: &App) -> Div {
     let p = cx.aui().colors;

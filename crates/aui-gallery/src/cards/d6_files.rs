@@ -1,4 +1,4 @@
-//! D6 · Files and the file preview (docs/43 §2.4–2.5; canvas v49 `D6Files`,
+//! Files and the file preview (2.5; canvas v49 `D6Files`,
 //! `D6Preview`, `D6StatesFiles`): the tree (rows 28, fluid hover, selected,
 //! the keyboard ring, ignored paths faint, git letters) under the pane's tab
 //! row, the filter sub-header, a capped folder, and the preview (its file's

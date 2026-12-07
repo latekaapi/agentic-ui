@@ -1,11 +1,10 @@
-//! The right pane's chrome (D6, docs/43 §2.2 and §2.11; flat since docs/83
-//! §3 and §6).
+//! The right pane's header and body.
 //!
 //! Each screen draws its own 44 px row ([`pane_subheader`], on the column
 //! header's `line-region` so its line meets the centre's): a view pushed on
 //! a screen draws [`pushed_row`] there (←, its title, ≤ 2 actions). A host
 //! whose centre header's view icons ([`pane_toggle`]) pick the screen (Baaz's
-//! Sessions, owner 2026-11-27) shows no tab row: the screen's row is the
+//! Sessions) shows no tab row: the screen's row is the
 //! pane's title bar, ending in the pane's own controls ([`pane_controls`]:
 //! `＋`, maximise, ✕). A host without them seats a tab row ([`pane_tabs`])
 //! in the column's 44 px header — one tab per view, the active one an
@@ -23,7 +22,7 @@ use gpui_kit::base::{h_flex, v_flex, ElementExt as _};
 use crate::interact::paint::{PaintStates, StatePaint};
 use crate::data::{icon_button, Button};
 
-/// A screen's own row, its title bar (owner 2026-11-27): the column
+/// A screen's own row, its title bar: the column
 /// header's 44 px with the header's `line-region` under it, so in Sessions —
 /// where the pane has no tab row and its screens start at the column's top
 /// — the row's line meets the centre header's at one y, and the pane reads
@@ -92,7 +91,7 @@ impl PaneTab {
     }
 }
 
-/// The pane's tab row (docs/83 §6), drawn inside the column's 44 px header:
+/// The pane's tab row, drawn inside the column's 44 px header:
 /// the tabs (`t-body`; the active one an `ov-selected` pill, radius 8, in
 /// `fg`; the rest `fg-muted`), `＋`, then at the right maximise and ✕. Each
 /// control is drawn only when the host wires it.
@@ -223,8 +222,7 @@ impl RenderOnce for PaneTabs {
     }
 }
 
-/// The pane's own controls at a screen row's right end (owner 2026-11-27:
-/// the tab row is gone in Sessions, the centre header's toggles pick the
+/// The pane's own controls at a screen row's right end (the tab row is gone in Sessions, the centre header's toggles pick the
 /// screen): `＋` (the host's view menu), maximise / restore, and ✕ — after
 /// a 1 × 16 hairline that sets them apart from the screen's own actions.
 #[derive(IntoElement)]
@@ -397,7 +395,7 @@ impl RenderOnce for PushedRow {
     }
 }
 
-/// An empty / error / not-shown state (docs/43 §2.11): centred, padding 0 32,
+/// An empty / error / not-shown state: centred, padding 0 32,
 /// gap 6 — a 40 px Raised tile r 10 with a `line` border and the glyph 18 muted (6
 /// more below it), the title 600, a line 13.2 / 18 muted (max 260), then at
 /// most one secondary action 8 below.
@@ -499,7 +497,7 @@ pub fn secondary_action(id: impl Into<ElementId>, label: impl Into<SharedString>
         .child(label)
 }
 
-/// A skeleton bar (docs/43 §2.11): 10 tall, r 5, at the selected overlay.
+/// A skeleton bar: 10 tall, r 5, at the selected overlay.
 pub fn skeleton_bar(width: Pixels, cx: &App) -> gpui::Div {
     div().h(px(10.0)).w(width).flex_none().rounded(px(5.0)).bg(cx.aui().colors.selected_overlay())
 }
@@ -522,7 +520,7 @@ pub fn skeleton_rows(rows: &[(usize, f32)], cx: &App) -> gpui::Div {
 /// The gap between screens on the strip (the column ground shows in it while
 /// the strip moves).
 pub(crate) const STRIP_GAP: f32 = 6.0;
-/// The slide: 240 ms ease-out (docs/43 §3).
+/// The slide: 240 ms ease-out.
 pub(crate) const STRIP_SLIDE: std::time::Duration = std::time::Duration::from_millis(240);
 
 /// Where the strip is, in screens (0.0 = the first screen), sliding toward
@@ -625,7 +623,7 @@ impl RenderOnce for PaneStrip {
         let p = cx.aui().colors;
         let step = f32::from(self.width) + STRIP_GAP;
         let swipe = window.use_keyed_state((self.id.clone(), "swipe"), cx, |_, _| Swipe::default());
-        // Flat (docs/83 §3): the screens sit square on the column's ground,
+        // Flat: the screens sit square on the column's ground,
         // with the gap between two in motion showing that same ground.
         div()
             .id(self.id)
@@ -686,7 +684,7 @@ impl RenderOnce for PaneStrip {
     }
 }
 
-/// A field's 1 px border (docs/83 §2.1): `line-strong` at rest, the focus
+/// A field's 1 px border: `line-strong` at rest, the focus
 /// colour (`accent-ring`) while focused. Inputs keep a border in the flat
 /// design; the old inset edge and its top highlight are gone.
 pub(crate) fn field_border(focused: bool, cx: &App) -> gpui::Hsla {
@@ -694,7 +692,7 @@ pub(crate) fn field_border(focused: bool, cx: &App) -> gpui::Hsla {
     if focused { p.accent_ring } else { p.line_strong }
 }
 
-/// Files' filter (owner 2026-10-21, canvas `D6OneBar`; docs/83 §6): while
+/// Files' filter (canvas `D6OneBar`): while
 /// filtering, Files' sub-header IS the field — the Well (28, r 6, a
 /// `field_border`; the focus colour while focused), search glyph 12, the
 /// query, the match count faint mono at the right — then a 1 × 16 hairline

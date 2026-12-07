@@ -1,4 +1,4 @@
-//! Markdown parse cost (docs/51 P2 in the harness repo: hold the line).
+//! Markdown parsing benchmark.
 //!
 //! A streaming answer is re-parsed whole on every chunk that changes it, so
 //! the parse of a long answer is a per-chunk cost; the memo in

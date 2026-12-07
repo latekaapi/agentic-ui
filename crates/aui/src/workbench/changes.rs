@@ -1,4 +1,4 @@
-//! D6's Changes screen (docs/43 §2.6; canvas v49 `D6Changes`,
+//! D6's Changes screen (canvas v49 `D6Changes`,
 //! `D6StatesChanges`, `D6PRForm`): section captions, change rows that open
 //! their diff in place, the inline unified diff, and the commit box at the
 //! foot whose single primary follows the branch — Commit, Push, Create PR,
@@ -73,7 +73,7 @@ pub(crate) fn split_path(path: &str) -> (SharedString, SharedString) {
 /// The folder leaves a change row under this pane width.
 pub(crate) const CHANGE_FOLDER_MIN_WIDTH: f32 = 340.0;
 
-/// One changed file (docs/43 §2.6): 32 tall, r 6, gap 8 — chevron 12 muted in
+/// One changed file: 32 tall, r 6, gap 8 — chevron 12 muted in
 /// a 16 slot 4 in, the status letter `t-micro`, the name 14.3, the folder
 /// 13.2 muted (hidden under 340 wide), `+N −M` at the row's end. The whole
 /// row toggles its diff. The row paints no hover itself: the screen's
@@ -83,7 +83,7 @@ pub(crate) const CHANGE_FOLDER_MIN_WIDTH: f32 = 340.0;
 /// Revert), "Open in …", "Open file" — stand in a tray over the row's end
 /// while it is hovered, on the row's own lit fill, fading in over the path
 /// for a few px; at rest they keep no space, so the counts sit at the row's
-/// end and nothing moves under the pointer (owner 2026-11-28: the boxes kept
+/// end and nothing moves under the pointer (the boxes kept
 /// for them read as an empty strip at the pane's edge).
 #[derive(IntoElement)]
 pub struct ChangeRow {
@@ -133,22 +133,21 @@ impl ChangeRow {
         self
     }
 
-    /// One of the host's own hover controls (docs/82 6.4's Revert), first
+    /// One of the host's own hover controls ('s Revert), first
     /// in the row's hover tray. It keeps its own click (call
-    /// `cx.stop_propagation()` so the row does not also toggle).
+    /// `cx.stop_propagation` so the row does not also toggle).
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// A few quiet words about the file, before its counts (harness docs/90
-    /// 12.6: "your edits too"). Never cut: the folder gives way, so keep it short.
+    /// Short detail before the file counts. The folder name truncates first.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
         self
     }
 
-    /// The second hover button (docs/82 7.5): open the file outside Baaz,
+    /// The second hover button: open the file outside Baaz,
     /// in the host's chosen editor. `label` names where ("Open in Zed").
     pub fn on_open_in(mut self, label: impl Into<SharedString>, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_open_in = Some((label.into(), Rc::new(f)));
@@ -290,14 +289,14 @@ pub fn unchanged_between(diff: &Diff, i: usize) -> Range<u32> {
     if b_new > from { from..b_new } else { 0..0 }
 }
 
-/// The inline diff under an open change row (docs/43 §2.6): full-bleed (−6),
+/// The inline diff under an open change row: full-bleed (−6),
 /// 2 above and 6 below, mono 12.1 / 20, no wrap. Hunk headers 24 on
 /// Raised-lit, muted. Rows 36 / 14 / 1fr: one gutter (the new line; the old
 /// for deletions), the sign, the text; adds and deletes tinted. Unchanged
 /// runs between hunks fold into a 24 px "N unchanged lines" row that expands
 /// in place from `gap_lines` (the host reads the file).
 ///
-/// Lines select (docs/82 7.1, `super::line_select`): the index space is
+/// Lines select (`super::line_select`): the index space is
 /// [`diff_rows`] — every drawn line in order, hunk headers and the folded
 /// "N unchanged lines" rows left out, an opened gap's lines counted.
 #[derive(IntoElement)]
@@ -680,7 +679,7 @@ pub fn ahead_behind(ahead: u32, behind: u32) -> Option<SharedString> {
     (!s.is_empty()).then(|| s.into())
 }
 
-/// The commit box's frame: the composer's box (docs/83 §6, through
+/// The commit box's frame: the composer's box (through
 /// `crate::composer::composer_box`: `overlay`, 1 px `line-strong`,
 /// `accent-ring` while focused, radius 10), padding 8, gap 6.
 pub fn commit_frame(focused: bool, cx: &App) -> gpui::Div {
@@ -716,7 +715,7 @@ pub fn commit_message_view(id: impl Into<ElementId>, message: &str, cx: &App) ->
         })
 }
 
-/// The pre-commit hook's note above the box (docs/43 §2.6.3): r 8 Raised
+/// The pre-commit hook's note above the box: r 8 Raised
 /// with the danger ring at 70 %, ✕ danger 14 + "pre-commit hook failed" 600,
 /// the first lines in mono 12.1 / 18 muted, then the two text controls.
 pub fn hook_failed_note(id: impl Into<ElementId>, title: impl Into<SharedString>, lines: &[String], actions: Vec<AnyElement>, cx: &App) -> gpui::Stateful<gpui::Div> {
@@ -787,7 +786,7 @@ impl PrState {
     }
 }
 
-/// The PR card (docs/43 §2.6.6): Raised r 10, padding 10 / 12 — the PR glyph
+/// The PR card: Raised r 10, padding 10 / 12 — the PR glyph
 /// in success, the title 600 (ellipsis), `#128` faint mono; under it 13.2
 /// muted: the status dot · state · checks (a spinner while they run), and
 /// the View text control.
@@ -843,8 +842,7 @@ pub fn pr_card(
 }
 
 /// The foot that holds the commit box: padding 8 on the pane's solid
-/// ground, pinned to the bottom of the screen. No fade above it (docs/83 §1
-/// rule 1; the composer band lost its own in task 2.6): the ground is
+/// ground, pinned to the bottom of the screen without a fade. The ground is
 /// opaque from the box's padding down, so nothing shows through.
 pub fn commit_foot(child: impl IntoElement, cx: &App) -> gpui::Div {
     let ground = cx.aui().colors.surface_1;
@@ -1121,7 +1119,7 @@ mod tests {
         }
     }
 
-    /// docs/82 7.1: a press on a diff line selects it, dragging extends,
+    /// a press on a diff line selects it, dragging extends,
     /// shift-press extends from the anchor; the hunk header selects nothing.
     mod select {
         use super::super::diff_body;

@@ -1,7 +1,7 @@
 //! `.ctx`: the context-window meter that sits in the composer's quiet row —
 //! the usage ring alone, and a hover breakdown that carries the number (the
 //! percentage, or the token count with no window) and a **Compact** action
-//! (docs/83 §5: "the token count moves into the usage ring's popover").
+//! ("the token count moves into the usage ring's popover").
 //!
 //! MSP reports context as `(windowTokens, usedTokens, pressure)` and omits
 //! `windowTokens` entirely when the basis has no limit, so the meter has to

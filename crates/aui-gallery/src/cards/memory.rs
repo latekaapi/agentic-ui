@@ -1,4 +1,4 @@
-//! Memory page (harness docs/85 12.3b): the notes every agent in a project
+//! Memory page: the notes every agent in a project
 //! shares, per project, as a plain list — title, type and date — each
 //! opening in the preview, each deletable from its row. No editor. Built
 //! from the Settings page's own parts (`section`, `settings_row`), so the

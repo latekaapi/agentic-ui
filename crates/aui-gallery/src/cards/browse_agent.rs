@@ -86,7 +86,7 @@ fn sample_transcript() -> AgentTranscript {
     }
 }
 
-/// The empty card's quick actions (owner 2026-11-28: the line's two chips).
+/// The empty card's quick actions (the line's two chips).
 fn quick_actions() -> Vec<(gpui::SharedString, gpui::SharedString)> {
     vec![("sum".into(), "Sum it up".into()), ("draft".into(), "Draft a reply".into())]
 }
