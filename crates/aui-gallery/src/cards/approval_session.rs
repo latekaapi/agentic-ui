@@ -1,5 +1,5 @@
 //! Approval · Allowed for this session: the face a "for this session" press
-//! settles under (harness docs/90 2.6). Before it, that press read "Allowed
+//! settles under. Before it, that press read "Allowed
 //! once", which told the person the next like command would ask again.
 //!
 //! The card that offers the choice (Once · This session · Deny, as Codex's

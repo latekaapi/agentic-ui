@@ -1,4 +1,4 @@
-//! The one hover / press / selected model (audit C-04, docs/83 §1 and §9).
+//! Shared painting for hover, pressed and selected states.
 //!
 //! Anything you can point at paints its states the same way: gpui's own
 //! `.hover()` / `.active()` style refinements carrying the palette's overlay
@@ -85,7 +85,7 @@ pub(crate) enum Tint {
 /// by the ground it lands on: white on a dark opaque fill, black on a light
 /// one; over nothing — or over a see-through ground such as the selected
 /// overlay — the theme's own overlay, so a hovered or pressed selected row
-/// lifts further the way the theme lifts (owner 2026-11-27: the selected
+/// lifts further the way the theme lifts (the selected
 /// overlay is white at a low alpha, its lightness 1.0, and read as a "light
 /// fill" it took black — a hovered selected row went darker than the
 /// selected one, and every hover change on it flickered). The one place the

@@ -1,7 +1,6 @@
 //! The host's wheel router: a Shift + sideways swipe over a native page is
-//! the host's gesture (Baaz: one right-pane screen per swipe, docs/43 §3),
-//! but the page is its own child window, so the host never saw it (D6
-//! follow-up, docs/60 §3 item 1). The shim's monitor
+//! the host's gesture. The native child window receives the event, so
+//! the shim's monitor
 //! (`aui_cef_set_wheel_router`, shim.m) asks [`route_wheel`] about each
 //! Shift-held wheel over a page; the host's `claims` decides synchronously,
 //! without touching UI state, and a claimed event is swallowed and handed to

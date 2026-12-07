@@ -175,7 +175,7 @@ impl Palette {
     /// The hover tint: white at 6 % in dark (lightens), black at 5 % in
     /// light (darkens). Surface-relative: paint it over whatever step it
     /// sits on. The ladder is hover < selected < pressed in both themes
-    /// (dark 6 / 12 / 16 %, light 5 / 8 / 10 %; docs/83 §2.1, §9).
+    /// (dark 6 / 12 / 16 %, light 5 / 8 / 10 %, §9).
     pub fn hover_overlay(&self) -> gpui::Hsla {
         if self.is_dark() {
             gpui::white().alpha(scale::OV_HOVER_DARK)
@@ -230,13 +230,13 @@ impl Palette {
     pub const FLOATING_LEVEL: u8 = 5;
 
     /// The level of a dialog, the ⌘K palette and anything over a scrim:
-    /// `surface-2` (docs/83 §2.1 "dialogs"), told apart from the dimmed
+    /// `surface-2` ( "dialogs"), told apart from the dimmed
     /// ground by its `line-strong` border and the dialog shadow.
     pub const DIALOG_LEVEL: u8 = 2;
 
     /// The one shadow of anything that floats over content — dropdowns,
     /// popovers, pills, toasts, hover cards, the peek: one soft drop
-    /// (`0 8px 24px -8px`, black 50 % dark / 16 % light; docs/83 §2.3).
+    /// (`0 8px 24px -8px`, black 50 % dark / 16 % light).
     /// It carries no edge: a floating surface draws its own 1 px
     /// `line-strong` border beside this shadow.
     pub fn floating_shadow(&self) -> Vec<gpui::BoxShadow> {
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn two_shadows_each_one_drop_and_no_edge() {
-        // docs/83 §2.3: eleven tokens became two. Each is a single outer
+        // eleven tokens became two. Each is a single outer
         // drop; neither carries an inset ring or a top highlight (the
         // floating surface draws a 1 px `line-strong` border instead).
         let d = dark();
@@ -335,14 +335,14 @@ mod tests {
         assert_eq!(scale::E_OUT, [0.16, 1.0, 0.3, 1.0]);
         assert_eq!(scale::FONT_UI, "Inter");
         assert_eq!(scale::FONT_MONO, "Geist Mono");
-        // docs/83 §2.5: the shared row is 32 (compact 28), bars 44.
+        // the shared row is 32 (compact 28), bars 44.
         assert_eq!(scale::CTL_DEFAULT, 32.0);
         assert_eq!(scale::CTL_COMPACT, 28.0);
         assert_eq!(scale::ROW_2_DEFAULT, 52.0);
         assert_eq!(scale::ROW_2_COMPACT, 44.0);
         assert_eq!(scale::BAR_DEFAULT, 44.0);
         assert_eq!(scale::ICON_DEFAULT, 16.0);
-        // docs/83 §2.4 ladder (comfortable) and its `-c` variants (the
+        //  ladder (comfortable) and its `-c` variants (the
         // pre-2.10 sizes, Compact density).
         assert_eq!((scale::T_BODY_FS, scale::T_BODY_LH), (14.0, 20.0));
         assert_eq!((scale::T_BODY_FS_C, scale::T_BODY_LH_C), (13.0, 20.0));
@@ -353,24 +353,24 @@ mod tests {
         assert_eq!(scale::T_DISPLAY_FS, 28.0);
         assert_eq!(scale::T_DISPLAY_LH, 34.0);
         assert_eq!((scale::T_MONO_FS, scale::T_MONO_FS_C), (13.0, 13.0));
-        // docs/83 §2.5: items (rows, buttons, inputs, chips) 8, containers 10.
+        // items (rows, buttons, inputs, chips) 8, containers 10.
         assert_eq!(scale::SHAPE_CONTAINER, 10.0);
         assert_eq!(scale::SHAPE_ITEM, 8.0);
         assert_eq!(scale::OV_HOVER_DARK, 0.06);
         assert_eq!(scale::OV_PRESSED_LIGHT, 0.10);
-        // docs/83 §2.4/§2.5 names.
+        // Reading and code text roles.
         assert_eq!((scale::T_READ_FS, scale::T_READ_LH), (16.0, 26.0));
         assert_eq!((scale::T_READ_MONO_FS, scale::T_READ_MONO_LH), (13.5, 22.0));
         assert_eq!((scale::ROW_GAP, scale::LIST_INSET, scale::R_8), (2.0, 8.0, 8.0));
-        // docs/83 §2.5 / §5: the transcript column and its card heads (task 2.6).
+        // the transcript column and its card heads.
         assert_eq!((scale::TRANSCRIPT_MAX, scale::TRANSCRIPT_INSET, scale::CARD_HEAD), (760.0, 32.0, 36.0));
-        // docs/83 §6: the right pane's sub-header and its two list rows (task 2.7).
+        // the right pane's sub-header and its two list rows.
         assert_eq!((scale::SUB_HEADER, scale::TREE_ROW, scale::CHANGE_ROW), (36.0, 28.0, 32.0));
-        // docs/83 §7: floating surfaces and controls (task 2.8).
+        // floating surfaces and controls.
         assert_eq!((scale::MENU_ROW, scale::MENU_PAD, scale::MENU_SEP_INSET, scale::R_6), (28.0, 4.0, 8.0, 6.0));
         assert_eq!((scale::PALETTE_W, scale::PALETTE_ROW, scale::PALETTE_TOP, scale::SCRIM), (640.0, 36.0, 0.18, 0.5));
         assert_eq!((scale::BTN_H, scale::BTN_H_DENSE, scale::FIELD_H), (32.0, 28.0, 32.0));
-        // docs/83 §2.4: Markdown headings in the reading scale.
+        // Markdown headings in the reading scale.
         assert_eq!((scale::T_H1_FS, scale::T_H1_LH, scale::T_H2_FS, scale::T_H2_LH, scale::T_H3_FS, scale::T_H3_LH), (22.0, 30.0, 19.0, 28.0, 17.0, 26.0));
     }
 
@@ -425,10 +425,10 @@ mod tests {
         // White over dark, black over light.
         assert!(d.hover_overlay().l > 0.99);
         assert!(l.hover_overlay().l < 0.01);
-        // docs/83 §2.1: hover < selected < pressed, in both themes.
+        // hover < selected < pressed, in both themes.
         assert_eq!((scale::OV_HOVER_DARK, scale::OV_SELECTED_DARK, scale::OV_PRESSED_DARK), (0.06, 0.12, 0.16));
         assert_eq!((scale::OV_HOVER_LIGHT, scale::OV_SELECTED_LIGHT, scale::OV_PRESSED_LIGHT), (0.05, 0.08, 0.10));
-        // Lines are solid colours, not alphas (docs/83 §2.1).
+        // Lines are solid colours, not alphas.
         for pal in [d, l] {
             for c in [pal.line, pal.line_region, pal.line_strong] {
                 assert!((c.a - 1.0).abs() < 1e-6);
@@ -449,7 +449,7 @@ mod tests {
             let r: gpui::Rgba = c.into();
             format!("#{:02X}{:02X}{:02X}", (r.r * 255.0).round() as u8, (r.g * 255.0).round() as u8, (r.b * 255.0).round() as u8)
         };
-        // docs/83 §2.1 (dark, measured from the reference).
+        //  (dark, measured from the reference).
         let d = dark();
         let want = ["#191919", "#1F1F1F", "#252525", "#2A2A2A", "#303030", "#3A3A3A", "#3A3A3A", "#3A3A3A"];
         for (i, w) in want.iter().enumerate() {
@@ -461,7 +461,7 @@ mod tests {
         assert_eq!(hex(d.accent_ring), "#4C82E0");
         assert_eq!(hex(d.surface(Palette::FLOATING_LEVEL)), "#303030");
         assert_eq!(hex(d.surface(Palette::DIALOG_LEVEL)), "#1F1F1F");
-        // docs/83 §2.2 (light, derived).
+        //  (light, derived).
         let l = light();
         let want = ["#FFFFFF", "#FAFAFA", "#F3F3F3", "#EEEEEE", "#FFFFFF", "#E8E8E8", "#E8E8E8", "#E8E8E8"];
         for (i, w) in want.iter().enumerate() {

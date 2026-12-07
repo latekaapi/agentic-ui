@@ -82,7 +82,7 @@ pub fn selection_text(max_chars: usize) -> String {
 /// Scrolls the first match of `selector` to the middle of the page and
 /// answers with its box afterwards, in viewport points:
 /// `{"x":…,"y":…,"w":…,"h":…}`. Throws when nothing matches. A pinned
-/// note's tray row runs it (docs/90 8.6), so the note opens on a box that
+/// note's tray row runs it, so the note opens on a box that
 /// is known, not the one the pin was dropped on.
 ///
 /// The selector is bound in the first string literal after the marker.

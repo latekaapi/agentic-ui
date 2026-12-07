@@ -34,7 +34,7 @@ fn white() -> Hsla {
     gpui::white()
 }
 
-/// The switch's off track (docs/83 §7, §9): `surface-6` in dark,
+/// The switch's off track: `surface-6` in dark,
 /// `line-strong` in light.
 fn switch_off(p: &Palette) -> Hsla {
     if p.is_dark() { p.surface_6 } else { p.line_strong }
@@ -47,7 +47,7 @@ fn transparent() -> Hsla {
 /// gpui-kit colour roles for one palette.
 fn colors(p: &Palette) -> Map<String, Value> {
     // The kit's modal overlay is the one scrim: black at 50 % in both
-    // themes (docs/83 §7, token `scrim`).
+    // themes (token `scrim`).
     let scrim = gpui::black().alpha(crate::scale::SCRIM);
     let pairs: Vec<(&str, Hsla)> = vec![
         ("background", p.bg),
@@ -160,9 +160,8 @@ fn colors(p: &Palette) -> Map<String, Value> {
         ("progress.bar.background", p.fg_muted),
         ("slider.background", p.ink),
         ("slider.thumb.background", p.surface_1),
-        // Switch: the off track is `surface-6` in dark (#3A3A3A, docs/83
-        // §7) and `line-strong` in light (#D4D4D4: light `surface-6` #E8E8E8
-        // would leave the white thumb on a near-white track; docs/83 §9),
+        // Switch: the off track is `surface-6` in dark (#3A3A3A) and `line-strong` in light (#D4D4D4: light `surface-6` #E8E8E8
+        // would leave the white thumb on a near-white track),
         // the thumb white in both themes, on = the focus blue (set per call).
         ("switch.background", switch_off(p)),
         ("switch.thumb.background", white()),

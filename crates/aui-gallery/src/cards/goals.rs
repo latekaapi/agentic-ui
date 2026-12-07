@@ -1,5 +1,4 @@
-//! The goal pill (harness docs/85 15.2), the mock before the build (rule
-//! 30): above the composer while a session works toward a goal — running
+//! The goal pill appears above the composer while a session works toward a goal — running
 //! with its latest check, met, paused at a budget, waiting for a usage
 //! limit, and with the session's acceptance criteria.
 

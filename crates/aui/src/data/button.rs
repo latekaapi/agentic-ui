@@ -1,4 +1,4 @@
-//! The button (docs/83 §7): secondary (`surface-4`, no border) by default;
+//! The button: secondary (`surface-4`, no border) by default;
 //! primary (the `accent` fill with `bg`-coloured text — one primary colour
 //! everywhere), ghost (text only, `ov-hover` on hover) and danger (the
 //! secondary with `danger` text). A labelled md button is 32 tall (token
@@ -64,7 +64,7 @@ pub fn record_ax_label(label: &str) {
     }
 }
 
-/// The button variants (docs/83 §7).
+/// The button variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum ButtonVariant {
     /// `surface-4`, no border (the default).
@@ -315,7 +315,7 @@ impl Button {
     }
 
     /// A toggle button: `on` holds the selected overlay with the foreground
-    /// glyph (the lit look, docs/43 §2.2) and the button announces itself as
+    /// glyph (the lit look) and the button announces itself as
     /// pressed or not (`aria-pressed`). Meant for ghost buttons.
     pub fn toggled(mut self, on: bool) -> Self {
         self.toggled = Some(on);
@@ -345,7 +345,7 @@ impl Button {
     }
 }
 
-/// The resting colours of a variant (docs/83 §7). No variant has a border.
+/// The resting colours of a variant. No variant has a border.
 /// Hover and press are not part of the look: they are the one model's
 /// overlays over the resting fill ([`StatePaint`]).
 struct Look {

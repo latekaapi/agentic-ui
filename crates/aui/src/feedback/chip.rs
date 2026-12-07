@@ -1,4 +1,4 @@
-//! The corner stack's two pills (D4, docs/41 §2.11): the toast chip and the
+//! The corner stack's two pills: the toast chip and the
 //! floating pill the feedback slot sits in. Both are Floating, a `line-strong`
 //! border and the float shadow; the host stacks them 12 px from the sheet's right, newest
 //! toast above the feedback slot, 8 apart (Sessions: 8 above the composer;
@@ -175,7 +175,7 @@ impl RenderOnce for ToastChip {
     }
 }
 
-/// The feedback slot's controls in their pill (docs/41 §2.11): the toggle
+/// The feedback slot's controls in their pill: the toggle
 /// (28, the message-plus glyph); while active the toggle lit (9 % and the
 /// foreground), the note count in faint mono, **Done** as the primary (24)
 /// and **Discard** as text.

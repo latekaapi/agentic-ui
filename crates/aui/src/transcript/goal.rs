@@ -1,4 +1,4 @@
-//! The goal pill (harness docs/85 15.2): one line above the composer while
+//! The goal pill: one line above the composer while
 //! a session works toward a goal — the condition, its state, time, turns,
 //! tokens, the latest check line, Pause (or Resume) and Stop. When the
 //! session has acceptance criteria, they list under it with their states.
@@ -188,7 +188,7 @@ type OfferHandler = Rc<dyn Fn(GoalOfferAction, &mut Window, &mut App)>;
 
 /// The one-tap chip above the composer when a message names a possible end
 /// ("make the login test pass"): "Keep going until …?", which sets nothing
-/// by itself (harness docs/85 15.1). Build with [`goal_offer`].
+/// by itself. Build with [`goal_offer`].
 #[derive(IntoElement)]
 pub struct GoalOffer {
     id: ElementId,

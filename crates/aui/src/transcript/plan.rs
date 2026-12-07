@@ -1,4 +1,4 @@
-//! The plan card (D4, docs/41 §2.7): "Proposed plan" with the Plan mode
+//! The plan card: "Proposed plan" with the Plan mode
 //! tag, the steps as an ordered list at body size, and a footer that
 //! rejects, edits or accepts it.
 

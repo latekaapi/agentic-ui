@@ -550,7 +550,7 @@ impl RenderOnce for SessionDetail {
                     ),
             );
         }
-        // The one floating panel (docs/83 §7); its 4 px padding comes out of
+        // The one floating panel; its 4 px padding comes out of
         // the card's own inset so the content sits where it did. The card never grows
         // past its cap — without clipping itself, so the shadow paints whole
         // and the meta rows below the clamped middle always stay visible.

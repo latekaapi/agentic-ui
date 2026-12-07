@@ -1,7 +1,7 @@
 //! `.cp`: the composer — context chips, the text area, `+`, provider / model /
 //! mode / effort controls, the usage ring and the send ↔ stop button; plus
 //! the optional meta strip above it. Baaz draws the flat variant
-//! ([`Composer::raised`], docs/83 §5): one box with `+` and send inside and
+//! ([`Composer::raised`]): one box with `+` and send inside and
 //! one quiet row under it.
 
 use aui_icons::{icon, provider_mark, IconName, Provider};
@@ -16,10 +16,10 @@ use crate::interact::paint::{PaintStates, StatePaint};
 use crate::data::{chip, context_meter, icon_button, ContextMeterState};
 use crate::util::named_child;
 
-/// The composer's box (docs/83 §5): `overlay` fill, a 1 px edge (the caller
+/// The composer's box: `overlay` fill, a 1 px edge (the caller
 /// passes `line-strong` at rest, `accent-ring` while its field has focus),
 /// radius 10, full width — no glow, no shadow. The Changes commit box is
-/// the same box (docs/83 §6), so both draw through here.
+/// the same box, so both draw through here.
 pub(crate) fn composer_box(edge: gpui::Hsla, cx: &App) -> gpui::Div {
     let p = cx.aui().colors;
     v_flex().w_full().bg(p.overlay).rounded(px(scale::SHAPE_CONTAINER)).border_1().border_color(edge)
@@ -63,7 +63,7 @@ const IMAGE_CHIP_PAD_R: f32 = 8.0;
 /// The send glyph (14) and the press scale (.92, the docked composer only).
 const SEND_ICON: f32 = 14.0;
 /// The raised composer's stop square, the glyph swap's starting scale and the
-/// fill's cross-fade (docs/41 §2.9, §3).
+/// fill's cross-fade.
 const STOP_SQUARE: f32 = 10.0;
 const SWAP_FROM: f32 = 0.6;
 const SEND_FADE: Tween = Tween::new(std::time::Duration::from_millis(80), aui_tokens::Easing::OUT);
@@ -77,7 +77,7 @@ const METER_H: f32 = 4.0;
 const METER_GAP: f32 = 6.0;
 /// The context percentage in the bar: `.subtle{font-size:11px;margin-left:6px}`.
 const CONTEXT_MARGIN: f32 = 6.0;
-/// The box (docs/83 §5): 4 between its parts and between the quiet row's
+/// The box: 4 between its parts and between the quiet row's
 /// controls; quotes and chips 8 px in; text `t-read` (16 / 26); min 44 —
 /// one line of text in the kit's editor (26 + 8 + 8) and the 1 px edges.
 const RAISED_GAP: f32 = 4.0;
@@ -119,7 +119,7 @@ pub enum ComposerChipKind {
     Quote,
 }
 
-/// Where an attachment chip is (docs/41 §2.9).
+/// Where an attachment chip is.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum ComposerChipState {
     /// Attached and usable.
@@ -160,8 +160,7 @@ pub enum ComposerWorktree {
     Busy,
 }
 
-/// The left side of the quiet row on a new session's unsent draft
-/// (docs/83 §5): the folder control (`name ▾`, opening the menu hung off
+/// The left side of the quiet row on a new session's unsent draft: the folder control (`name ▾`, opening the menu hung off
 /// [`ComposerChipAnchor::Folder`]) and, where the folder can have one, the
 /// "Own worktree" toggle. Both are text controls like the right side's.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -273,7 +272,7 @@ pub fn composer_state_rows(placeholder: impl Into<SharedString>, min_rows: usize
     // Shift+Enter still inserts a newline; single-line states never insert,
     // so the flag is a no-op for them.
     //
-    // A tab stop of four (docs/90 7.4, F-036): at the textarea's default two
+    // A tab stop of four: at the textarea's default two
     // a pasted tab after a word like "China" in a proportional face left a
     // pixel or two, so pasted columns read as run together.
     TextareaState::new(window, cx)
@@ -283,7 +282,7 @@ pub fn composer_state_rows(placeholder: impl Into<SharedString>, min_rows: usize
         .tab_size(gpui_kit::base::input::TabSize { tab_size: COMPOSER_TAB_STOP, hard_tabs: false })
 }
 
-/// Bring the caret into view once a paste has been laid out (docs/90 F-181).
+/// Bring the caret into view once a paste has been laid out.
 ///
 /// The kit scrolls to the caret while it pastes, against the height the text
 /// had before: a paste that grew past the box kept its last lines hidden
@@ -303,7 +302,7 @@ fn reveal_caret(state: &Entity<TextareaState>, window: &mut Window, cx: &mut App
     });
 }
 
-/// The composer's tab stop in spaces (docs/90 7.4).
+/// The composer's tab stop in spaces.
 pub(crate) const COMPOSER_TAB_STOP: usize = 4;
 
 /// The composer. Build with [`composer`].
@@ -351,7 +350,7 @@ static PROVIDER_NAMES: std::sync::RwLock<Vec<(Provider, SharedString)>> = std::s
 /// A mark is an icon, not an identity: a host may hang one on an agent
 /// that is not the one the icon set drew it for (an ACP agent wears the
 /// neutral block that the table below calls "Cursor"). Without its own
-/// name the chip printed the icon's (docs/82 5.9). A host names every
+/// name the chip printed the icon's. A host names every
 /// agent it registers, from its own declaration; a later name for the same
 /// mark replaces the earlier one.
 pub fn name_provider(provider: Provider, name: impl Into<SharedString>) {
@@ -417,7 +416,7 @@ pub fn composer(id: impl Into<ElementId>, state: &Entity<TextareaState>, provide
 
 impl Composer {
     /// Quote blocks inside the field, above the text, 8 apart in the order
-    /// they were added (the quote flow, docs/43 §0).
+    /// they were added (the quote flow).
     pub fn quotes(mut self, quotes: Vec<ComposerQuote>) -> Self {
         self.quotes = quotes;
         self
@@ -466,7 +465,7 @@ impl Composer {
         self
     }
 
-    /// The draft is a shell line (it starts with `!`, docs/90 10.4): a quiet
+    /// The draft is a shell line (it starts with `!`): a quiet
     /// "Shell" chip beside the Plan pill says Enter runs it on this Mac
     /// instead of sending it to the agent. A status, not a control: deleting
     /// the `!` is how the person leaves it.
@@ -495,7 +494,7 @@ impl Composer {
         self
     }
 
-    /// The flat composer (docs/83 §5): one box — `overlay` fill, a 1 px
+    /// The flat composer: one box — `overlay` fill, a 1 px
     /// `line-strong` edge (`accent-ring` while focused), radius 10, min 44,
     /// `＋` inside at the left and send inside at the right — and one quiet
     /// `t-caption` row under it whose controls are text with a chevron (no
@@ -586,10 +585,10 @@ impl Composer {
     }
 }
 
-/// A quote waiting in the composer (the quote flow, docs/43 §0): the
+/// A quote waiting in the composer (the quote flow): the
 /// selection's text, flattened for display; `code` = (language, lines) for a
 /// selection inside one code block or Well output; `location` = where lines
-/// quoted from a file or a diff came from (docs/82 7.1), e.g.
+/// quoted from a file or a diff came from, e.g.
 /// `src/a.rs:12–18`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComposerQuote {
@@ -603,7 +602,7 @@ pub struct ComposerQuote {
     /// the caption reads in place of the language (`src/a.rs:12–18 · 7
     /// lines`). The language still names the prompt's fence.
     pub location: Option<SharedString>,
-    /// The person's comment on the quote (harness docs/90 10.1), drawn
+    /// The person's comment on the quote, drawn
     /// under it in their ink.
     pub note: Option<SharedString>,
 }
@@ -622,13 +621,13 @@ impl ComposerQuote {
 /// The rule's alpha on a quote (white 18 % in dark: the foreground at 18 %).
 const QUOTE_RULE_ALPHA: f32 = 0.18;
 
-/// One quote block inside the composer field (docs/43 §0): a 2 px rule at
+/// One quote block inside the composer field: a 2 px rule at
 /// 18 %, padding 1 / 28 / 1 / 12, text 14.3 / 22 muted clamped to 2 lines,
 /// ✕ (20, r 4) top-right "Remove quote". A code quote: mono 12.65 / 20,
 /// 3 lines, then `rust · 2 lines` in faint 12.1 — `src/a.rs:12–18 · 7
 /// lines` for lines quoted from a file or a diff ([`ComposerQuote::caption`]).
 fn composer_quote_block(id: &ElementId, q: &ComposerQuote, p: &aui_tokens::Palette, remove: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static, cx: &App) -> gpui::AnyElement {
-    // Between FG and muted: the `code-ink` token (docs/43 §0).
+    // Between FG and muted: the `code-ink` token.
     let code_ink = p.code_ink;
     let body = match q.caption() {
         Some(caption) => v_flex()
@@ -697,7 +696,7 @@ fn composer_quote_block(id: &ElementId, q: &ComposerQuote, p: &aui_tokens::Palet
         .into_any_element()
 }
 
-/// One attachment chip in the raised composer (D4, docs/41 §2.9):
+/// One attachment chip in the raised composer:
 /// Raised-lit, radius 6, a `line` border, 32 tall. An image leads with its 30 px
 /// thumbnail (radius 5, 1 px in); a file with its glyph and `TYPE · size`
 /// muted; a quote with the edit glyph, its first words and `quote`. While it
@@ -898,7 +897,7 @@ impl RenderOnce for Composer {
             // The kit's own editor padding (8 / 10), less 2 px each side,
             // so the text starts 8 past the `＋`.
             .when(raised, |d| d.mx(px(RAISED_TEXT_PAD_X - KIT_EDITOR_PAD_X)))
-            // Composer text is `t-read` in every composer (docs/83 §2.4).
+            // Composer text is `t-read` in every composer.
             .ui(TextRole::Read, cx)
             .text_color(p.ink)
             .capture_action({
@@ -940,7 +939,7 @@ impl RenderOnce for Composer {
 
         let enabled = self.streaming || self.can_send;
         let send = if raised {
-            // D4 (docs/41 §2.9): the composer's only solid fill. Empty: the
+            // The composer's only solid fill. Empty: the
             // round 28 px button at Floating with a `line` border and a muted
             // arrow. Ready (a draft, an attachment or a queued line): the
             // foreground fill, a frame-coloured arrow, no border. Running: the
@@ -1016,7 +1015,7 @@ impl RenderOnce for Composer {
             menus = rest;
             holder
         };
-        // The quiet row's controls are text with a chevron (docs/83 §5); the
+        // The quiet row's controls are text with a chevron; the
         // docked and card variants keep their bordered chips.
         let style = |c: crate::data::Chip| if raised { c.text_control() } else { c.composer() };
         // The provider chip carries the mark; the model chip carries only the
@@ -1073,7 +1072,7 @@ impl RenderOnce for Composer {
             c = if raised { c.chevron() } else { c.leading(icon(IconName::Brain).size(px(CHIP_GLYPH))) };
             anchored(ComposerChipAnchor::Effort, c.into_any_element())
         });
-        // The new-session row (docs/83 §5): `folder ▾`, then "Own
+        // The new-session row: `folder ▾`, then "Own
         // worktree" — its glyph a check when on, the branch when off, a
         // spinner while the draft moves.
         let new_row = self.new_row.as_ref().filter(|_| raised).map(|row| {
@@ -1136,7 +1135,7 @@ impl RenderOnce for Composer {
         });
 
         if raised {
-            // docs/83 §5: one box — `overlay` fill, a 1 px `line-strong` edge
+            // one box — `overlay` fill, a 1 px `line-strong` edge
             // that turns `accent-ring` while the field holds the keyboard (no
             // glow), radius 10, min 44 — with `＋` inside at the left and send
             // inside at the right; quotes and attachments above the text.
@@ -1264,7 +1263,7 @@ mod tests {
         }
     }
 
-    /// F-181. A test window runs no next-frame callbacks, so the step they
+    /// A test window runs no next-frame callbacks, so the step they
     /// run is called here, after the pasted text has been drawn.
     #[gpui::test]
     fn a_paste_taller_than_the_box_ends_with_its_caret_in_view(cx: &mut TestAppContext) {

@@ -104,18 +104,18 @@ pub(crate) fn named_child(parent: &ElementId, prefix: &str, name: &str) -> Eleme
 
 /// A block that sits *in* a region — a code block, a table, a tool card:
 /// a flat `fill` (one or two steps above the ground) inside a 1 px `line`
-/// hairline, in both themes (docs/83 §1 rule 3: nothing nested casts a
+/// hairline, in both themes ( nothing nested casts a
 /// shadow or carries an inset highlight).
 pub(crate) fn raised_block<E: gpui::Styled>(el: E, p: &aui_tokens::Palette, fill: gpui::Hsla) -> E {
     el.border_1().border_color(p.line).bg(fill)
 }
 
 /// A block *in the transcript* — a tool, question or approval card, a code
-/// block, a table: a flat `fill` with no border and no shadow (docs/83 §5).
+/// block, a table: a flat `fill` with no border and no shadow.
 /// In dark the fill is the object (`surface-2` on the `surface-1` ground).
 /// The light ground is white and §2.2's `surface-2` is `#FAFAFA`, a step
 /// the eye does not read, so light keeps the 1 px `line` hairline
-/// (docs/83 §9, task 2.6). A card that needs the person adds its own
+/// A card that needs the person adds its own
 /// [`crate::transcript::attention_edge`] border on top of this.
 pub(crate) fn flat_block<E: gpui::Styled>(el: E, p: &aui_tokens::Palette, fill: gpui::Hsla) -> E {
     if p.is_dark() { el.bg(fill) } else { el.border_1().border_color(p.line).bg(fill) }

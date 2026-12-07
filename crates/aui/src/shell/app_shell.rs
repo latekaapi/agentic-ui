@@ -1,4 +1,4 @@
-//! The app shell (docs/83 §3, "lines, not layers"): one flat window of
+//! The app shell ("lines, not layers"): one flat window of
 //! columns. The **sidebar column** runs full height on the `sidebar` fill
 //! with a 1 px `line-region` on its right edge; its top row is the chrome
 //! row (the window's lights, the host's toggle at x 84, the mode switch
@@ -10,7 +10,7 @@
 //!
 //! Closing removes the column; the centre grows into the space and nothing
 //! else is drawn — no row, no toggle, and the host hides the window's lights
-//! (owner 2026-10-13, round 7). A 150 ms rest on the window's top edge or
+//! (round 7). A 150 ms rest on the window's top edge or
 //! its left edge peeks the whole sidebar as a floating surface flush with
 //! the window's left, top and bottom: the `sidebar` fill, a 1 px
 //! `line-strong` right edge, the float shadow, rounded at the bottom right,
@@ -21,7 +21,7 @@
 //! everything right of the sidebar column — the whole window with it closed
 //! — while the centre column, header and all, is not drawn.
 //!
-//! Motion (Emil Kowalski's rules, owner 2026-10-13: smooth or none): the
+//! Motion (Emil Kowalski's rules,: smooth or none): the
 //! column opens and closes on an ease-out tween, 260 / 220 ms, the panel
 //! sliding with the column's edge; while it moves, the centre's content is
 //! laid out once at the width it will have at rest and slides with the
@@ -35,14 +35,14 @@ use gpui_kit::base::h_flex;
 
 use super::drag_region::drag_region;
 
-/// Sidebar column width (docs/83 §2.5: 256, resizable 220–360).
+/// Sidebar column width (256, resizable 220–360).
 pub const SIDEBAR_WIDTH: f32 = 256.0;
 /// Right column width in the app.
 pub const RIGHT_WIDTH: f32 = 400.0;
-/// Minimum sidebar width while resizing (docs/83 §2.5).
+/// Minimum sidebar width while resizing.
 /// Clamp every drag move with [`clamp_sidebar_width`].
 pub const SIDEBAR_MIN_WIDTH: f32 = 220.0;
-/// Maximum sidebar width while resizing (docs/83 §2.5).
+/// Maximum sidebar width while resizing.
 pub const SIDEBAR_MAX_WIDTH: f32 = 360.0;
 
 /// Clamps a drag width into the resizable range. The shell clamps its own
@@ -79,7 +79,7 @@ pub fn right_fill_width(window_w: f32, sidebar_w: f32) -> f32 {
 /// actions' from its right.
 const HEADER_PAD_LEFT: f32 = 16.0;
 const HEADER_PAD_RIGHT: f32 = 10.0;
-/// A region divider's thickness (docs/83 §1 rule 2: one 1 px hairline).
+/// A region divider's thickness ( one 1 px hairline).
 const HAIRLINE: f32 = 1.0;
 /// The chrome row: the host's toggle starts here, past the window's lights
 /// (the v2 sidebar's title bar put it at the same x).
@@ -277,7 +277,7 @@ impl AppShell {
     }
 
     /// The centre is a web page (Browse): no header row; the host's native
-    /// page fills the column edge to edge (docs/83 §3).
+    /// page fills the column edge to edge.
     pub fn page_sheet(mut self, on: bool) -> Self {
         self.page_sheet = on;
         self
@@ -480,7 +480,7 @@ impl RenderOnce for AppShell {
             changed = true;
         }
         // A toggle leaves the pointer on the button it just pressed: the peek
-        // waits until the pointer has gone and come back (owner 2026-10-13).
+        // waits until the pointer has gone and come back.
         if shell.sidebar_open != st.open_seen {
             st.open_seen = shell.sidebar_open;
             st.wait_for_leave = !shell.sidebar_open && (st.lead || st.strip);
@@ -583,10 +583,10 @@ impl RenderOnce for AppShell {
         let right_at_rest = if shell.right_open { right_beside } else { px(0.0) };
         let content_w = (win_w - left_at_rest - right_at_rest).max(px(0.0));
 
-        // Region dividers (docs/83 §1 rule 2): one 1 px `line-region`.
+        // Region dividers: one 1 px `line-region`.
         let hairline = px(HAIRLINE);
         // A header's foot: the line over the last pixel of the 44 px row
-        // (docs/83 §2.5: 44 incl. its line), so every column's line sits at
+        // (44 incl. its line), so every column's line sits at
         // the same y and every row's content stays centred on the lights.
         let header_line = |left: Pixels, w: Option<Pixels>| {
             let line = div().absolute().top(row_h - hairline).h(hairline).left(left).bg(p.line_region);
@@ -617,7 +617,7 @@ impl RenderOnce for AppShell {
         // The centre column on the ground, its content at the resting
         // width. A work column carries its 44 px header (title at 16, the
         // actions at the right) ending in its line, in every sidebar state
-        // (owner 2026-10-14: "bring back the title and the icons as seen when
+        // ("bring back the title and the icons as seen when
         // sidebar is expanded"), and its content starts under it. A page
         // column (Browse) has no header: the page is the column, edge to
         // edge.
@@ -697,7 +697,7 @@ impl RenderOnce for AppShell {
         let rects: std::rc::Rc<std::cell::RefCell<OverlayRects>> = Default::default();
         let hover_zones: std::rc::Rc<std::cell::RefCell<Vec<gpui::Bounds<Pixels>>>> = Default::default();
 
-        // The peek: closed, nothing is drawn (owner 2026-10-13: not even the
+        // The peek: closed, nothing is drawn (not even the
         // lights); a rest on the window's top edge or its left edge brings
         // the sidebar as a floating surface, its own row riding in with it.
         let mut peek_k: f32 = 0.0;
@@ -706,7 +706,7 @@ impl RenderOnce for AppShell {
                 let k = open_close((id.clone(), "peek"), peeking, SpringKind::Moderate, aui_motion::durations::MODERATE_EXIT, window, cx);
                 peek_k = k;
                 // The peek's sources: the window's top-left corner at the row's
-                // size (owner 2026-10-13: the 6 px band alone needed the pointer
+                // size (the 6 px band alone needed the pointer
                 // "all the way to the top corner"), the top band across the
                 // window and the left strip down it.
                 let corner = div().absolute().left(px(0.0)).top(px(0.0)).w(rest).h(row_h);
@@ -735,7 +735,7 @@ impl RenderOnce for AppShell {
                     // rounded at the bottom right because it floats; its rows
                     // start under its row and that row's line. Its
                     // `line-strong` right edge and the float shadow are what
-                    // lift it off the centre (docs/83 §3).
+                    // lift it off the centre.
                     let travel = rest * 1.08;
                     root = root.child(
                         div()
@@ -749,7 +749,7 @@ impl RenderOnce for AppShell {
                             .overflow_hidden()
                             .bg(p.sidebar)
                             // It floats: a `line-strong` right edge and the
-                            // one float shadow (docs/83 §2.3, §3).
+                            // one float shadow.
                             .border_r_1()
                             .border_color(p.line_strong)
                             .shadow(p.floating_shadow())
@@ -798,7 +798,7 @@ impl RenderOnce for AppShell {
             // The drag region wraps a row with a real box: around an absolutely
             // placed row it had no height, so a press or a double-click on the
             // row's empty ground never reached it and the window could not be
-            // moved or zoomed from it (owner 2026-10-13).
+            // moved or zoomed from it.
             let inner = div().relative().w(rest).h(row_h).child(switch).child(lead);
             let inner = if shell.draggable { drag_region((id.clone(), "row-drag")).child(inner).into_any_element() } else { inner.into_any_element() };
             root = root.child(div().absolute().top(px(0.0)).left(row_left).w(rest).h(row_h).child(inner));

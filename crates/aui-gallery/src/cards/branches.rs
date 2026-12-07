@@ -1,5 +1,4 @@
-//! Branch from here (harness docs/85 16.3, rule 30: the mock before the
-//! build): a user message with two branches started at it — the count at
+//! A user message with two branches started at it — the count at
 //! rest under the bubble, and the rail's Branch button beside Edit and Copy
 //! (shown on hover; drawn here as the app would).
 

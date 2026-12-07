@@ -1,4 +1,4 @@
-//! `shell/v3`: the v3 shell (canvas "Baaz v3" v9, harness docs/31 §9; chrome
+//! `shell/v3`: the v3 shell (canvas "Baaz v3" v9, harness; chrome
 //! revised 2026-10-12) as a window the owner can drive — Sessions and
 //! Browse, sidebar open and closed, the pill, the peek. The lights, the
 //! toggle and the switch never move: click the toggle to close and open;

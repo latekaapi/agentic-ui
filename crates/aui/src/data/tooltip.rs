@@ -1,4 +1,4 @@
-//! The tooltip: a small floating surface (docs/83 §7) — the `overlay` fill,
+//! The tooltip: a small floating surface — the `overlay` fill,
 //! a 1 px `line-strong` edge, radius 6 (token `r-6`) and the one float
 //! shadow — with the caption role in the foreground, 8 px across and 4 px
 //! down. It fades in over the fast tier (80 ms) after a 200 ms hover delay.

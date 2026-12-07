@@ -1,5 +1,4 @@
-//! Turn states: what a turn in progress shows at its edges (harness docs/90
-//! 11.3, 11.4, 11.9). A reply whose bold run has not closed yet; a call that
+//! Turn states: what a turn in progress shows at its edges. A reply whose bold run has not closed yet; a call that
 //! waits on the person; a heredoc on one line in a row and in a closed card;
 //! the rows a skipped and a stopped question leave.
 

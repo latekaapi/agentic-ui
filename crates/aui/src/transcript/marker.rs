@@ -1,4 +1,4 @@
-//! Marker rows inside the transcript (D4, docs/41 §2.8) — session started,
+//! Marker rows inside the transcript — session started,
 //! context compacted, permission mode changed, handed off. One centred
 //! caption line in muted between two 7 % rules, 10 above and below, gap 10;
 //! a 12 px glyph; a hand-off leads with both provider marks (14) and an
@@ -152,7 +152,7 @@ mod tests {
         }
     }
 
-    /// docs/90 10.8 (F-156): a long title gives way to the link, which
+    /// a long title gives way to the link, which
     /// stands whole inside the column.
     #[gpui::test]
     fn a_long_title_never_cuts_the_link(cx: &mut TestAppContext) {

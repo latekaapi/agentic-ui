@@ -1,4 +1,4 @@
-//! Card · Find marks (docs/82 7.5). A message with its matches for "patch"
+//! Card · Find marks. A message with its matches for "patch"
 //! painted the way a transcript find paints them: every match in the find tint
 //! (`warning-soft`), the current one ("2 of N") stronger, in prose, in a list
 //! and inside a fenced block. The marks come from the library's own

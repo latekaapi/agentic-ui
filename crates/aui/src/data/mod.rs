@@ -3,7 +3,7 @@
 //! the context-window meter. Each helper is named for its purpose; none is
 //! reused across unrelated components.
 //!
-//! The flat primitives of docs/83 live here too, by kind: the static
+//! The flat primitives of live here too, by kind: the static
 //! containers ([`card`], [`section`], [`settings_row`], [`banner`]), the
 //! input frame ([`field`] / [`field_frame`]) and the form controls
 //! ([`switch`], [`checkbox`], [`segmented`], [`tabs`]). The pointable list

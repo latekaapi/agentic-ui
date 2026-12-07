@@ -39,7 +39,7 @@ pub fn collapse(id: impl Into<ElementId>, open: bool, child: AnyElement, window:
     (Reveal::new((id, "reveal"), progress, child), progress)
 }
 
-/// One fold's motion as the D4 spec draws it (docs/41 §3): the height opens
+/// One fold's motion as the D4 spec draws it: the height opens
 /// on `spring.moderate` (bounce 0) and closes on a 0.12 s exit tween; the
 /// body fades in over 80 ms, 80 ms after the height starts, and out in
 /// 60 ms. Returns the reveal, the height progress (0..=1, for the chevron's

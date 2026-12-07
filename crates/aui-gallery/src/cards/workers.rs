@@ -1,5 +1,4 @@
-//! Orchestration's surfaces (harness docs/85 14.9), the mock before the
-//! build (rule 30): the Workers block pinned at the foot of the lead's
+//! The Workers block pinned at the foot of the lead's
 //! transcript (open, then folded once every worker settled), a worker open
 //! beside its lead with a composer, and the per-criterion summary card.
 

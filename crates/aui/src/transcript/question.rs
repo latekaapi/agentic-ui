@@ -1,4 +1,4 @@
-//! The question card (D4, docs/41 §2.6): a structured question with radio
+//! The question card: a structured question with radio
 //! or checkbox options, an optional "Other" input and a footer of only the
 //! provider's choices — or, for several questions, one card stepping through
 //! them as a wizard — plus the quiet row it collapses to once answered.
@@ -99,7 +99,7 @@ pub struct QuestionCard {
     on_back: Option<ClickHandler>,
 }
 
-/// Where a several-question request is (docs/41 §2.6, the owner's wizard,
+/// Where a several-question request is (the owner's wizard,
 /// 2026-10-13): one card, one question at a time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wizard {
@@ -640,7 +640,7 @@ pub fn settled_question_text(header: &str, prompt: &str) -> Option<SharedString>
     }
 }
 
-/// The quiet row a settled question leaves (docs/41 §2.4): `✓ Answered
+/// The quiet row a settled question leaves: `✓ Answered
 /// <pick as inline code>`, `✓ Clarified <text>`; a non-answer reads what
 /// it was with a muted ✕. Not clickable.
 pub fn answered_row(id: impl Into<ElementId>, chips: Vec<SharedString>) -> AnsweredRow {
@@ -656,7 +656,7 @@ impl AnsweredRow {
 
     /// What was asked (see [`settled_question_text`]): drawn as the row's
     /// first line, muted and cut with an ellipsis, with the outcome and
-    /// the answer on the line under it (owner 2026-10-31: "show the
+    /// the answer on the line under it ("show the
     /// question as well as the answer"). The full text is the row's
     /// accessible name.
     pub fn question(mut self, question: Option<SharedString>) -> Self {

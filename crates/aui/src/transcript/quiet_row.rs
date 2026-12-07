@@ -1,6 +1,6 @@
-//! The quiet row (D4, docs/41 §2.4): a transcript line that only reports —
+//! The quiet row: a transcript line that only reports —
 //! "Worked for…", "Thought for…", a resolved approval or answer, a loaded
-//! skill, the live activity line. It carries no surface (docs/83 §5): 32 px,
+//! skill, the live activity line. It carries no surface: 32 px,
 //! padded 8 at the sides and bleeding 8 px outside the measure so its text
 //! sits on the measure's edge, gap 8, `t-body` muted. A row that toggles
 //! wears a 12 px chevron **after** its label (the reference's shape) and,
@@ -105,8 +105,7 @@ impl RenderOnce for QuietRow {
         let id = self.id.clone();
         let row_id: ElementId = (id.clone(), "row").into();
         let toggles = self.on_toggle.is_some();
-        // A toggling row lifts its ink on hover and draws no fill (docs/83
-        // §5: "no background"); the chevron inherits that ink.
+        // A toggling row lifts its ink on hover and draws no fill ("no background"); the chevron inherits that ink.
         let paint = StatePaint::new().tint(false).ink(p.fg_muted, p.ink).disabled(!toggles).pressable(false);
 
         let fade = collapse_fluid_opacity((id.clone(), "body"), self.open, window, cx);

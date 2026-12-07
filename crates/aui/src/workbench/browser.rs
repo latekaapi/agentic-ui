@@ -214,6 +214,6 @@ pub enum AnnotatorAction {
     Send,
     /// Select the annotation at this position in the list. The Page's
     /// notes tray sends it from a row click: the page scrolls to the pin
-    /// and its note opens on the element's measured box (docs/90 8.6).
+    /// and its note opens on the element's measured box.
     Select(usize),
 }

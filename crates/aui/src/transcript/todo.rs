@@ -1,4 +1,4 @@
-//! The tasks card (D4, docs/41 §2.7): the agent's task list as a
+//! The tasks card: the agent's task list as a
 //! collapsible card with a 3 px progress bar and one 30 px row per task.
 
 use aui_motion::{spring, spring_phase, SpringKind};
@@ -72,7 +72,7 @@ fn elapsed_label(ms: u64) -> String {
     format!("{}:{:02}", total / 60, total % 60)
 }
 
-/// The 15 px mark (docs/41 §2.7): pending a 1.5 muted ring; running a
+/// The 15 px mark: pending a 1.5 muted ring; running a
 /// 1.5 foreground ring with a 6 px foreground dot; done the success fill with
 /// a frame-coloured tick, cross-fading in on the fast spring. Nothing pulses.
 fn todo_mark(id: ElementId, state: TodoState, p: &Palette, window: &mut Window, cx: &mut App) -> impl IntoElement {

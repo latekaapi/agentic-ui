@@ -1,6 +1,6 @@
-//! Overlay · Add an MCP server (harness docs/90 4.6, concept 4). The host's
+//! Overlay · Add an MCP server. The host's
 //! sheet on Settings › MCP, mocked from the library's own parts before the
-//! app builds it (rule 30): the modal panel, labelled fields with a hint
+//! app builds it: the modal panel, labelled fields with a hint
 //! under each, the segmented choice between a command and a URL, the line
 //! that says where the values go, and Cancel / Add server. Static, like the
 //! modal panel card: the app owns the field states and the save.

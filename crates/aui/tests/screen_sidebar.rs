@@ -87,12 +87,12 @@ fn sessions_mode_labels_every_interactive_element(cx: &mut TestAppContext) {
             "Settings",
         ],
     );
-    // docs/83 §4: Automations is gone until the feature exists.
+    // Automations is gone until the feature exists.
     assert!(!has(&labels, "Automations"), "{labels:?}");
     assert!(labels.iter().all(|l| !l.is_empty()), "unlabelled control: {labels:?}");
 }
 
-/// docs/83 §4: the trailing slot carries each state the sample holds — a
+/// the trailing slot carries each state the sample holds — a
 /// spinner (running), the amber dot (needs you), the accent dot (finished,
 /// unread), the danger dot (failed) — each with its spoken name.
 #[gpui::test]
@@ -102,7 +102,7 @@ fn the_trailing_slot_names_each_state(cx: &mut TestAppContext) {
     assert_has(&labels, &["Running", "Needs you", "Unread", "Failed"]);
 }
 
-/// Task 3.2: a closed project header carries its strongest session state
+/// A closed project header carries its strongest session state
 /// in the same slot a row uses — "Needs you" from a waiting session it
 /// hides, "Unread" from an unread one — and an open header carries none
 /// (its rows say it themselves).
@@ -122,7 +122,7 @@ fn a_closed_project_header_names_its_strongest_state(cx: &mut TestAppContext) {
     assert!(!has(&labels, "Failed"), "an open header leaves its state to its rows: {labels:?}");
 }
 
-/// Task 3.4: a nav row that is an active filter says so to assistive
+/// A nav row that is an active filter says so to assistive
 /// tech; an inactive one reads its plain label.
 #[gpui::test]
 fn an_active_filter_row_says_it_is_on(cx: &mut TestAppContext) {
@@ -218,7 +218,7 @@ fn rename_replaces_the_open_label_with_a_rename_label(cx: &mut TestAppContext) {
     assert!(!has(&labels, "Open session Token ladder audit"), "{labels:?}");
 }
 
-/// docs/83 §4: under the pointer the slot is the `⋯` menu (the age beside
+/// under the pointer the slot is the `⋯` menu (the age beside
 /// it), never the three loose buttons it used to stand in for. Since the
 /// 27 Nov round (c20cf81) the tray stands *over* the row's state mark on
 /// the row's own fill instead of replacing it: the mark keeps its place, so
@@ -587,9 +587,9 @@ fn view_options_menu_wording(cx: &mut TestAppContext) {
         &labels,
         &["Show archived", "Search all projects", "Clear empty sessions", "Group by", "Sort by"],
     );
-    // Hide folded into Archive (docs/82 8.9): no "Show hidden" row.
+    // Hide folded into Archive: no "Show hidden" row.
     assert!(!labels.iter().any(|l| l == "Show hidden"), "no Show hidden row: {labels:?}");
-    // Rule 13: a row that does nothing ("Show PR status — Soon") is gone;
+    // A row that does nothing ("Show PR status — Soon") is gone;
     // the rows show a pull request's state on their own.
     assert!(!labels.iter().any(|l| l == "Show PR status"), "no dead PR row: {labels:?}");
 }
@@ -641,7 +641,7 @@ pub fn sample_model() -> SidebarModel {
         ])
         .trailing("design-v2");
     // Closed, with a session waiting inside: the header carries the
-    // strongest state of what it hides (task 3.2).
+    // strongest state of what it hides.
     let quiz = ProjectGroup::new("quiz", "quiz", "2").state(AgentState::Waiting);
     SidebarModel {
         mode: Mode::Sessions,

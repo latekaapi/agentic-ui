@@ -5,7 +5,7 @@
 //! pickers all build their rows here, so one change reaches every menu.
 //!
 //! - **Panel:** [`menu_panel`] — `overlay`, 1 px `line-strong`, radius 10,
-//!   the one float shadow, 4 px padding (docs/83 §7); `Role::Menu` and its
+//!   the one float shadow, 4 px padding; `Role::Menu` and its
 //!   accessible name.
 //! - **Rows:** [`MENU_ROW_H`] (28) tall, radius `R_MENU_ROW` (6), an
 //!   optional 16 px icon on its own axis, labels muted at rest and lit to
@@ -148,7 +148,7 @@ impl DropdownItem {
     }
 
     /// A toggle that is on: foreground ink and the check mark at the right, at
-    /// regular weight (docs/83 §1 rule 6: no bold in chrome).
+    /// regular weight ( no bold in chrome).
     pub(crate) fn checked(mut self, on: bool) -> Self {
         self.checked = on;
         self
@@ -312,7 +312,7 @@ impl Dropdown {
     }
 
     /// The rows' side padding; the density's `item_px` when unset. The
-    /// composer's pickers and caret menus use 10 (docs/41 §2.9–2.10).
+    /// composer's pickers and caret menus use 10 (2.10).
     pub(crate) fn row_padding(mut self, padding: impl Into<Pixels>) -> Self {
         self.row_px = Some(padding.into());
         self
@@ -381,7 +381,7 @@ impl Dropdown {
 }
 
 /// The separator: 1 px `line-strong`, inset 8 from the panel's sides (the
-/// panel's 4 px padding plus 4), 4 px above and below (docs/83 §7).
+/// panel's 4 px padding plus 4), 4 px above and below.
 pub fn dropdown_separator(cx: &App) -> AnyElement {
     let metrics = cx.aui().metrics;
     div()
@@ -503,7 +503,7 @@ fn row_body(item: DropdownItem, lit: bool, row_px: Option<Pixels>, cx: &App) -> 
     body = match item.trailing {
         DropdownTrailing::None => body,
         DropdownTrailing::Value(text) => body.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(text)),
-        // Shortcut hints: `t-micro` in `ink-4`, right-aligned (docs/83 §7).
+        // Shortcut hints: `t-micro` in `ink-4`, right-aligned.
         DropdownTrailing::Keys(keys) => body.child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(keys)),
         // The library has no right chevron glyph: the menus' "›" (Caption).
         DropdownTrailing::Submenu(value) => {

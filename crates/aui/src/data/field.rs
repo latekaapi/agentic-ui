@@ -1,4 +1,4 @@
-//! The text field's frame — the one input look (docs/83 §7): `surface-4`
+//! The text field's frame — the one input look: `surface-4`
 //! fill, a 1 px `line-strong` edge that turns `accent-ring` while the field
 //! holds the keyboard, radius 8, at least 32 tall. No glow, no tween: the
 //! edge is the whole focus treatment.
@@ -14,7 +14,7 @@ use gpui_kit::base::input::{InputBaseState, InputModeKind};
 
 use crate::interact::R_ITEM;
 
-/// The field's minimum height (docs/83 §7: 32, token `field-h`). A
+/// The field's minimum height (32, token `field-h`). A
 /// multi-line field grows.
 pub(crate) const FIELD_H: f32 = aui_tokens::scale::FIELD_H;
 /// The text's inset from the edge.
@@ -56,7 +56,7 @@ mod tests {
     use super::*;
 
     /// The edge is `line-strong` at rest and `accent-ring` with the
-    /// keyboard (docs/83 §7) — never the old tweened foreground hairline.
+    /// keyboard — never the old tweened foreground hairline.
     type Edges = (Option<gpui::Hsla>, Option<gpui::Hsla>);
     struct Probe(std::rc::Rc<std::cell::Cell<Option<Edges>>>);
 

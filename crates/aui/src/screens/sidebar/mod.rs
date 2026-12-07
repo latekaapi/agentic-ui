@@ -1,5 +1,5 @@
 //! The Baaz sidebar on the v2 tokens, built to the approved mock
-//! (`harness/docs/30-sidebar-spec`, the "Baaz sidebar v2" canvas).
+//! (`harness/`, the "Baaz sidebar v2" canvas).
 //!
 //! [`SidebarModel`] is plain data in, [`SidebarIntent`]s are intents out:
 //! the screen owns no entities and no session state beyond what the caller

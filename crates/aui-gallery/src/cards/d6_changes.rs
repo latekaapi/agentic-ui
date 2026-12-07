@@ -1,4 +1,4 @@
-//! D6 · Changes, commit and PR (docs/43 §2.6; canvas v49 `D6Changes`,
+//! Changes, commit and PR (canvas v49 `D6Changes`,
 //! `D6StatesChanges`, `D6PRForm`). The first screen is live: click a row to
 //! fold its diff open on D4's motion, click "24 unchanged lines" to expand it.
 

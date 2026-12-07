@@ -420,7 +420,7 @@ pub fn build_import_preview(_window: &mut Window, _cx: &mut App) -> AnyElement {
     .into_any_element()
 }
 
-/// `skills/catalog` (harness docs/85 16.2, docs/90 4.5): one row per skill
+/// `skills/catalog`: one row per skill
 /// across providers, every provider on every row — its own switch,
 /// "pasted" for a provider that loads no skill folder, "not seen" with the
 /// reason under the description, "built in" for a provider's own skill.

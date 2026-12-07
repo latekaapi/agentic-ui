@@ -108,7 +108,7 @@ fn provider_display_names_are_human_readable() {
 }
 
 /// A mark the host hangs on another agent prints the host's name for it,
-/// never the icon set's (docs/82 5.9: an ACP agent wears the neutral block
+/// never the icon set's (an ACP agent wears the neutral block
 /// the table calls "Cursor", and its chip read "Cursor"). The chip, the
 /// connect rows, the default picker and the hand-off cards all print
 /// [`provider_display_name`], so naming the mark names it everywhere.

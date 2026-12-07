@@ -1,7 +1,7 @@
 //! Card 13: inline banners.
 //!
 //! A banner is one line of the transcript or the pane: an icon on the left,
-//! the message, one xs button on the right. docs/83 §5: 36 px, `t-body`,
+//! the message, one xs button on the right. 36 px, `t-body`,
 //! radius 10, no border; info and success sit on `surface-2`, and only the
 //! states that need the person are tinted — waiting (warning-soft) and error
 //! (danger-soft).
@@ -16,7 +16,7 @@ use gpui_kit::base::{h_flex, v_flex};
 use crate::data::{button, status_dot, ButtonSize, Button};
 
 /// `.ban{gap:10px;padding:8px 10px 8px 12px}`: with `t-body`'s 20 px line
-/// the one-line banner is 36 (docs/83 §5).
+/// the one-line banner is 36.
 const BANNER_GAP: f32 = 10.0;
 const BANNER_PAD_Y: f32 = 8.0;
 const BANNER_PAD_LEFT: f32 = 12.0;

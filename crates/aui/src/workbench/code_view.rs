@@ -1,4 +1,4 @@
-//! The file preview's code view (D6, docs/43 §2.5; canvas `D6Preview`,
+//! The file preview's code view (D6; canvas `D6Preview`,
 //! `D6StatesFiles` "Preview · code, revealed"). On the sheet, no card: rows
 //! 48 / 1fr with a 12 gap and 12 at the right, padding-top 12; the gutter in
 //! faint mono 12.1 right-aligned; the code in mono 12.65 / 20; the
@@ -6,7 +6,7 @@
 //! white 7 % (black 5 % in light) full width, numbers in the foreground, and
 //! lands with the band three lines from the top.
 //!
-//! Long lines soft-wrap by default, as editors do (owner 2026-10-31: "some
+//! Long lines soft-wrap by default, as editors do ("some
 //! max width and some wrapping"): at the view's own width, breaking after a
 //! space or punctuation where it can (VS Code's break characters), else
 //! mid-word. A continuation row sits under its line's own indentation, its
@@ -14,8 +14,7 @@
 //! every row of a banded line. [`CodeView::soft_wrap`]`(false)` is the old
 //! behaviour: one row per line, the list scrolling sideways.
 //!
-//! Lines select when the host asks ([`CodeView::on_select_lines`], docs/82
-//! 7.1; see [`super::line_select`]): every row of a selected line takes the
+//! Lines select when the host asks ([`CodeView::on_select_lines`]; see [`super::line_select`]): every row of a selected line takes the
 //! selection tint, and the host hangs the quote bar over them.
 //!
 //! Every file is a virtual list: only the visible rows are built. The host
@@ -226,7 +225,7 @@ impl CodeView {
         self
     }
 
-    /// The selected lines (docs/82 7.1): file lines, 0-based, end
+    /// The selected lines: file lines, 0-based, end
     /// exclusive. Every row of a wrapped line takes the tint.
     pub fn selected(mut self, range: Option<Range<usize>>) -> Self {
         self.selected = range;
@@ -479,7 +478,7 @@ impl RenderOnce for CodeView {
 }
 
 
-/// The file preview's Markdown (docs/43 §2.5): it reads like an answer —
+/// The file preview's Markdown: it reads like an answer —
 /// the transcript's renderer at the answer's scale (body 16 / 26, h1 24 / 32,
 /// h2 20 / 28 with 28 above and 10 below, code blocks Raised), inline code on
 /// the 9 % overlay, padded 16 / 20 / 24 on the sheet. Not the white page.
@@ -500,7 +499,7 @@ pub struct DocumentHost {
     pub on_link: Option<crate::transcript::LinkHandler>,
 }
 
-/// [`markdown_view`] that selects (harness docs/90 10.1, F-039): a drag,
+/// [`markdown_view`] that selects: a drag,
 /// double or triple click over its text reports [`SpanEvent`](crate::transcript::SpanEvent)s for the
 /// host's [`SpanSession`](crate::transcript::SpanSession), and `selection`
 /// paints. The host turns a held span into its words with
@@ -545,7 +544,7 @@ fn markdown_view_with(
     div().w_full().pt(px(16.0)).px(px(20.0)).pb(px(24.0)).child(md)
 }
 
-/// The preview's loading body (docs/43 §2.5): the gutter and line bars at the
+/// The preview's loading body: the gutter and line bars at the
 /// selected overlay, on the code view's grid; no spinner.
 pub fn code_skeleton(widths: &[f32], cx: &App) -> gpui::Div {
     let sel = cx.aui().colors.selected_overlay();
@@ -641,7 +640,7 @@ mod tests {
         assert_eq!(reveal_top_row(&(40..41), 20), 19);
     }
 
-    /// harness docs/90 10.1 (F-039): the rendered preview selects. A drag
+    /// harness the rendered preview selects. A drag
     /// across a paragraph reports span events the host folds into a held
     /// selection, whose words and source lines read back; the plain view
     /// reports nothing.

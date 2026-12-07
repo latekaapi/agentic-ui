@@ -1,4 +1,4 @@
-//! Quote lines from the pane (docs/82 7.1): line selection in the Changes
+//! Quote lines from the pane: line selection in the Changes
 //! diff and the file preview, the selection bar hung over the selected
 //! lines (level with them, at their end: never over a line that is not
 //! selected), the composer's quote carrying the path and line range, and the
@@ -174,7 +174,7 @@ struct MdSample {
     held: Option<aui::transcript::MessageSelection>,
 }
 
-/// Comment on a rendered Markdown file (harness docs/90 10.1, F-039): words
+/// Comment on a rendered Markdown file: words
 /// selected in the rendered preview get Quote and Comment over the preview's
 /// foot; Comment opens the Page note's popover; a saved comment waits above
 /// the composer as the quote chip with the note under it, and the sent

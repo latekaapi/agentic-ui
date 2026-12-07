@@ -1,4 +1,4 @@
-//! The approval card (D4, docs/41 §2.6) and its resolved rows.
+//! The approval card and its resolved rows.
 //!
 //! Pending is the only marked state: Raised, radius 8, its `line` border in
 //! the warning colour at 70 %. A 26 px tile with the terminal glyph, the
@@ -6,7 +6,7 @@
 //! a spacer, **Deny** and **Always allow** as text controls and **Allow** as
 //! the one primary. Once answered the card goes quiet: a surface-less row
 //! with the status glyph, the verdict, the command in mono and the result
-//! faint (docs/41 §2.4).
+//! faint.
 //!
 //! # Server-minted choices, stages and feedback
 //!
@@ -316,7 +316,7 @@ impl ApprovalCard {
     /// "Always allow in this workspace: echo ...") is one quiet mono line
     /// under the buttons, cut with an ellipsis where it runs out of room —
     /// never inside its button: there it made the row wrap at Large text,
-    /// and Deny landed on a line of its own (docs/82 5.9). The row of
+    /// and Deny landed on a line of its own. The row of
     /// buttons still wraps rather than clipping one, at a width too narrow
     /// for its labels alone.
     fn choices_row(self, id: ElementId, cx: &mut App) -> impl IntoElement {
@@ -677,7 +677,7 @@ fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Win
 
 /// The verdict a person's own allow settles under: "Allowed once", or
 /// "Allowed for this session" when they pressed a for-this-session choice
-/// (docs/90 2.6: that press used to read "Allowed once", which promised the
+/// (that press used to read "Allowed once", which promised the
 /// next like command would ask again).
 fn allowed_verdict(state: &ApprovalState) -> &'static str {
     match state {
@@ -696,7 +696,7 @@ fn allowed_tail(kind: ApprovalBodyKind, exit_code: i32, duration_ms: u64) -> Str
 }
 
 impl ApprovalCard {
-    /// The quiet row an answered request leaves (docs/41 §2.4): the status
+    /// The quiet row an answered request leaves: the status
     /// glyph, the verdict, the command in mono, the result faint. Not
     /// clickable.
     fn resolved_row(self, cx: &mut App) -> impl IntoElement {

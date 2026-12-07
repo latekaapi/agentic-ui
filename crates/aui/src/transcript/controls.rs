@@ -1,4 +1,4 @@
-//! The three controls the D4 cards use (docs/41 §2.6–2.7): a **text**
+//! The three controls the D4 cards use (2.7): a **text**
 //! control (28 px, radius 6, muted → foreground on hover), a **secondary**
 //! one (Raised-lit with a `line` border) and the one **primary** (the foreground
 //! fill, frame-coloured text, 600). And the faint mono key hints that open a

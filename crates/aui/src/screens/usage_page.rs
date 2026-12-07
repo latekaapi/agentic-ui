@@ -1,10 +1,10 @@
-//! Settings › Usage (harness docs/85 16.1, W7): one page for what the
-//! agents cost. At the top each provider's limits — its plan, a bar per
+//! Settings › Usage shows agent costs. At the top are each provider's
+//! limits, including its plan and a bar per
 //! window with when it resets ([`usage_card`]); below, tokens, cache % and
 //! cost from Baaz's own ledger over 7, 30 or 90 days, split by day, model,
 //! project or provider. Built from the Settings parts (`section`,
 //! `settings_row`, `segmented`) and the account menu's usage card, so it
-//! reads like the pages beside it (docs/83: flat, hairlines, no new chrome).
+//! reads like the pages beside it (flat, hairlines, no new chrome).
 
 use std::rc::Rc;
 
@@ -27,8 +27,7 @@ pub struct UsageLimits {
     pub windows: Vec<UsageWindow>,
     /// When the numbers were read (`2m ago`; the card says "as of").
     pub as_of: Option<SharedString>,
-    /// Why there are no windows, when there are none (harness docs/90
-    /// 9.5): the card says it in place of "Not reported yet".
+    /// Why there are no windows, when there are none: the card says it in place of "Not reported yet".
     pub note: Option<SharedString>,
 }
 

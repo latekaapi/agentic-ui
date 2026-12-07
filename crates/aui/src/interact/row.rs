@@ -1,5 +1,5 @@
 //! [`Row`]: the one list row. [`list_row`] is the flat list row of
-//! docs/83 (32 tall, 10 px inner padding, radius 8, paints its own hover,
+//!  (32 tall, 10 px inner padding, radius 8, paints its own hover,
 //! press and selection with the one model); [`row`] is the same row on the
 //! older size ladder, unpainted, for hosts whose list paints the rows
 //! ([`RowList`](super::RowList)).
@@ -64,7 +64,7 @@ pub fn row(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Row {
     }
 }
 
-/// The flat list row (docs/83 §2.5, §4): 32 tall (`Metrics::control`), 10 px
+/// The flat list row: 32 tall (`Metrics::control`), 10 px
 /// inner padding (`ROW_PAD_X`), radius 8 ([`R_ITEM`]), an optional leading
 /// element and a trailing slot; hover / press / selected from the one model.
 /// Its accessible name is its title; with a click handler it is a button,

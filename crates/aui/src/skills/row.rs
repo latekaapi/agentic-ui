@@ -128,7 +128,7 @@ pub enum SkillRowIntent {
 type RowHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type ModeHandler = Rc<dyn Fn(&SharedString, SkillMode, &mut Window, &mut App)>;
 
-/// The skill row, on the Settings row pattern (docs/83 §7): the name in
+/// The skill row, on the Settings row pattern: the name in
 /// Body with its chips over a one-line Caption description in `fg-muted`,
 /// 16 px vertical padding; at the right the startup tokens (mono `ink-4`,
 /// the one mono thing in the row), the mode chip and the switch. Selection
@@ -297,7 +297,7 @@ impl RenderOnce for SkillRow {
         // fully visible while the left block wraps or clips.
         row = row.child(div().flex_none().child(toggle));
 
-        // Selection is the `ov-selected` fill, no box (docs/83 §1 rule 3);
+        // Selection is the `ov-selected` fill, no box;
         // hover is the one model.
         row = row.paint_states(StatePaint::new().pressable(false).selected(model.selected), &p);
         if !model.on || model.dimmed {

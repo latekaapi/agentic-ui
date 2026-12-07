@@ -88,7 +88,7 @@ impl RenderOnce for QueueRow {
                 }
             }
         };
-        // D4 (docs/41 §2.8): Raised-lit, radius 6, a `line` border, 32 px, padded
+        // Raised-lit, radius 6, a `line` border, 32 px, padded
         // 0 / 6 / 0 / 10: a 16 px `queued` cap, the text in caption, ✕.
         h_flex()
             .id(id.clone())

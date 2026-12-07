@@ -1,9 +1,9 @@
 //! Screens v2 · sidebar. Six cards that mirror the approved mock's boards
-//! one to one (`harness/docs/30-sidebar-spec`): the populated window, the
+//! one to one (`harness/`): the populated window, the
 //! five states, the Browse window, the new tab, collapsed + peek, and the
 //! compact density. Same sample data, same sizes, so a capture and the
 //! mock PNG diff pixel for pixel. Later cards show what the mock did not
-//! have: the Browse menus' offers (docs/82 8.3), the mode context (8.4)
+//! have: the Browse menus' offers, the mode context (8.4)
 //! and the session row menu (8.5).
 //!
 //! Every card honours `AUI_GALLERY_STEPS` (comma separated): `hover:<id>`
@@ -280,7 +280,7 @@ pub fn build_states(_window: &mut Window, cx: &mut App) -> AnyElement {
     row.into_any_element()
 }
 
-/// `screens/sidebar-mode-context` (docs/82 8.4): switching modes keeps the
+/// `screens/sidebar-mode-context`: switching modes keeps the
 /// person's place. Browse's footer says "Needs you" with its count and the
 /// session Sessions stood on (with its state mark); in Sessions a row that
 /// owns pages says "N pages" in its empty slot at rest, and beside its `⋯`
@@ -324,7 +324,7 @@ pub fn build_mode_context(_window: &mut Window, cx: &mut App) -> AnyElement {
     row.into_any_element()
 }
 
-/// `screens/sidebar-row-menu` (docs/82 8.5): a session row's one menu.
+/// `screens/sidebar-row-menu`: a session row's one menu.
 /// Left: its `⋯` on a live row with every row the host can offer (Fork,
 /// Continue in…, Move to project, Reveal folder, Delete…). Middle: the
 /// same menu opened by a right-click, at the pointer, on a row whose
@@ -555,7 +555,7 @@ pub fn build_compact(window: &mut Window, cx: &mut App) -> AnyElement {
     v_flex().child(sidebar_column("screens-sidebar-compact", model, SIDEBAR_W, COLUMN_H)).into_any_element()
 }
 
-/// `workers/sidebar` (harness docs/85 14.9): a lead session with its three
+/// `workers/sidebar`: a lead session with its three
 /// workers nested under it, each with its own live state — one working,
 /// one waiting on the person, one passed — in the populated window.
 pub fn build_workers(_window: &mut Window, cx: &mut App) -> AnyElement {

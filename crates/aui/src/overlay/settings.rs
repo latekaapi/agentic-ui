@@ -1,6 +1,6 @@
 //! The settings data the app's own Settings page draws from: sections, rows
 //! and the shortcut edits a row reports. The modal settings dialog that once
-//! rendered these was deleted in docs/82 1.3 — Baaz draws its own page
+//! rendered these was deleted in — Baaz draws its own page
 //! (`baaz/src/settings.rs`) — so only the data stays here.
 
 use gpui::SharedString;

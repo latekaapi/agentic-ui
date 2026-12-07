@@ -1,4 +1,4 @@
-//! Lines and nesting (harness docs/90 7.4, 7.11): what a person pasted and
+//! Lines and nesting: what a person pasted and
 //! what a model answered keep their shape. A single newline is a line break
 //! (the person's pasted table, the model's limerick), a sub-list indented
 //! two spaces under its item draws nested, and a message longer than
@@ -15,7 +15,7 @@ const PASTED_TABLE: &str = "Country\tCapital\tPopulation\nChina\tBeijing\t1.41 b
 /// A limerick: five lines, single newlines between them.
 const LIMERICK: &str = "A cat who wrote code in the night\nWould test every function in sight;\nShe would purr at a pass,\nHiss at errors en masse,\nAnd ship only once it was right.";
 
-/// Codex's bullet answer with 2-space sub-items (F-103), and a numbered
+/// Codex's bullet answer with 2-space sub-items, and a numbered
 /// list with a 3-space sub-list.
 const NESTED: &str = "- **Introduction**\n  - Streets are busy at dawn\n  - Markets open by seven\n- **Body**\n  - The river walk\n    - best before noon\n\n1. Book the train\n   - the 08:10 is quickest\n2. Pack light";
 

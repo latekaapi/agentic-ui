@@ -283,7 +283,7 @@ impl RenderOnce for Dialog {
             text = text.child(div().w_full().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(body));
         }
         if let Some(detail) = self.detail.clone() {
-            // A nested block: a fill one step up, no edge (docs/83 §1 rule 3).
+            // A nested block: a fill one step up, no edge.
             text = text.child(
                 div()
                     .w_full()

@@ -1,5 +1,5 @@
 //! The failure card, the live status rows, the needs-you banner and the
-//! jump-to-latest pill (D4, docs/41 §2.6, §2.8).
+//! jump-to-latest pill.
 
 use std::time::Duration;
 use aui_tokens::TextRole;
@@ -207,7 +207,7 @@ impl RenderOnce for StatusRow {
         let p = cx.aui().colors;
         let id = self.id.clone();
         // 28 px, caption muted: the spinner, the label, ` · ` + the key cap
-        // and its words, then the trailing notes faint (docs/41 §2.8).
+        // and its words, then the trailing notes faint.
         let mut row = h_flex().id(id.clone()).flex_none().h(px(STATUS_H)).gap(px(STATUS_GAP)).ui(TextRole::Caption, cx).text_color(p.fg_muted).whitespace_nowrap();
         match self.lead {
             StatusLead::None => {}

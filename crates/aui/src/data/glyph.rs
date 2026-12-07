@@ -101,7 +101,7 @@ impl Spinner {
         self
     }
 
-    /// The pane's 12 px spinner (docs/43 §2.11): a 1.5 px ring at 35 % muted
+    /// The pane's 12 px spinner: a 1.5 px ring at 35 % muted
     /// with a muted arc.
     pub fn muted(mut self, cx: &App) -> Self {
         let p = cx.aui().colors;

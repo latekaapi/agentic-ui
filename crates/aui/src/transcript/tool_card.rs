@@ -1,4 +1,4 @@
-//! Tool call cards (D4, docs/41 §2.5): one header for every tool — the
+//! Tool call cards: one header for every tool — the
 //! status glyph (a success check, a danger ✕, or the spinner), the verb in
 //! the foreground, the target in mono muted, and at the right the result and
 //! the duration in faint mono and the chevron — and a body per tool: shell
@@ -195,7 +195,7 @@ impl ToolCard {
     }
 
     /// Makes a shell or read body's output selectable as one cell, `key`
-    /// (D6 follow-up; docs/43 §0: a selection "inside a single code block or
+    /// (D6 follow-up; a selection "inside a single code block or
     /// Well output is a code quote"). Offsets are bytes over
     /// [`output_text`] — the ANSI-stripped lines joined by newlines, folded
     /// lines included — so they stay put when the body unfolds. `range` is
@@ -387,7 +387,7 @@ impl RenderOnce for ToolCard {
         let unfolded = self.unfolded;
         let body: Option<gpui::AnyElement> = match &self.body {
             body if body_is_empty(body) => None,
-            // A command that printed nothing has a header alone (F-198): an
+            // A command that printed nothing has a header alone: an
             // empty Well read as something that failed to draw.
             ToolBody::Shell { output_lines, .. } if output_lines.is_empty() => None,
             ToolBody::Shell { output_lines, .. } => Some(well_body(&p, &id, output_lines, true, unfolded, self.select.as_ref(), emit.clone(), cx).into_any_element()),
@@ -734,7 +734,7 @@ fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: 
             }))
             .child(div().absolute().inset_0().rounded(px(SHOT_RADIUS)).border_1().border_color(p.line))
             // The ring stands for a click on the stand-in. Over a real
-            // picture it pointed at nothing (seen live 2026-12-03).
+            // picture it pointed at nothing.
             .children((!pictured).then(|| {
                 div()
                     .absolute()
@@ -839,7 +839,7 @@ mod tests {
             }
         }
 
-        /// D6 follow-up (docs/43 §0): a tool's output could not be selected,
+        /// A tool's output could not be selected,
         /// so no code quote came from it. Its lines are one selectable cell
         /// now; a press on the first shown line of a folded body reports an
         /// offset past the four hidden lines, over the ANSI-stripped text.

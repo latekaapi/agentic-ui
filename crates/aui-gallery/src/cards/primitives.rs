@@ -1,4 +1,4 @@
-//! The flat primitives of docs/83 (plan task 2.1), one card each, every
+//! The flat primitives of, one card each, every
 //! state pinned with the one model's `preview` so hover and press render
 //! without a pointer. Both themes.
 

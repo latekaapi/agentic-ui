@@ -102,7 +102,7 @@ impl RenderOnce for SummaryCard {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        // D4 (docs/41 §2.7): the ok glyph, the headline 600, `time · cost`
+        // The ok glyph, the headline 600, `time · cost`
         // faint mono at the right.
         let head = h_flex()
             .w_full()

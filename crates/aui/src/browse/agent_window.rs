@@ -265,7 +265,7 @@ pub struct AgentTranscript {
     /// The body, top to bottom.
     pub items: Vec<AgentItem>,
     /// Quick actions offered while the body is empty — `(id, label)`, e.g.
-    /// `Sum it up`, `Draft a reply` (owner 2026-11-28: the line's two chips,
+    /// `Sum it up`, `Draft a reply` (the line's two chips,
     /// moved here when the card became the one chat). Each reports
     /// [`CardIntent::Quick`].
     pub actions: Vec<(SharedString, SharedString)>,
@@ -1527,7 +1527,7 @@ fn card_footer(
     cx: &mut App,
 ) -> gpui::AnyElement {
     let p = cx.aui().colors;
-    // ↩ steers now and ⌘↩ queues (docs/27 §4.5), as the line's ask row
+    // ↩ steers now and ⌘↩ queues, as the line's ask row
     // sends through `Confirm`; blank text sends nothing.
     let current = {
         let input = input.clone();
@@ -1557,7 +1557,7 @@ fn card_footer(
             }
         }
     };
-    // One framed field, as the session composer is (owner 2026-11-28: the
+    // One framed field, as the session composer is (the
     // card's bare input over a hairline, a loose chip row and a square send
     // read as unfinished): the input on top; under it, inside the frame,
     // the context chips (`+` only while none stands), the model, send.

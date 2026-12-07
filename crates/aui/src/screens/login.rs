@@ -345,7 +345,7 @@ impl RenderOnce for Login {
             .p(px(CARD_PAD))
             .rounded(px(scale::R_LG))
             // A card on the ground: the `surface-2` fill draws it, no edge
-            // (docs/83 §1 rule 3).
+            //
             .bg(p.surface_2)
             .text_color(p.ink)
             .child(masthead(&p, provider, headline, subtitle, cx))

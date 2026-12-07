@@ -15,8 +15,7 @@ pub use settings::{SettingsRow, SettingsSection, ShortcutEdit};
 use aui_tokens::scale;
 use gpui::{point, prelude::ParentElement, px, size, Anchor, Bounds, IntoElement, Pixels, Size};
 
-/// The one scrim under every modal — dialogs, sheets, the palette, the Peek
-/// (docs/83 §7): black at 50 % (token `scrim`), flat over the whole window.
+/// The one scrim under every modal — dialogs, sheets, the palette, the Peek: black at 50 % (token `scrim`), flat over the whole window.
 pub fn scrim() -> gpui::Hsla {
     gpui::black().opacity(scale::SCRIM)
 }

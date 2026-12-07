@@ -9,7 +9,7 @@
 //! `section`, `settings_row`, `field`, `banner`, `segmented`, `tabs`,
 //! `switch`, `checkbox`).
 //!
-//! The rules every element here follows (docs/83 §1, §7, §9):
+//! The rules every element here follows:
 //!
 //! - hover, selected and pressed are translucent overlays over whatever is
 //!   beneath, painted by gpui's own refinements through [`StatePaint`] —
@@ -38,7 +38,7 @@ pub use row::{list_row, row, Row};
 pub use surface::{dismiss_layer, menu_panel, nested_radius, surface, Surface};
 pub(crate) use surface::PANEL_PAD;
 
-// ── Flat list metrics (docs/83 §2.5), each a token ─────────────────────────
+// ── Flat list metrics, each a token ─────────────────────────
 // The one-line row height is density-dependent: read `Metrics::control`.
 
 /// The gap between rows in a list (`row-gap`: 2).
@@ -50,11 +50,11 @@ pub(crate) const ROW_PAD_X: f32 = scale::ROW_PAD_X;
 /// The item radius (`shape-item`: 8): rows, buttons, inputs, tabs,
 /// segmented.
 pub const R_ITEM: f32 = scale::SHAPE_ITEM;
-/// A menu row's height (docs/83 §7: 28, token `menu-row`).
+/// A menu row's height (28, token `menu-row`).
 pub const MENU_ROW_H: f32 = scale::MENU_ROW;
-/// A menu row's radius (docs/83 §7: 6, token `r-6`).
+/// A menu row's radius (6, token `r-6`).
 pub(crate) const R_MENU_ROW: f32 = scale::R_6;
-/// A menu separator's inset from the panel's sides (docs/83 §7: 8, token
+/// A menu separator's inset from the panel's sides (8, token
 /// `menu-sep-inset`).
 pub(crate) const MENU_SEPARATOR_INSET: f32 = scale::MENU_SEP_INSET;
 
@@ -68,7 +68,7 @@ use gpui::px;
 /// is [`nested_radius`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Shape {
-    /// The item radius (`shape-item`, 6 px today; 8 in docs/83, task 2.3):
+    /// The item radius (`shape-item`, 6 px today; 8 in,):
     /// rows, controls.
     #[default]
     Item,

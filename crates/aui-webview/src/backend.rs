@@ -89,7 +89,7 @@ impl ElementInfo {
     }
 }
 
-/// What a modified link click asks for (R4, docs/27 §5): ⇧-click peeks the
+/// What a modified link click asks for: ⇧-click peeks the
 /// link over the page, ⌥-click opens it in Split beside it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkGesture {
@@ -138,7 +138,7 @@ pub enum WebEvent {
     DocumentStarted,
     /// The main frame's load failed (no answer, refused, unknown host): the
     /// address and the engine's reason (`net::ERR_CONNECTION_REFUSED`). A
-    /// host draws its own error page over the engine's (D6, docs/43 §2.7).
+    /// host draws its own error page over the engine's.
     /// Cleared by [`WebEvent::DocumentStarted`], or by a navigation the host
     /// asks for.
     LoadFailed {
@@ -432,7 +432,7 @@ pub struct PageEvent {
 }
 
 /// The agent's control of a page over the Chrome DevTools Protocol
-/// (harness docs/27 §6): one call channel and one event stream, in-process, with
+/// : one call channel and one event stream, in-process, with
 /// no debugging port. The host builds its tools on this.
 ///
 /// JSON travels as text so this trait needs no JSON dependency in the crate.
