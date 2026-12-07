@@ -2,7 +2,7 @@
 //! context compacted, permission mode changed, handed off. One centred
 //! caption line in muted between two 7 % rules, 10 above and below, gap 10;
 //! a 12 px glyph; a hand-off leads with both provider marks (14) and an
-//! arrow. Links are underlined in the foreground and never cut: a line too
+//! arrow. Underlined links brighten on hover and stay whole: a line too
 //! wide for the column shortens its emphasised words.
 
 use aui_icons::{icon, provider_mark, IconName, Provider};
@@ -10,7 +10,8 @@ use aui_tokens::TextRole;
 use aui_tokens::{scale, ActiveAui, AuiStyled};
 use gpui::{div, prelude::*, px, App, ElementId, Hsla, IntoElement, SharedString, Window};
 use gpui_kit::base::h_flex;
-use crate::interact::paint::{PaintStates, StatePaint};
+
+use crate::data::{link, LinkStyle};
 
 /// Gap 10, caption, 10 above and below.
 const GAP: f32 = 10.0;
@@ -70,7 +71,7 @@ impl MarkerRow {
         self
     }
 
-    /// An accent-ink link.
+    /// An underlined link that brightens on hover.
     pub fn link(mut self, text: impl Into<SharedString>, on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.runs.push(Run::Link(text.into(), Box::new(on_click)));
         self
@@ -115,22 +116,13 @@ impl RenderOnce for MarkerRow {
                 Run::Strong(t) => text.child(div().min_w_0().truncate().semibold().text_color(p.ink).child(t)),
                 Run::Link(t, on_click) => {
                     let id: ElementId = (self.id.clone(), SharedString::from(format!("link-{i}"))).into();
-                    crate::data::record_ax_label(&t);
                     text.child(
-                        div()
-                            .id(id)
+                        link(id, t, LinkStyle::Muted, &p, on_click)
                             .debug_selector(|| "marker-link".to_owned())
                             .flex_none()
                             // A link is its own thing, not the next word.
                             .when(i > 0, |d| d.ml(px(GAP - scale::SP_1)))
-                            .whitespace_nowrap()
-                            .underline()
-                            .cursor_pointer()
-                            .paint_states(StatePaint::new().tint(false).ink(p.fg_muted, p.ink), &p)
-                            .role(gpui::Role::Link)
-                            .aria_label(t.clone())
-                            .on_click(move |e, w, cx| on_click(e, w, cx))
-                            .child(t),
+                            .whitespace_nowrap(),
                     )
                 }
             };

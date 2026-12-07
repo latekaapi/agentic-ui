@@ -1,5 +1,5 @@
 //! Shared data-display primitives every card is built from (`base.css`):
-//! buttons, chips, pills, tags, status dots, kbd, avatars, status glyphs and
+//! buttons, links, chips, pills, tags, status dots, kbd, avatars, status glyphs and
 //! the context-window meter. Each helper is named for its purpose; none is
 //! reused across unrelated components.
 //!
@@ -11,9 +11,8 @@
 //! [`menu_panel`](crate::interact::menu_panel)) live in
 //! [`crate::interact`] beside the one hover model.
 //!
-//! All of them are stateless [`gpui::RenderOnce`] elements that read the
-//! active palette from [`aui_tokens::ActiveAui`] and animate through
-//! [`aui_motion`].
+//! The parts are stateless [`gpui::RenderOnce`] elements that read the
+//! active palette. Animated parts use [`aui_motion`].
 
 mod avatar;
 mod button;
@@ -25,6 +24,7 @@ mod dot;
 mod field;
 mod glyph;
 mod kbd;
+mod link;
 mod pill;
 mod secret_field;
 mod tag;
@@ -47,6 +47,7 @@ pub use field::{field, field_frame};
 pub use glyph::{spinner, Glyph, Spinner};
 pub(crate) use glyph::{glyph_err, glyph_ok};
 pub use kbd::{kbd, Kbd};
+pub use link::{link, LinkStyle};
 pub use pill::Pill;
 pub(crate) use pill::{pill, PillVariant};
 pub use secret_field::{secret_field, SecretField};

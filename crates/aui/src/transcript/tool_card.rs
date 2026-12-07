@@ -16,7 +16,7 @@ use gpui_kit::base::{h_flex, v_flex};
 use std::cell::RefCell;
 
 use crate::interact::paint::{PaintStates, StatePaint};
-use crate::data::{record_ax_label, spinner};
+use crate::data::{link, record_ax_label, spinner, LinkStyle};
 use crate::icons::{icon, IconName};
 use crate::transcript::ansi::{ansi_runs, ansi_spans};
 use crate::transcript::caps::{cap_expanded, cut_preview_line, one_line, Remainder};
@@ -634,19 +634,19 @@ fn search_body(p: &Palette, hits: &[aui_protocol::SearchHit], unfolded: bool, em
 fn web_body(p: &Palette, id: &ElementId, results: &[aui_protocol::WebResult], hidden: usize, on_link: Option<LinkHandler>, cx: &App) -> impl IntoElement {
     let mut body = v_flex().w_full().py(px(WEB_PAD_Y)).px(px(WEB_PAD_X)).gap(px(WEB_GAP)).ui(TextRole::Body, cx).text_color(p.ink);
     for (index, r) in results.iter().enumerate() {
-        let mut title = div().id((id.clone(), SharedString::from(format!("web-{index}")))).min_w(px(0.0)).truncate().child(r.title.clone());
-        if let Some(open) = on_link.clone() {
+        let title_id = (id.clone(), SharedString::from(format!("web-{index}")));
+        let title = if let Some(open) = on_link.clone() {
             let url = r.url.clone();
-            title = title
-                .cursor_pointer()
-                .paint_states(StatePaint::new().tint(false).underline(true), p)
-                .role(gpui::Role::Link)
-                .aria_label(r.title.clone())
-                .on_click(move |_, w, cx| {
-                    cx.stop_propagation();
-                    open(url.clone(), w, cx)
-                });
-        }
+            link(title_id, r.title.clone(), LinkStyle::UnderlineOnHover, p, move |_, w, cx| {
+                cx.stop_propagation();
+                open(url.clone(), w, cx)
+            })
+            .min_w(px(0.0))
+            .truncate()
+            .into_any_element()
+        } else {
+            div().id(title_id).min_w(px(0.0)).truncate().child(r.title.clone()).into_any_element()
+        };
         body = body.child(
             h_flex()
                 .w_full()
