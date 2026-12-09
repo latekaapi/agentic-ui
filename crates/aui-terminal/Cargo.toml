@@ -34,3 +34,9 @@ alacritty_terminal = { version = "0.26", optional = true }
 [[bench]]
 name = "feed"
 harness = false
+
+[dev-dependencies]
+# `#[gpui::test]` windows for the key-dispatch tests (a host binding over a
+# focused grid).
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }
