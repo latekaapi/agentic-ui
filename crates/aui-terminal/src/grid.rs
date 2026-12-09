@@ -2952,28 +2952,37 @@ fn grid_wheel(
     line_height: f32,
     cx: &mut gpui::Context<TerminalSession>,
 ) {
+    if wheel(session, event.delta, event.modifiers.shift, line_height) {
+        cx.notify();
+    }
+}
+
+/// The wheel's effect on `session`, without the gpui context: reports it to
+/// the program or scrolls the view. Returns whether the view moved.
+fn wheel(session: &TerminalSession, delta: gpui::ScrollDelta, shift: bool, line_height: f32) -> bool {
     use gpui::ScrollDelta;
-    let lines: isize = match event.delta {
-        // Wheel up is negative y: toward the scrollback, i.e. positive.
-        ScrollDelta::Pixels(point) => (-f32::from(point.y) / line_height).round() as isize,
-        ScrollDelta::Lines(point) => (-point.y).round() as isize,
+    let lines: isize = match delta {
+        // gpui gives a wheel turned up (toward older output) a positive y —
+        // the content moves down, as in the transcript — so positive y is
+        // toward the scrollback, which `scroll_lines` counts as positive.
+        ScrollDelta::Pixels(point) => (f32::from(point.y) / line_height).round() as isize,
+        ScrollDelta::Lines(point) => point.y.round() as isize,
     };
     if lines == 0 {
-        return;
+        return false;
     }
-    let reporting =
-        session.mouse_report() != MouseReport::Local && session.sgr_mouse() && !event.modifiers.shift;
+    let reporting = session.mouse_report() != MouseReport::Local && session.sgr_mouse() && !shift;
     if reporting {
-        // One SGR report per line: 64 up, 65 down.
+        // One SGR report per line: 64 wheel up (positive `lines`), 65 down.
         for _ in 0..lines.abs().min(32) {
             let button = if lines > 0 { 64 } else { 65 };
             let (cols, rows) = session.cells();
             session.write(&encode_sgr(button, cols / 2, rows / 2, SgrKind::Press));
         }
-        return;
+        return false;
     }
     if lines < 0 && session.is_following_tail() {
-        return;
+        return false;
     }
     if lines < 0 {
         // Scrolling down re-glues once the tail is within reach.
@@ -2986,7 +2995,7 @@ fn grid_wheel(
     } else {
         session.scroll_lines(lines);
     }
-    cx.notify();
+    true
 }
 
 /// Keys: `⌘C` copies a selection (and is not consumed when there is none),
@@ -5159,6 +5168,91 @@ mod tests {
         let _ = host_wires_a_handle;
         let _ = session_falls_back_to_a_cached_handle;
     }
+
+    /// A backend whose writes the test keeps a handle on.
+    struct Recorder(Arc<Mutex<Vec<Vec<u8>>>>, VecDeque<Vec<u8>>);
+    impl TerminalBackend for Recorder {
+        fn spawn(&mut self, _shell: &str, _cwd: &Path) -> std::io::Result<()> {
+            Ok(())
+        }
+        fn write(&mut self, bytes: &[u8]) {
+            self.0.lock().unwrap().push(bytes.to_vec());
+        }
+        fn resize(&mut self, _cols: u16, _rows: u16) {}
+        fn poll(&mut self) -> Vec<TermEvent> {
+            self.1.drain(..).map(TermEvent::Output).collect()
+        }
+    }
+
+    /// A 20 × 5 session with forty numbered lines behind it, at the tail,
+    /// and the handle on what it writes back to the program.
+    fn with_history(extra: &[u8]) -> (TerminalSession, Arc<Mutex<Vec<Vec<u8>>>>) {
+        let writes = Arc::new(Mutex::new(Vec::new()));
+        let mut out: Vec<u8> = (0..40).map(|n| format!("line {n}\r\n")).collect::<String>().into_bytes();
+        out.extend_from_slice(extra);
+        let session = TerminalSession::new(Box::new(Recorder(writes.clone(), VecDeque::from([out]))), 20, 5);
+        session.pump();
+        (session, writes)
+    }
+
+    fn offset(session: &TerminalSession) -> usize {
+        session.with_term(|t| t.grid().display_offset())
+    }
+
+    fn pixels(y: f32) -> gpui::ScrollDelta {
+        gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.0), gpui::px(y)))
+    }
+
+    fn lines(y: f32) -> gpui::ScrollDelta {
+        gpui::ScrollDelta::Lines(gpui::point(0.0, y))
+    }
+
+    /// A-045: gpui gives a wheel turned up (toward older output) a positive
+    /// y, the transcript's own convention. The grid read it as "down at the
+    /// tail" and did nothing, and scrolled into history on wheel down.
+    #[test]
+    fn the_wheel_turned_up_scrolls_back_into_history() {
+        const LH: f32 = 20.0;
+        for up in [pixels(3.0 * LH), lines(3.0)] {
+            let (session, _) = with_history(b"");
+            assert_eq!(offset(&session), 0, "starts at the tail");
+            assert!(wheel(&session, up, false, LH), "a wheel up moves the view");
+            assert_eq!(offset(&session), 3, "three lines back into history");
+            assert!(!session.is_following_tail());
+        }
+    }
+
+    #[test]
+    fn the_wheel_turned_down_goes_back_toward_the_tail_and_stops_there() {
+        const LH: f32 = 20.0;
+        for (up, down) in [(pixels(5.0 * LH), pixels(-2.0 * LH)), (lines(5.0), lines(-2.0))] {
+            let (session, _) = with_history(b"");
+            // At the tail a wheel down does nothing.
+            assert!(!wheel(&session, down, false, LH));
+            assert_eq!(offset(&session), 0, "nothing below the tail");
+            wheel(&session, up, false, LH);
+            assert_eq!(offset(&session), 5);
+            assert!(wheel(&session, down, false, LH));
+            assert_eq!(offset(&session), 3, "two lines back toward the tail");
+            wheel(&session, down, false, LH);
+            wheel(&session, down, false, LH);
+            assert!(session.is_following_tail(), "re-glued to the tail");
+        }
+    }
+
+    /// A-045 for programs that read the mouse (less, vim with the mouse on):
+    /// a wheel up reports button 64, a wheel down 65.
+    #[test]
+    fn a_mouse_reporting_program_hears_the_wheel_the_right_way_round() {
+        const LH: f32 = 20.0;
+        for (delta, button) in [(pixels(LH), 64), (lines(1.0), 64), (pixels(-LH), 65), (lines(-1.0), 65)] {
+            let (session, writes) = with_history(b"\x1b[?1000h\x1b[?1006h");
+            assert_ne!(session.mouse_report(), MouseReport::Local);
+            writes.lock().unwrap().clear();
+            wheel(&session, delta, false, LH);
+            let sent = String::from_utf8(writes.lock().unwrap().concat()).unwrap();
+            assert!(sent.starts_with(&format!("\x1b[<{button};")), "{delta:?} reported {sent:?}");
+            assert_eq!(offset(&session), 0, "the program scrolls, not the view");
+        }
+    }
 }
-
-
