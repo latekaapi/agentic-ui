@@ -403,6 +403,79 @@ fn code_link_target(code: &str) -> Option<LinkTarget> {
     (rooted || is_path_token(code)).then(|| LinkTarget::Path(code.to_string()))
 }
 
+/// Whether a code span that is not a link by itself ([`code_link_target`])
+/// names a file the host may own: a bare `name.ext` with a known extension,
+/// or a path with spaces in it (`docs/My Notes.md`). The library never
+/// decides that such a file exists — a host's [`CodeLinkProbe`] does, and
+/// only then is it drawn as a link (A-003: no dead links).
+pub fn code_file_candidate(code: &str) -> bool {
+    let code = code.trim();
+    if code.is_empty() || code.len() > 240 || code.contains('\n') || code.starts_with('-') || code.contains("://") {
+        return false;
+    }
+    if code_link_target(code).is_some() {
+        return false;
+    }
+    let base = strip_line_suffix(code);
+    let name = base.rsplit('/').next().unwrap_or("");
+    let Some(dot) = name.rfind('.') else { return false };
+    if dot == 0 || dot + 1 == name.len() {
+        return false;
+    }
+    // A bare name is one word; spaces only inside a path.
+    if !base.contains('/') && name.chars().any(char::is_whitespace) {
+        return false;
+    }
+    PATH_EXTENSIONS.contains(&name[dot + 1..].to_lowercase().as_str())
+}
+
+/// The host's answer for a [`code_file_candidate`]: the path a click opens
+/// (it resolves it like any link path), or `None` to leave it plain code.
+pub type CodeLinkProbe = Rc<dyn Fn(&str) -> Option<String>>;
+
+/// `blocks` with every candidate code span the probe resolves drawn as a
+/// [`Span::CodeLink`]; the text is unchanged, so selection and copy offsets
+/// stay as they were. `None` when nothing changed (the parsed blocks are
+/// shared, so this copies only when it must).
+fn probe_code_links(blocks: &[Block], probe: &CodeLinkProbe) -> Option<Vec<Block>> {
+    fn spans(spans: &[Span], probe: &CodeLinkProbe, changed: &mut bool) -> Vec<Span> {
+        spans
+            .iter()
+            .map(|span| match span {
+                Span::Code(code) if code_file_candidate(code) => match probe(code) {
+                    Some(path) => {
+                        *changed = true;
+                        Span::CodeLink { code: code.clone(), target: LinkTarget::Path(path) }
+                    }
+                    None => span.clone(),
+                },
+                other => other.clone(),
+            })
+            .collect()
+    }
+    fn block(this: &Block, probe: &CodeLinkProbe, changed: &mut bool) -> Block {
+        match this {
+            Block::Paragraph(s) => Block::Paragraph(spans(s, probe, changed)),
+            Block::Heading { level, spans: s } => Block::Heading { level: *level, spans: spans(s, probe, changed) },
+            Block::BulletList(items) => Block::BulletList(items.iter().map(|item| ListItem { spans: spans(&item.spans, probe, changed), ..item.clone() }).collect()),
+            Block::OrderedList { start, items } => Block::OrderedList {
+                start: *start,
+                items: items.iter().map(|item| ListItem { spans: spans(&item.spans, probe, changed), ..item.clone() }).collect(),
+            },
+            Block::Table { header, rows, align } => Block::Table {
+                header: header.iter().map(|cell| spans(cell, probe, changed)).collect(),
+                rows: rows.iter().map(|row| row.iter().map(|cell| spans(cell, probe, changed)).collect()).collect(),
+                align: align.clone(),
+            },
+            Block::Quote(inner) => Block::Quote(inner.iter().map(|b| block(b, probe, changed)).collect()),
+            other => other.clone(),
+        }
+    }
+    let mut changed = false;
+    let out: Vec<Block> = blocks.iter().map(|b| block(b, probe, &mut changed)).collect();
+    changed.then_some(out)
+}
+
 /// An inline code span: a [`Span::CodeLink`] when the whole span is a URL
 /// or a path, else plain [`Span::Code`].
 fn code_span(code: &str) -> Span {
@@ -2187,6 +2260,8 @@ pub struct Markdown {
     /// Soft breaks join with a space ([`Markdown::commonmark_breaks`]).
     document: bool,
     find: Option<Rc<Vec<super::find::FindMark>>>,
+    /// Draws file-name code spans the host resolves as links (A-003).
+    code_links: Option<CodeLinkProbe>,
 }
 
 /// Renders `source` as markdown blocks in `style`.
@@ -2211,6 +2286,7 @@ pub fn markdown(
         streaming: false,
         document: false,
         find: None,
+        code_links: None,
     }
 }
 
@@ -2327,6 +2403,13 @@ impl Markdown {
 
     /// Where relative image paths resolve: the session's workspace. Without
     /// one only absolute paths and URLs can show a picture.
+    /// A host's probe for file-name code spans (`report.md`, a path with
+    /// spaces): the ones it resolves draw as links, the rest stay code.
+    pub fn code_links(mut self, probe: Option<CodeLinkProbe>) -> Self {
+        self.code_links = probe;
+        self
+    }
+
     pub(crate) fn image_root(mut self, root: Option<SharedString>) -> Self {
         self.image_root = root;
         self
@@ -2914,7 +2997,12 @@ impl RenderOnce for Markdown {
         let palette = cx.aui().colors;
         // Settled whole-JSON messages paint one `json` code block; streaming
         // messages always paint plain markdown (see `Markdown::settled`).
-        let blocks = self.view_blocks();
+        let mut blocks = self.view_blocks();
+        if let Some(probe) = &self.code_links {
+            if let Some(linked) = probe_code_links(&blocks, probe) {
+                blocks = Arc::new(linked);
+            }
+        }
         // Span mode is on when the app holds a span or listens for span
         // events; the order walk is keys only (no shaping), so this adds no
         // layout work beyond what the legacy path already does per frame.
@@ -2967,6 +3055,32 @@ mod tests {
             role: TextRole::Body,
             paragraph_gap: 10.0,
         }
+    }
+
+    /// A-003: a bare file name or a path with spaces is a candidate; a
+    /// word, a slash command, a version or a URL is not.
+    #[test]
+    fn file_names_in_code_are_link_candidates() {
+        for yes in ["tally-explainer.html", "report.md", "main.rs:42", "docs/My Notes.md", "Cargo.toml"] {
+            assert!(code_file_candidate(yes), "{yes}");
+        }
+        for no in ["cargo test", "v1.2", "1.5", "/status", "https://a.b/c.html", "a/b.rs", ".env", "file.", "my notes.md", "-o.txt", "x.unknownext"] {
+            assert!(!code_file_candidate(no), "{no}");
+        }
+    }
+
+    /// Only spans the probe resolves become links; the text is unchanged.
+    #[test]
+    fn the_probe_decides_which_candidates_link() {
+        let blocks = parse_markdown("File: `tally-explainer.html` and `missing.html`, run `cargo test`.");
+        let probe: CodeLinkProbe = Rc::new(|code: &str| (code == "tally-explainer.html").then(|| "out/tally-explainer.html".to_owned()));
+        let linked = probe_code_links(&blocks, &probe).expect("one span links");
+        let Block::Paragraph(spans) = &linked[0] else { panic!("a paragraph") };
+        assert!(spans.contains(&Span::CodeLink { code: "tally-explainer.html".into(), target: LinkTarget::Path("out/tally-explainer.html".into()) }));
+        assert!(spans.contains(&Span::Code("missing.html".into())), "an unresolved name stays code");
+        assert!(spans.contains(&Span::Code("cargo test".into())));
+        let none: CodeLinkProbe = Rc::new(|_: &str| None);
+        assert!(probe_code_links(&blocks, &none).is_none(), "nothing resolved: the shared blocks stay");
     }
 
     #[test]

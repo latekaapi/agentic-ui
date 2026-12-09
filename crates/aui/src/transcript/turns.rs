@@ -905,6 +905,7 @@ pub struct AssistantTurn {
     copied: bool,
     rail: bool,
     image_root: Option<SharedString>,
+    code_links: Option<super::markdown::CodeLinkProbe>,
     on_action: Option<AssistantHandler>,
     on_link: Option<LinkHandler>,
     selection: Option<TextSelection>,
@@ -926,6 +927,7 @@ pub fn assistant_turn(id: impl Into<ElementId>, markdown: impl Into<SharedString
         copied: false,
         rail: true,
         image_root: None,
+        code_links: None,
         on_action: None,
         on_link: None,
         selection: None,
@@ -983,6 +985,13 @@ impl AssistantTurn {
     /// Where relative image paths in the answer resolve (the workspace).
     pub fn image_root(mut self, root: Option<SharedString>) -> Self {
         self.image_root = root;
+        self
+    }
+
+    /// The host's probe for file-name code spans (see
+    /// [`Markdown::code_links`](super::markdown::Markdown::code_links)).
+    pub fn code_links(mut self, probe: Option<super::markdown::CodeLinkProbe>) -> Self {
+        self.code_links = probe;
         self
     }
 
@@ -1245,7 +1254,7 @@ impl RenderOnce for AssistantTurn {
                 .relative()
                 .w_full()
                 .child(div().w_full().on_prepaint(move |b, _, _| *bounds.borrow_mut() = Some(b)).child({
-                    let mut body = markdown((id.clone(), "text"), self.markdown.clone(), style).image_root(self.image_root.clone());
+                    let mut body = markdown((id.clone(), "text"), self.markdown.clone(), style).image_root(self.image_root.clone()).code_links(self.code_links.clone());
                     // Settled once `streaming` clears: only then may a
                     // whole-JSON message flip to its `json` code block, so a
                     // streaming turn never flickers mid-chunk.
