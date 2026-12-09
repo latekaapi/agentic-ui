@@ -118,7 +118,7 @@ pub enum AssistantTurnAction {
 /// The accessible name for one user-turn icon button, naming the action.
 fn user_action_label(action: UserTurnAction) -> &'static str {
     match action {
-        UserTurnAction::Edit => "Edit message",
+        UserTurnAction::Edit => "Edit and resend from here",
         UserTurnAction::Copy => "Copy message",
         UserTurnAction::Branch => "Branch from here",
     }
