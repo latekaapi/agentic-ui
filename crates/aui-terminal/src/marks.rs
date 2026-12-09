@@ -137,8 +137,8 @@ pub enum BlockAuthor {
 pub struct Block {
     /// Absolute lines holding the prompt: the `A` line up to the `B` line.
     pub(crate) prompt: (i32, i32),
-    /// Absolute lines holding the echoed command: the `B` line up to the `C` line.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Absolute lines holding the echoed command: the `B` line up to the `C`
+    /// line. The chrome never rises above its first line.
     pub(crate) command_line: (i32, i32),
     /// Absolute lines holding the output: the `C` line up to `end`.
     pub(crate) output: (i32, i32),

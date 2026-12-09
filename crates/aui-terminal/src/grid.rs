@@ -823,10 +823,20 @@ impl TerminalSession {
             let rows = term.screen_lines() as i32;
             let top = absolute_line(term, evicted, Line(-offset));
             let now = std::time::Instant::now();
-            self.mark_state
-                .blocks
+            // Lines a prompt starts on (`A`), the live one included: no
+            // block stands for a prompt until its command runs.
+            let prompts: std::collections::HashSet<i32> = self
+                .mark_state
+                .scanner
                 .lock()
                 .unwrap()
+                .marks()
+                .iter()
+                .filter(|mark| mark.kind == crate::marks::MarkKind::PromptStart)
+                .map(|mark| mark.line)
+                .collect();
+            let blocks = self.mark_state.blocks.lock().unwrap();
+            blocks
                 .iter()
                 .enumerate()
                 .filter_map(|(index, block)| {
@@ -834,7 +844,14 @@ impl TerminalSession {
                     if block.end < top || block.prompt.0 >= bottom {
                         return None;
                     }
-                    let row = block.end.clamp(top, bottom - 1) - top;
+                    // The end line, unless the next prompt starts on it (the
+                    // shell draws it right after `D`): then the line above,
+                    // never above the command's own. Drawn on the prompt it
+                    // sat beside where the person types (A-046, baaz audit
+                    // 9 Dec).
+                    let prompt_on_end = prompts.contains(&block.end);
+                    let anchor = if prompt_on_end { (block.end - 1).max(block.command_line.0) } else { block.end };
+                    let row = anchor.clamp(top, bottom - 1) - top;
                     let cols = term.columns();
                     let failed = block.exit.is_some_and(|exit| exit != 0);
                     let label = match (block.exit, block.ended) {
@@ -4974,6 +4991,25 @@ mod tests {
         out.extend(tail);
         out.extend(marker_bytes(nonce, "D;1"));
         out
+    }
+
+    /// A-046 (baaz audit 9 Dec): the shell draws its next prompt on the line
+    /// `D` lands on, so the finished command's badge sat on the prompt,
+    /// beside where the person types. It draws on the line above.
+    #[test]
+    fn a_finished_commands_badge_stays_off_the_next_prompt() {
+        let h = live_session("a046", 60, 12);
+        let mut bytes = command_bytes(&h.nonce, "seq 1 3", 0, 3, "s");
+        bytes.extend(marker_bytes(&h.nonce, "A"));
+        bytes.extend(b"prompt$ ");
+        h.feed(&bytes);
+        let chrome = h.session.overlay_chrome();
+        assert_eq!(chrome.len(), 1, "{chrome:?}");
+        let snap = h.session.screen_text();
+        let rows: Vec<&str> = snap.lines().collect();
+        let prompt_row = rows.iter().rposition(|row| row.starts_with("prompt$")).expect("the live prompt is drawn");
+        assert_ne!(chrome[0].row, prompt_row, "the badge sits on the live prompt: {chrome:?}\n{snap}");
+        assert_eq!(chrome[0].row, prompt_row - 1, "on the command's last line: {chrome:?}\n{snap}");
     }
 
     /// A failed block degrades instead of hiding — the command text
