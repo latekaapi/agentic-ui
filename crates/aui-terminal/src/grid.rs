@@ -2567,8 +2567,8 @@ impl gpui::RenderOnce for TerminalGrid {
             })
             .on_key_down({
                 let session = session.clone();
-                move |event: &gpui::KeyDownEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
-                    grid_key(&session, option_as_meta, event, cx);
+                move |event: &gpui::KeyDownEvent, window: &mut gpui::Window, cx: &mut gpui::App| {
+                    grid_key(&session, option_as_meta, event, window, cx);
                 }
             })
     }
@@ -2999,11 +2999,13 @@ fn wheel(session: &TerminalSession, delta: gpui::ScrollDelta, shift: bool, line_
 }
 
 /// Keys: `⌘C` copies a selection (and is not consumed when there is none),
-/// `⌘V` pastes, everything else goes through the key encoder.
+/// `⌘V` pastes, a chord the host has bound is left to the host (see
+/// [`host_owns`]), everything else goes through the key encoder.
 fn grid_key(
     session: &gpui::Entity<TerminalSession>,
     option_as_meta: bool,
     event: &gpui::KeyDownEvent,
+    window: &gpui::Window,
     cx: &mut gpui::App,
 ) {
     use crate::keys::{encode, KeyModifiers};
@@ -3025,6 +3027,10 @@ fn grid_key(
         }
         return;
     }
+    if host_owns(&event.keystroke, window, cx) {
+        // Neither written nor consumed: it bubbles on to the host.
+        return;
+    }
     let sent = match grid_press(&event.keystroke) {
         Press::Typed | Press::NotOurs => return,
         Press::Characters(text) => text.into_bytes(),
@@ -3037,6 +3043,46 @@ fn grid_key(
     // Written here: the input handler below must not write it again, as it
     // does for a held key.
     cx.stop_propagation();
+}
+
+/// Whether `keystroke` belongs to the host rather than the shell: a chord
+/// the shell has no use for that the host has bound in the focused path.
+///
+/// gpui dispatches a matched binding's action before any key-down listener,
+/// so a host binding whose listener sits above the grid never gets here. A
+/// bound keystroke reaches the grid only when its action found no listener
+/// on the path (a host that handles ⌃` on a sibling of the pane the grid is
+/// in): typing it into the shell would turn the host's shortcut into a
+/// stray character, so the grid leaves it alone and lets it bubble.
+///
+/// The keys a shell needs stay the shell's even when the host binds them:
+/// plain and shifted text, ⌃ with a letter or another key that has a
+/// control code (⌃C, ⌃D, ⌃R, ⌃[ …), Option chords, and the named keys
+/// (arrows, Enter, Tab, Escape, F-keys). That leaves ⌘ chords and ⌃ with
+/// keys that have no control code — ⌃` among them — which is what host
+/// shortcuts are made of. A `NoAction` (`null`) binding is not a binding
+/// here, as in gpui's own dispatch.
+fn host_owns(keystroke: &gpui::Keystroke, window: &gpui::Window, cx: &gpui::App) -> bool {
+    if shell_needs(keystroke) {
+        return false;
+    }
+    let (bindings, _) = cx.key_bindings().borrow().bindings_for_input(std::slice::from_ref(keystroke), &window.context_stack());
+    !bindings.is_empty()
+}
+
+/// Whether the shell has a use for `keystroke` whatever the host binds; see
+/// [`host_owns`].
+fn shell_needs(keystroke: &gpui::Keystroke) -> bool {
+    use crate::keys::KeyInput;
+    let mods = &keystroke.modifiers;
+    if mods.platform {
+        return false;
+    }
+    match map_keystroke(keystroke.key.as_str()) {
+        None => false,
+        Some(KeyInput::Key(_)) => true,
+        Some(KeyInput::Text(c)) => !mods.control || mods.alt || crate::keys::ctrl_code(c).is_some(),
+    }
 }
 
 /// What one key press is to the terminal.
@@ -5139,10 +5185,12 @@ mod tests {
 
     /// The element takes its focus handle from the caller and holds it
     /// across renders instead of minting one per frame. This pins the API
-    /// shape the dock host programs against — `aui-terminal` has no
-    /// `test-support`, so the click-keeps-focus behaviour itself is proven by
-    /// re-running the audit's `v1_grid_focus` test against this code (see
-    /// the report), which fails with the per-frame handle and passes with it.
+    /// shape the dock host programs against. When it was written
+    /// `aui-terminal` had no gpui `test-support`, so the click-keeps-focus
+    /// behaviour itself was proven by re-running the audit's `v1_grid_focus`
+    /// test against this code (see the report), which fails with the
+    /// per-frame handle and passes with it. The crate's dev-dependencies now
+    /// carry `test-support` (see `host_keys` below for a window test).
     /// Without the fix neither method exists and this test fails to compile.
     #[test]
     fn grid_takes_its_focus_handle_from_the_host() {
@@ -5253,6 +5301,117 @@ mod tests {
             let sent = String::from_utf8(writes.lock().unwrap().concat()).unwrap();
             assert!(sent.starts_with(&format!("\x1b[<{button};")), "{delta:?} reported {sent:?}");
             assert_eq!(offset(&session), 0, "the program scrolls, not the view");
+        }
+    }
+
+    /// A-010: the host's own shortcuts while the grid has the keyboard.
+    ///
+    /// gpui dispatches a matching binding's action BEFORE any key-down
+    /// listener, so a host binding whose handler sits on the grid's dispatch
+    /// path already wins. The grid only ever sees a bound keystroke when the
+    /// action found no handler on that path — Baaz's ⌃` with the terminal
+    /// in the right pane, where `ToggleTerminal`'s listener sits on the chat
+    /// column, not above the pane. The grid typed that keystroke into the
+    /// shell (⌃` is a plain backtick) and swallowed it.
+    mod host_keys {
+        use super::*;
+        use gpui::{div, prelude::*, Context, FocusHandle, KeyBinding, Window};
+
+        gpui::actions!(grid_host_test, [ToggleTerminal, Interrupt, Sigint]);
+
+        struct Host {
+            session: gpui::Entity<TerminalSession>,
+            focus: FocusHandle,
+            /// Whether the host's action listeners sit above the grid (the
+            /// dock) or on a sibling (the pane).
+            above: bool,
+            toggled: usize,
+            /// Key-downs that bubbled past the grid to the host.
+            bubbled: Vec<String>,
+        }
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let listeners = |el: gpui::Div, cx: &mut Context<Self>| {
+                    el.on_action(cx.listener(|this, _: &ToggleTerminal, _, _| this.toggled += 1))
+                        .on_action(cx.listener(|_, _: &Interrupt, _, _| {}))
+                };
+                let terminal = div()
+                    .key_context("HostTerminal")
+                    .on_action(cx.listener(|_, _: &Sigint, _, _| {}))
+                    .track_focus(&self.focus)
+                    .size_full()
+                    .child(terminal_grid(&self.session).focus_handle(self.focus.clone()));
+                let root = div()
+                    .key_context("HostRoot")
+                    .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, _| {
+                        this.bubbled.push(format!("{}{}", if event.keystroke.modifiers.control { "ctrl-" } else { "" }, event.keystroke.key));
+                    }))
+                    .size_full();
+                if self.above {
+                    listeners(root, cx).child(terminal)
+                } else {
+                    root.child(listeners(div(), cx)).child(terminal)
+                }
+            }
+        }
+
+        type Writes = Arc<Mutex<Vec<Vec<u8>>>>;
+
+        fn focused_grid(cx: &mut gpui::TestAppContext, above: bool) -> (gpui::Entity<Host>, &mut gpui::VisualTestContext, Writes) {
+            cx.update(|cx| {
+                aui::init(aui_tokens::ThemeKind::Dark, cx);
+                cx.bind_keys([
+                    KeyBinding::new("ctrl-`", ToggleTerminal, Some("HostRoot")),
+                    KeyBinding::new("ctrl-c", Interrupt, Some("HostRoot")),
+                    KeyBinding::new("enter", gpui::NoAction, Some("HostTerminal")),
+                ]);
+            });
+            let writes = Arc::new(Mutex::new(Vec::new()));
+            let backend = Recorder(writes.clone(), VecDeque::new());
+            let (view, vc) = cx.add_window_view(move |window, cx| {
+                let session = cx.new(|_| TerminalSession::new(Box::new(backend), 40, 10));
+                let focus = cx.focus_handle();
+                window.focus(&focus, cx);
+                Host { session, focus, above, toggled: 0, bubbled: Vec::new() }
+            });
+            vc.run_until_parked();
+            writes.lock().unwrap().clear();
+            (view, vc, writes)
+        }
+
+        /// The dock shape: the host's listener is above the grid, so its
+        /// action runs and the pty gets nothing.
+        #[gpui::test]
+        fn a_host_bound_ctrl_backtick_runs_the_host_action_and_sends_nothing(cx: &mut gpui::TestAppContext) {
+            let (view, vc, writes) = focused_grid(cx, true);
+            vc.simulate_keystrokes("ctrl-`");
+            assert_eq!(view.read_with(vc, |host, _| host.toggled), 1, "the host's action ran");
+            assert!(writes.lock().unwrap().is_empty(), "the pty got {:?}", writes.lock().unwrap());
+        }
+
+        /// The pane shape: the binding matched but its listener is not on the
+        /// grid's path, so the keystroke reaches the grid. It is the host's,
+        /// not the shell's: nothing is typed, and it bubbles on to the host.
+        #[gpui::test]
+        fn a_host_bound_chord_with_no_listener_on_the_path_is_not_typed(cx: &mut gpui::TestAppContext) {
+            let (view, vc, writes) = focused_grid(cx, false);
+            vc.simulate_keystrokes("ctrl-`");
+            assert!(writes.lock().unwrap().is_empty(), "the pty got {:?}", writes.lock().unwrap());
+            assert_eq!(view.read_with(vc, |host, _| host.bubbled.clone()), vec!["ctrl-`".to_string()], "the key goes on to the host");
+            // An unbound chord of the same shape is still the terminal's.
+            vc.simulate_keystrokes("ctrl-=");
+            assert_eq!(writes.lock().unwrap().concat(), b"=");
+        }
+
+        /// The shell's own control keys still reach it, even when the host
+        /// binds them somewhere the grid's path has no listener for.
+        #[gpui::test]
+        fn ctrl_c_and_arrows_still_reach_the_shell(cx: &mut gpui::TestAppContext) {
+            let (view, vc, writes) = focused_grid(cx, false);
+            vc.simulate_keystrokes("ctrl-c up enter a");
+            assert_eq!(writes.lock().unwrap().concat(), b"\x03\x1b[A\ra");
+            assert_eq!(view.read_with(vc, |host, _| host.toggled), 0);
         }
     }
 }
