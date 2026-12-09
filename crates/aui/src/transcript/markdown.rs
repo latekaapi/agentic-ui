@@ -1546,15 +1546,16 @@ struct SpanCtx {
 
 /// Applies the selection state to a freshly built cell element: the visible
 /// range when the app's selection sits on `key`, link ranges with their click
-/// intent, and the selection-change intent. `text_len` is the cell's shaped
-/// byte length, for resolving a cross-cell span's slice of this cell.
+/// intent, and the selection-change intent. A cross-cell span's slice of this
+/// cell is resolved against the element's own text, so it lands on that
+/// text's char boundaries.
 fn finish_cell(
     mut element: SelectableText,
     key: &SelectionKey,
     links: Vec<LinkRange>,
     sel: &SelCtx,
-    text_len: usize,
 ) -> SelectableText {
+    let text = element.text().clone();
     if let Some((marks, colors)) = &sel.find {
         let local = super::find::cell_marks(marks, key, *colors);
         if !local.is_empty() {
@@ -1565,7 +1566,7 @@ fn finish_cell(
         if let Some(range) = span
             .current
             .as_ref()
-            .and_then(|current| current.range_for_cell(key, text_len, &span.order))
+            .and_then(|current| current.range_for_cell(key, &text, &span.order))
         {
             element = element.selection(Some(range));
         }
@@ -1618,13 +1619,12 @@ fn inline_element(
     if text.is_empty() {
         return div().into_any_element();
     }
-    let len = text.len();
     let element = selectable_text(id, key.clone(), text)
         .runs(runs)
         .selection_color(sel.color);
     div()
         .w_full()
-        .child(finish_cell(element, &key, links, sel, len))
+        .child(finish_cell(element, &key, links, sel))
         .into_any_element()
 }
 
@@ -1881,13 +1881,12 @@ fn render_block(
                 return div().into_any_element();
             }
             let key = SelectionKey::heading(&sel.prefix, index);
-            let len = text.len();
             let element = selectable_text(block_id(id, index, "h"), key.clone(), text)
                 .runs(runs)
                 .selection_color(sel.color);
             let body = div()
                 .w_full()
-                .child(finish_cell(element, &key, links, sel, len))
+                .child(finish_cell(element, &key, links, sel))
                 .into_any_element();
             div()
                 .w_full()
@@ -1948,7 +1947,7 @@ fn render_block(
                 if let Some(range) = span
                     .current
                     .as_ref()
-                    .and_then(|current| current.range_for_cell(&key, text.len(), &span.order))
+                    .and_then(|current| current.range_for_cell(&key, text, &span.order))
                 {
                     fenced = fenced.selection(Some(range));
                 }
@@ -3666,5 +3665,106 @@ mod tests {
         assert_eq!(lines("b"), Some((12, 12)), "the header row");
         assert_eq!(lines("r1"), Some((14, 14)));
         assert_eq!(lines("y"), Some((15, 15)));
+    }
+
+    /// A-037 in a window: dragging across cells over text with emoji and
+    /// curly quotes, while a sibling view shares the held span (a turn whose
+    /// text blocks share one turn id — keys repeat, so the span's offsets,
+    /// taken from the dragged view, land wherever they land in the
+    /// sibling's cells). The sibling is all ’ (three bytes each), so any
+    /// offset off a multiple of three falls inside a char. Before the fix
+    /// gpui panicked "invalid text run" in `SelectableText::request_layout`.
+    mod cross_block_drag {
+        use super::super::markdown;
+        use super::style;
+        use crate::transcript::{message_selected_text, MessageSelection, SpanEvent, SpanSession};
+        use gpui::{div, point, prelude::*, px, Context, Modifiers, MouseButton, Window};
+
+        const DRAGGED: &str = "Hi \u{1f44b} there, \u{201c}quoted\u{201d} words.\n\nIt\u{2019}s a reply line \u{1f389} with \u{2019}curly\u{2019} quotes.";
+        const SIBLING: &str = "\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\n\n\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}";
+
+        struct Host {
+            session: SpanSession,
+            held: Option<MessageSelection>,
+        }
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let this = cx.entity().downgrade();
+                let dragged = markdown("dragged", DRAGGED, style())
+                    .span_selection(self.held.as_ref())
+                    .on_span_event(move |event: SpanEvent, _, cx| {
+                        let _ = this.update(cx, |host, cx| {
+                            host.held = host.session.apply(host.held.take(), &event);
+                            cx.notify();
+                        });
+                    });
+                let sibling = markdown("sibling", SIBLING, style()).span_selection(self.held.as_ref());
+                div().w(px(420.0)).child(dragged).child(sibling)
+            }
+        }
+
+        #[gpui::test]
+        fn a_cross_block_drag_over_emoji_and_curly_quotes_paints_without_a_panic(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let (view, vc) = cx.add_window_view(|_, _| Host { session: SpanSession::default(), held: None });
+            vc.run_until_parked();
+            // Press near the top-left of the dragged view's first paragraph.
+            let mut pressed = None;
+            for y in (2..40).step_by(2) {
+                let at = point(px(30.0), px(y as f32));
+                vc.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+                vc.run_until_parked();
+                if view.read_with(vc, |host, _| host.session.is_active()) {
+                    pressed = Some(at);
+                    break;
+                }
+                vc.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+                vc.run_until_parked();
+            }
+            let pressed = pressed.expect("a press lands in the dragged view's first paragraph");
+            // Drag down into the second paragraph and across it: every
+            // hover re-renders both views with the new span.
+            let top = f32::from(pressed.y) as i32;
+            let mut crossed = false;
+            for y in (top..top + 80).step_by(6) {
+                for x in (4..400).step_by(7) {
+                    vc.simulate_mouse_move(point(px(x as f32), px(y as f32)), Some(MouseButton::Left), Modifiers::default());
+                    vc.run_until_parked();
+                    crossed |= view.read_with(vc, |host, _| host.held.as_ref().is_some_and(|s| s.anchor.cell != s.focus.cell));
+                }
+            }
+            assert!(crossed, "the drag crossed into the second paragraph");
+            let held = view.read_with(vc, |host, _| host.held.clone()).expect("the drag holds a span");
+            let copied = message_selected_text(DRAGGED, &held).expect("the span copies");
+            assert!(!copied.is_empty());
+        }
+    }
+
+    /// A-037, deterministic: a span whose ends were taken from one view,
+    /// handed to a sibling whose cells under the same keys hold ’ where the
+    /// offsets fall, paints instead of panicking.
+    #[gpui::test]
+    fn a_span_offset_inside_a_curly_apostrophe_paints(cx: &mut gpui::TestAppContext) {
+        use crate::transcript::{MessageSelection, SelectionEndpoint, SelectionKey};
+        use gpui::{div, prelude::*, px, Context, Window};
+        struct Host(MessageSelection);
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .w(px(420.0))
+                    .child(markdown("a", "First paragraph.\n\nIt\u{2019}s a reply line.", style()).span_selection(Some(&self.0)))
+                    .child(markdown("b", "Other words here.\n\nAnother plain line.", style()).span_selection(Some(&self.0)))
+            }
+        }
+        cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+        // Offsets valid in "b"; in "a", p1 byte 3 is inside ’ (bytes 2..5).
+        let span = MessageSelection::new(
+            SelectionEndpoint { cell: SelectionKey::paragraph("", 0), offset: 6 },
+            SelectionEndpoint { cell: SelectionKey::paragraph("", 1), offset: 3 },
+        )
+        .expect("two cells");
+        let (_view, vc) = cx.add_window_view(move |_, _| Host(span));
+        vc.run_until_parked();
     }
 }

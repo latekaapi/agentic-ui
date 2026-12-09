@@ -125,8 +125,10 @@ pub(crate) type SelectionHandler = Rc<dyn Fn(Option<TextSelection>, &mut Window,
 /// One end of a cross-cell span: which cell, and the byte offset into that
 /// cell's shaped text. Offsets come from the same `index_for_position`
 /// mapping drags use, so they sit on char boundaries of the text the cell
-/// painted; stale offsets (the source edited mid-drag) clamp at render and
-/// copy time instead of panicking.
+/// painted; but a span can be shown over another text than the one that
+/// produced it (the source edited mid-drag, or a sibling view whose cells
+/// share the keys), so render and copy both snap it to whole chars through
+/// [`clamp_range`] instead of trusting it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectionEndpoint {
     /// The cell holding this end of the span.
@@ -202,14 +204,33 @@ impl MessageSelection {
         order.iter().position(|key| key == cell)
     }
 
-    /// The visible range over a cell holding `text_len` bytes, given the
-    /// cells' document `order`: a partial slice in an endpoint cell, the full
-    /// `0..text_len` for cells strictly between the ends, and the normalized
-    /// range when both ends share the cell. `None` when the cell takes no
-    /// part in the span (outside it, an empty slice, or a key the source no
-    /// longer renders). Reversed drags (focus before anchor) render exactly
-    /// like forward ones.
+    /// The visible range over a cell painting `text`, given the cells'
+    /// document `order`: a partial slice in an endpoint cell, the whole text
+    /// for cells strictly between the ends, and the normalized range when
+    /// both ends share the cell. `None` when the cell takes no part in the
+    /// span (outside it, an empty slice, or a key the source no longer
+    /// renders). Reversed drags (focus before anchor) render exactly like
+    /// forward ones.
+    ///
+    /// The endpoint offsets are not trusted to fit `text`: keys repeat
+    /// across views, so a host that hands one span to two sibling views (a
+    /// turn's text blocks) gives each the other's offsets, and a stale span
+    /// outlives an edit. Every range returned goes through [`clamp_range`],
+    /// so it sits on this text's char boundaries (A-037: an offset inside
+    /// ’ split a run and gpui panicked "invalid text run").
     pub(crate) fn range_for_cell(
+        &self,
+        cell: &SelectionKey,
+        text: &str,
+        order: &[SelectionKey],
+    ) -> Option<Range<usize>> {
+        self.raw_range_for_cell(cell, text.len(), order)
+            .and_then(|range| clamp_range(range, text))
+    }
+
+    /// [`range_for_cell`](Self::range_for_cell) in raw offsets, clamped to
+    /// `text_len` but not yet to char boundaries.
+    fn raw_range_for_cell(
         &self,
         cell: &SelectionKey,
         text_len: usize,
@@ -410,10 +431,13 @@ pub(crate) fn normalize_range(anchor: usize, focus: usize) -> Option<Range<usize
     }
 }
 
-/// Clamps a range to `text`, snapping both ends down to char boundaries;
-/// `None` when nothing remains (empty text, or an empty / fully out-of-range
-/// span). Every slice into cell text goes through here, so event indices can
-/// never panic a copy.
+/// Clamps a range to `text` and widens it to whole chars: the start snaps
+/// down and the end up to char boundaries, so a range that touches part of
+/// a char covers all of it. `None` when nothing remains (empty text, or an
+/// empty / fully out-of-range span). Every slice into cell text and every
+/// painted selection goes through here, so the highlight and the copy agree
+/// on the same chars and an offset inside one can never panic a copy or
+/// split a text run.
 pub(crate) fn clamp_range(range: Range<usize>, text: &str) -> Option<Range<usize>> {
     if text.is_empty() {
         return None;
@@ -424,8 +448,8 @@ pub(crate) fn clamp_range(range: Range<usize>, text: &str) -> Option<Range<usize
     while start > 0 && !text.is_char_boundary(start) {
         start -= 1;
     }
-    while end > 0 && !text.is_char_boundary(end) {
-        end -= 1;
+    while end < len && !text.is_char_boundary(end) {
+        end += 1;
     }
     if start >= end {
         None
@@ -527,11 +551,6 @@ pub(crate) fn paragraph_range(text: &str) -> Range<usize> {
     0..text.len()
 }
 
-/// Splits `runs` around `range` and paints the inside pieces with `color`
-/// behind the glyphs, so the selection reads exactly like the code-span
-/// grounds the transcript already paints. `range` is clamped to `text_len`
-/// first; pieces outside it keep their own background (a selected code span
-/// swaps its ground for the selection colour).
 /// The runs a cell paints before the selection is applied.
 ///
 /// Caller runs win. With none, the cell is one implicit run built by
@@ -556,17 +575,22 @@ pub(crate) fn base_runs(
     }
 }
 
+/// Splits `runs` around `range` and paints the inside pieces with `color`
+/// behind the glyphs, so the selection reads exactly like the code-span
+/// grounds the transcript already paints. `range` goes through
+/// [`clamp_range`] over `text` first — clamped and widened to whole chars —
+/// because gpui's `StyledText::with_runs` panics ("invalid text run") on a
+/// run that ends inside a char; pieces outside it keep their own background
+/// (a selected code span swaps its ground for the selection colour).
 pub(crate) fn apply_selection(
     runs: Vec<TextRun>,
-    text_len: usize,
+    text: &str,
     range: &Range<usize>,
     color: Hsla,
 ) -> Vec<TextRun> {
-    let start = range.start.min(text_len);
-    let end = range.end.min(text_len);
-    if start >= end {
+    let Some(Range { start, end }) = clamp_range(range.clone(), text) else {
         return runs;
-    }
+    };
     let mut out = Vec::with_capacity(runs.len() + 2);
     let mut cursor = 0;
     for run in runs {
@@ -711,6 +735,11 @@ pub(crate) fn selectable_text(
 }
 
 impl SelectableText {
+    /// The shaped text this cell paints: what selection ranges index into.
+    pub(crate) fn text(&self) -> &SharedString {
+        &self.text
+    }
+
     /// The text runs (same shape as `StyledText::with_runs`).
     pub(crate) fn runs(mut self, runs: Vec<TextRun>) -> Self {
         self.runs = runs;
@@ -793,7 +822,8 @@ impl SelectableText {
     /// is consumed by one layout pass, and nothing reads `self.runs` after
     /// this. Text is a `SharedString`, so its clone is a refcount bump.
     fn build_styled(&mut self, window: &mut Window) -> StyledText {
-        let text_len = self.text.len();
+        let text = self.text.clone();
+        let text_len = text.len();
         let given = std::mem::take(&mut self.runs);
         let had_runs = !given.is_empty();
         // Without caller runs the whole text is one implicit run; with runs
@@ -818,11 +848,11 @@ impl SelectableText {
         let styled = StyledText::new(self.text.clone());
         let marked = !self.marks.is_empty();
         for (range, color) in std::mem::take(&mut self.marks) {
-            base = apply_selection(base, text_len, &range, color);
+            base = apply_selection(base, &text, &range, color);
         }
         match (&self.selection, self.color) {
             (Some(range), Some(color)) => {
-                styled.with_runs(apply_selection(base, text_len, range, color))
+                styled.with_runs(apply_selection(base, &text, range, color))
             }
             _ if !had_runs && !marked => styled,
             _ => styled.with_runs(base),
@@ -1192,7 +1222,7 @@ mod tests {
 
         // And the colour must survive the selection pass, which only sets a
         // background: highlight AND glyphs, never highlight alone.
-        let selected = apply_selection(out, 11, &(0..5), gpui::red());
+        let selected = apply_selection(out, "hello world", &(0..5), gpui::red());
         assert!(
             selected.iter().all(|r| r.color == ink()),
             "apply_selection must not change the glyph colour"
@@ -1226,9 +1256,11 @@ mod tests {
         assert_eq!(clamp_range(0..100, "hi"), Some(0..2));
         assert_eq!(clamp_range(5..5, "hello world"), None);
         assert_eq!(clamp_range(0..2, ""), None);
-        // Mid-char ends snap down to boundaries.
-        assert_eq!(clamp_range(0..2, "héllo"), Some(0..1));
-        assert_eq!(clamp_range(1..2, "héllo"), None);
+        // Mid-char ends widen to the whole char: the start snaps down, the
+        // end up, so the copy takes every char the highlight touches.
+        assert_eq!(clamp_range(0..2, "héllo"), Some(0..3));
+        assert_eq!(clamp_range(1..2, "héllo"), Some(1..3));
+        assert_eq!(clamp_range(2..3, "héllo"), Some(1..3));
     }
 
     #[test]
@@ -1259,7 +1291,7 @@ mod tests {
     fn selection_splits_runs_and_keeps_the_rest() {
         let red = gpui::red();
         let runs = vec![run(5), run(5)];
-        let out = apply_selection(runs, 10, &(3..8), red);
+        let out = apply_selection(runs, "0123456789", &(3..8), red);
         let lens: Vec<usize> = out.iter().map(|run| run.len).collect();
         assert_eq!(lens, vec![3, 2, 3, 2]);
         assert_eq!(
@@ -1282,14 +1314,83 @@ mod tests {
             background_color: Some(ink()),
             ..TextRun::default()
         };
-        let out = apply_selection(vec![code], 4, &(1..3), red);
+        let out = apply_selection(vec![code], "code", &(1..3), red);
         assert_eq!(out.len(), 3);
         assert_eq!(out[1].background_color, Some(red));
         assert_eq!(out[0].background_color, Some(ink()));
         // Out-of-range selections leave runs untouched.
         let runs = vec![run(4)];
-        assert_eq!(apply_selection(runs.clone(), 4, &(9..12), red), runs);
-        assert_eq!(apply_selection(runs.clone(), 4, &(2..2), red), runs);
+        assert_eq!(apply_selection(runs.clone(), "code", &(9..12), red), runs);
+        assert_eq!(apply_selection(runs.clone(), "code", &(2..2), red), runs);
+    }
+
+    /// Every run boundary `runs` puts into `text` sits on a char boundary,
+    /// and the runs cover the text exactly: what gpui's
+    /// `StyledText::with_runs` asserts ("invalid text run") before it lays a
+    /// cell out.
+    fn assert_runs_on_boundaries(text: &str, runs: &[TextRun]) {
+        let mut at = 0;
+        for run in runs {
+            at += run.len;
+            assert!(
+                at <= text.len() && text.is_char_boundary(at),
+                "a run ends at byte {at}, inside a char of {text:?}: {:?}",
+                runs.iter().map(|r| r.len).collect::<Vec<_>>()
+            );
+        }
+        assert_eq!(at, text.len(), "the runs cover the text exactly");
+    }
+
+    /// A-037: a selection whose end falls inside ’ (U+2019, three bytes)
+    /// split the run inside the char and gpui panicked "invalid text run"
+    /// laying the cell out. The range snaps outward to whole chars instead.
+    #[test]
+    fn a_selection_ending_inside_a_curly_apostrophe_builds_runs_on_char_boundaries() {
+        let text = "It\u{2019}s a reply line.";
+        let red = gpui::red();
+        // ’ is bytes 2..5: an end at 3 or 4, a start at 3 or 4, both inside.
+        for range in [0..3, 0..4, 3..9, 4..text.len(), 3..4] {
+            let out = apply_selection(vec![run(text.len())], text, &range, red);
+            assert_runs_on_boundaries(text, &out);
+            // The highlight covers the whole char the range touched.
+            let mut at = 0;
+            for r in &out {
+                if r.background_color == Some(red) {
+                    assert!(at <= range.start && at + r.len >= range.end, "{range:?} widens to whole chars");
+                }
+                at += r.len;
+            }
+        }
+        // Caller runs split on their own boundaries survive too.
+        let given = vec![run(2), run(3), run(text.len() - 5)];
+        let out = apply_selection(given, text, &(1..4), red);
+        assert_runs_on_boundaries(text, &out);
+    }
+
+    /// A-037: the cross-cell mapping hands a cell a slice built from an
+    /// offset some other text produced (a sibling view sharing keys, a
+    /// stale span); the slice it returns must be boundary-valid for THIS
+    /// cell's text, for the partial ends and the single-cell case alike.
+    #[test]
+    fn cross_cell_ranges_land_on_char_boundaries_of_the_cell_they_paint() {
+        let (a, b, _, order) = three_cells();
+        let quotes = "\u{2019}\u{2019}\u{2019}\u{2019}"; // 12 bytes, boundaries at multiples of 3
+        let emoji = "ok \u{1f44b} \u{201c}hi\u{201d}"; // 👋 is 4 bytes
+        for lo in 0..=12 {
+            for hi in 0..=emoji.len() {
+                let span = MessageSelection::new(endpoint(&a, lo), endpoint(&b, hi)).expect("two cells");
+                if let Some(range) = span.range_for_cell(&a, quotes, &order) {
+                    assert!(quotes.is_char_boundary(range.start) && quotes.is_char_boundary(range.end), "{lo}: {range:?}");
+                }
+                if let Some(range) = span.range_for_cell(&b, emoji, &order) {
+                    assert!(emoji.is_char_boundary(range.start) && emoji.is_char_boundary(range.end), "{hi}: {range:?}");
+                }
+                let same = MessageSelection::new(endpoint(&a, lo), endpoint(&a, hi.min(13))).filter(|_| lo != hi.min(13));
+                if let Some(range) = same.and_then(|s| s.range_for_cell(&a, quotes, &order)) {
+                    assert!(quotes.is_char_boundary(range.start) && quotes.is_char_boundary(range.end), "{lo}..{hi}: {range:?}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -1354,23 +1455,23 @@ mod tests {
         let (a, b, _, order) = three_cells();
         let text = "hello world";
         let span = MessageSelection::new(endpoint(&a, 2), endpoint(&a, 7)).expect("a range spans");
-        assert_eq!(span.range_for_cell(&a, text.len(), &order), Some(2..7));
-        assert_eq!(span.range_for_cell(&b, text.len(), &order), None);
+        assert_eq!(span.range_for_cell(&a, text, &order), Some(2..7));
+        assert_eq!(span.range_for_cell(&b, text, &order), None);
         // Reversed offsets paint the same range.
         let reversed = MessageSelection {
             anchor: endpoint(&a, 7),
             focus: endpoint(&a, 2),
         };
-        assert_eq!(reversed.range_for_cell(&a, text.len(), &order), Some(2..7));
+        assert_eq!(reversed.range_for_cell(&a, text, &order), Some(2..7));
     }
 
     #[test]
     fn ranges_span_two_cells_with_partial_ends() {
         let (a, b, c, order) = three_cells();
         let span = MessageSelection::new(endpoint(&a, 6), endpoint(&b, 3)).expect("two cells span");
-        assert_eq!(span.range_for_cell(&a, 11, &order), Some(6..11));
-        assert_eq!(span.range_for_cell(&b, 9, &order), Some(0..3));
-        assert_eq!(span.range_for_cell(&c, 9, &order), None);
+        assert_eq!(span.range_for_cell(&a, &"x".repeat(11), &order), Some(6..11));
+        assert_eq!(span.range_for_cell(&b, &"x".repeat(9), &order), Some(0..3));
+        assert_eq!(span.range_for_cell(&c, &"x".repeat(9), &order), None);
     }
 
     #[test]
@@ -1379,15 +1480,16 @@ mod tests {
         // Focus before anchor: the same cells highlight.
         let span =
             MessageSelection::new(endpoint(&c, 4), endpoint(&a, 6)).expect("many cells span");
-        assert_eq!(span.range_for_cell(&a, 11, &order), Some(6..11));
-        assert_eq!(span.range_for_cell(&b, 9, &order), Some(0..9));
-        assert_eq!(span.range_for_cell(&c, 8, &order), Some(0..4));
+        assert_eq!(span.range_for_cell(&a, &"x".repeat(11), &order), Some(6..11));
+        assert_eq!(span.range_for_cell(&b, &"x".repeat(9), &order), Some(0..9));
+        assert_eq!(span.range_for_cell(&c, &"x".repeat(8), &order), Some(0..4));
         let forward =
             MessageSelection::new(endpoint(&a, 6), endpoint(&c, 4)).expect("forward spans");
         for (cell, len) in [(&a, 11), (&b, 9), (&c, 8)] {
+            let text = "x".repeat(len);
             assert_eq!(
-                span.range_for_cell(cell, len, &order),
-                forward.range_for_cell(cell, len, &order),
+                span.range_for_cell(cell, &text, &order),
+                forward.range_for_cell(cell, &text, &order),
                 "reversed drags render like forward ones"
             );
         }
@@ -1398,18 +1500,18 @@ mod tests {
         let (a, b, _, order) = three_cells();
         let span = MessageSelection::new(endpoint(&a, 6), endpoint(&b, 3)).expect("two cells span");
         let missing = SelectionKey::paragraph("", 9);
-        assert_eq!(span.range_for_cell(&missing, 11, &order), None);
+        assert_eq!(span.range_for_cell(&missing, &"x".repeat(11), &order), None);
         // Empty cells never highlight, even in between.
-        assert_eq!(span.range_for_cell(&b, 0, &order), None);
+        assert_eq!(span.range_for_cell(&b, &"x".repeat(0), &order), None);
         // Past-the-end offsets clamp; a fully past-the-end end selects nothing.
-        assert_eq!(span.range_for_cell(&a, 4, &order), None);
-        assert_eq!(span.range_for_cell(&b, 1, &order), Some(0..1));
+        assert_eq!(span.range_for_cell(&a, &"x".repeat(4), &order), None);
+        assert_eq!(span.range_for_cell(&b, "x", &order), Some(0..1));
         // A stale endpoint key drops the whole span.
         let stale = MessageSelection {
             anchor: endpoint(&missing, 0),
             focus: endpoint(&b, 3),
         };
-        assert_eq!(stale.range_for_cell(&b, 9, &order), None);
+        assert_eq!(stale.range_for_cell(&b, &"x".repeat(9), &order), None);
     }
 
     #[test]
