@@ -42,6 +42,9 @@ pub enum QueueIntent {
     /// Unqueue it and interject it into the running turn instead
     /// (MSP `turn/unqueue` then `turn/steer`).
     Steer,
+    /// Send it now as its own turn: a row the host marked
+    /// [`QueueStripRow::sendable`] (a queue a Stop left waiting).
+    Send,
 }
 
 type QueueHandler = std::rc::Rc<dyn Fn(QueueIntent, &mut Window, &mut App)>;
@@ -52,12 +55,13 @@ pub struct QueueRow {
     id: ElementId,
     text: SharedString,
     editing: bool,
+    sendable: bool,
     on_intent: Option<QueueHandler>,
 }
 
 /// A queued message.
 pub fn queue_row(id: impl Into<ElementId>, text: impl Into<SharedString>) -> QueueRow {
-    QueueRow { id: id.into(), text: text.into(), editing: false, on_intent: None }
+    QueueRow { id: id.into(), text: text.into(), editing: false, sendable: false, on_intent: None }
 }
 
 impl QueueRow {
@@ -66,6 +70,12 @@ impl QueueRow {
     /// is removed until the wire says it was.
     pub(crate) fn editing(mut self) -> Self {
         self.editing = true;
+        self
+    }
+
+    /// Draws the row's Send, before its ✕.
+    pub(crate) fn sendable(mut self) -> Self {
+        self.sendable = true;
         self
     }
 
@@ -117,7 +127,18 @@ impl RenderOnce for QueueRow {
                     .text_color(p.fg_muted)
                     .child(if self.editing { "editing" } else { "queued" }),
             )
-            .child(div().flex_1().min_w(px(0.0)).truncate().child(self.text))
+            .child(div().flex_1().min_w(px(0.0)).truncate().child(self.text.clone()))
+            .when(self.sendable, |row| {
+                row.child(
+                    div()
+                        .id((id.clone(), "send-wrap"))
+                        .flex_none()
+                        .debug_selector(|| "queue-row-send".to_owned())
+                        .role(gpui::Role::Button)
+                        .aria_label(format!("Send queued message: {}", self.text.replace('\n', " ")))
+                        .child(crate::data::button((id.clone(), "send"), "Send").size(crate::data::ButtonSize::Xs).primary().on_click(emit(QueueIntent::Send))),
+                )
+            })
             .child(
                 div()
                     .id((id, "remove"))
@@ -224,12 +245,21 @@ pub struct QueueStripRow {
     /// Whether this row is the one currently being edited — its text is in the
     /// composer and the row is waiting for `turn/unqueued` to confirm it.
     pub(crate) editing: bool,
+    /// Whether the row offers its own Send ([`QueueIntent::Send`]).
+    pub(crate) sendable: bool,
 }
 
 impl QueueStripRow {
     /// A queued row.
     pub fn new(id: impl Into<SharedString>, text: impl Into<SharedString>) -> Self {
-        Self { id: id.into(), text: text.into(), editing: false }
+        Self { id: id.into(), text: text.into(), editing: false, sendable: false }
+    }
+
+    /// Gives the row its own Send (A-051: after a Stop the queue waits,
+    /// and any row can go next).
+    pub fn sendable(mut self) -> Self {
+        self.sendable = true;
+        self
     }
 
     /// Marks the row as the one being edited.
@@ -285,8 +315,41 @@ impl RenderOnce for QueueStrip {
             if row.editing {
                 element = element.editing();
             }
+            if row.sendable {
+                element = element.sendable();
+            }
             column = column.child(element);
         }
         column
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct Host(Rc<RefCell<Vec<(SharedString, QueueIntent)>>>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let got = self.0.clone();
+            let rows = vec![QueueStripRow::new("a", "first"), QueueStripRow::new("b", "second").sendable()];
+            div().w(px(500.0)).child(queue_strip("queue", rows).on_intent(move |id, intent, _, _| got.borrow_mut().push((id.clone(), intent))))
+        }
+    }
+
+    /// A-051 (9 Dec audit): after a Stop any queued row can go next, by
+    /// its own Send; a row not marked sendable draws none.
+    #[gpui::test]
+    fn a_sendable_row_sends_itself(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let got = Rc::new(RefCell::new(Vec::new()));
+        let (_host, cx) = cx.add_window_view(|_, _| Host(got.clone()));
+        cx.run_until_parked();
+        let send = cx.debug_bounds("queue-row-send").expect("the sendable row draws its Send");
+        cx.simulate_click(send.center(), gpui::Modifiers::none());
+        assert_eq!(*got.borrow(), vec![(SharedString::from("b"), QueueIntent::Send)]);
     }
 }
