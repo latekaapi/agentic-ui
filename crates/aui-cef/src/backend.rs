@@ -1239,6 +1239,66 @@ wrap_client! {
     }
 }
 
+// The DevTools browser's client (A-061). `show_dev_tools` without one left
+// DevTools with no keyboard handler, so ⌥⌘I pressed inside them never
+// reached the host and could not close them. Only the toggle is routed:
+// the host's other claimed keys (⌘W, ⌘L …) belong to the page, not to
+// DevTools. Chromium's own commands are blocked as on a page, so no stray
+// Chrome window opens from DevTools either.
+wrap_client! {
+    struct DevtoolsClient {
+        _unit: (),
+    }
+
+    impl Client {
+        fn keyboard_handler(&self) -> Option<KeyboardHandler> {
+            Some(DevtoolsKeyboard::new(()))
+        }
+
+        fn command_handler(&self) -> Option<CommandHandler> {
+            Some(AuiCommands::new(()))
+        }
+    }
+}
+
+/// Whether a keystroke pressed in DevTools goes to the host: only the toggle
+/// that closes them.
+fn devtools_hands_on(keystroke: &str) -> bool {
+    keystroke == "alt-cmd-i"
+}
+
+wrap_keyboard_handler! {
+    struct DevtoolsKeyboard {
+        _unit: (),
+    }
+
+    impl KeyboardHandler {
+        fn on_pre_key_event(
+            &self,
+            _browser: Option<&mut Browser>,
+            event: Option<&KeyEvent>,
+            _os_event: *mut u8,
+            is_keyboard_shortcut: Option<&mut ::std::os::raw::c_int>,
+        ) -> ::std::os::raw::c_int {
+            let Some(event) = event else { return 0 };
+            let consumed = if event.type_ == KeyEventType::KEYUP || event.type_ == KeyEventType::CHAR {
+                crate::keys::swallow_trailer(event.native_key_code, event.type_ == KeyEventType::KEYUP)
+            } else {
+                crate::keys::keystroke_of(event)
+                    .filter(|keystroke| devtools_hands_on(keystroke))
+                    .is_some_and(|keystroke| crate::keys::route_pre_key_event(keystroke, event.native_key_code))
+            };
+            if !consumed {
+                return 0;
+            }
+            if let Some(flag) = is_keyboard_shortcut {
+                *flag = 1;
+            }
+            1
+        }
+    }
+}
+
 wrap_display_handler! {
     struct AuiDisplay {
         shared: Page,
@@ -3139,7 +3199,8 @@ impl WebBackend for CefBackend {
             width: f32::from(b.size.width).round() as i32,
             height: f32::from(b.size.height).round() as i32,
         });
-        host.show_dev_tools(None, None, None, None);
+        let mut client = DevtoolsClient::new(());
+        host.show_dev_tools(None, Some(&mut client), None, None);
     }
 
     fn page_frame(&self, dark: bool) -> Option<aui_webview::PageFrame> {
@@ -3239,6 +3300,14 @@ mod tests {
 
     /// Owner screenshot 2026-10-11: Inspect's front end asked for a tab and
     /// landed in the sidebar. A `devtools:` address is never a host tab.
+    #[test]
+    fn devtools_hand_on_only_their_toggle() {
+        assert!(devtools_hands_on("alt-cmd-i"), "⌥⌘I inside DevTools reaches the host and closes them");
+        for page_key in ["cmd-w", "cmd-l", "cmd-t", "cmd-r", "alt-cmd-j"] {
+            assert!(!devtools_hands_on(page_key), "{page_key} stays with DevTools");
+        }
+    }
+
     #[test]
     fn devtools_addresses_are_never_tabs() {
         assert!(is_devtools_url("devtools://devtools/bundled/devtools_app.html?remoteBase=https://x"));
