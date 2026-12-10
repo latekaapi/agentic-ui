@@ -206,7 +206,7 @@ impl RenderOnce for PaneTabs {
                 None => button.into_any_element(),
             }
         });
-        let controls = PaneControls { id: (id.clone(), "controls").into(), add: None, add_bounds: None, maximise: self.maximise, on_close: self.on_close, divider: false, reserve: px(0.0) };
+        let controls = PaneControls { id: (id.clone(), "controls").into(), add: None, add_bounds: None, maximise: self.maximise, on_close: self.on_close, divider: false };
         h_flex()
             .id(id)
             .size_full()
@@ -233,7 +233,6 @@ pub struct PaneControls {
     maximise: Option<(bool, Handler)>,
     on_close: Option<Handler>,
     divider: bool,
-    reserve: Pixels,
 }
 
 /// About how wide [`pane_controls`] stand: the hairline and its margins (9),
@@ -243,17 +242,10 @@ pub const PANE_CONTROLS_W: f32 = 100.0;
 
 /// The pane's controls (see [`PaneControls`]).
 pub fn pane_controls(id: impl Into<ElementId>) -> PaneControls {
-    PaneControls { id: id.into(), add: None, add_bounds: None, maximise: None, on_close: None, divider: true, reserve: px(0.0) }
+    PaneControls { id: id.into(), add: None, add_bounds: None, maximise: None, on_close: None, divider: true }
 }
 
 impl PaneControls {
-    /// Room left free after ✕ (A-013): the shell's header end stands over
-    /// the end of the pane's row ([`crate::shell::AppShell::on_header_end_room`]).
-    pub fn reserve(mut self, room: Pixels) -> Self {
-        self.reserve = room;
-        self
-    }
-
     /// `＋`: opens the host's view menu; `open` holds it lit while the menu
     /// is up.
     pub fn on_add(mut self, open: bool, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
@@ -317,7 +309,6 @@ impl RenderOnce for PaneControls {
             .children(add)
             .children(maximise)
             .child(close)
-            .when(self.reserve > px(0.0), |d| d.child(div().flex_none().w(self.reserve)))
     }
 }
 
