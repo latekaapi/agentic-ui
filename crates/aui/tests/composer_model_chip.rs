@@ -107,3 +107,33 @@ fn single_provider_draws_no_provider_chip(cx: &mut TestAppContext) {
     assert!(!log.iter().any(|entry| entry == "Provider"), "no provider chip with a single provider, got {log:?}");
     assert!(log.iter().any(|entry| entry == "Mode"), "the sweep must still reach the mode chip, got {log:?}");
 }
+
+/// A-070 (9 Dec audit): Tab never reached the composer's chips. A chip that
+/// does something is a tab stop, and enter presses it.
+#[gpui::test]
+fn tab_reaches_the_model_chip_and_enter_presses_it(cx: &mut TestAppContext) {
+    cx.update(|cx| aui::init(aui::tokens::ThemeKind::Dark, cx));
+    let log: Log = Rc::new(RefCell::new(Vec::new()));
+    let (_host, vcx) = cx.add_window_view({
+        let log = log.clone();
+        move |_, _| ModelHost { log, choices: 3, single: false }
+    });
+    vcx.run_until_parked();
+    for _ in 0..20 {
+        vcx.update(|window, cx| window.focus_next(cx));
+        vcx.run_until_parked();
+        press_enter(vcx);
+        vcx.run_until_parked();
+        if log.borrow().iter().any(|line| line.starts_with("Model")) {
+            return;
+        }
+    }
+    panic!("no tab stop pressed the model chip: {:?}", log.borrow());
+}
+
+/// enter, down and up: gpui presses a focused element on the key's release.
+fn press_enter(vcx: &mut VisualTestContext) {
+    let keystroke = gpui::Keystroke::parse("enter").unwrap();
+    vcx.simulate_event(gpui::KeyDownEvent { keystroke: keystroke.clone(), is_held: false, prefer_character_input: false });
+    vcx.simulate_event(gpui::KeyUpEvent { keystroke });
+}

@@ -133,6 +133,9 @@ struct Shared {
     pending: HashMap<i32, Pending>,
     next_id: i32,
     browser: Option<Browser>,
+    /// A-061: where the host asked DevTools to open (screen DIPs, top-left
+    /// origin), read when CEF hands us their view.
+    devtools_at: Option<cef::Rect>,
     window: Option<cef::Window>,
     registration: Option<Registration>,
     /// The page window's root `NSView`, as an address (raw pointers are not `Send`).
@@ -1232,6 +1235,66 @@ wrap_client! {
 
         fn command_handler(&self) -> Option<CommandHandler> {
             Some(AuiCommands::new(()))
+        }
+    }
+}
+
+// The DevTools browser's client (A-061). `show_dev_tools` without one left
+// DevTools with no keyboard handler, so ⌥⌘I pressed inside them never
+// reached the host and could not close them. Only the toggle is routed:
+// the host's other claimed keys (⌘W, ⌘L …) belong to the page, not to
+// DevTools. Chromium's own commands are blocked as on a page, so no stray
+// Chrome window opens from DevTools either.
+wrap_client! {
+    struct DevtoolsClient {
+        _unit: (),
+    }
+
+    impl Client {
+        fn keyboard_handler(&self) -> Option<KeyboardHandler> {
+            Some(DevtoolsKeyboard::new(()))
+        }
+
+        fn command_handler(&self) -> Option<CommandHandler> {
+            Some(AuiCommands::new(()))
+        }
+    }
+}
+
+/// Whether a keystroke pressed in DevTools goes to the host: only the toggle
+/// that closes them.
+fn devtools_hands_on(keystroke: &str) -> bool {
+    keystroke == "alt-cmd-i"
+}
+
+wrap_keyboard_handler! {
+    struct DevtoolsKeyboard {
+        _unit: (),
+    }
+
+    impl KeyboardHandler {
+        fn on_pre_key_event(
+            &self,
+            _browser: Option<&mut Browser>,
+            event: Option<&KeyEvent>,
+            _os_event: *mut u8,
+            is_keyboard_shortcut: Option<&mut ::std::os::raw::c_int>,
+        ) -> ::std::os::raw::c_int {
+            let Some(event) = event else { return 0 };
+            let consumed = if event.type_ == KeyEventType::KEYUP || event.type_ == KeyEventType::CHAR {
+                crate::keys::swallow_trailer(event.native_key_code, event.type_ == KeyEventType::KEYUP)
+            } else {
+                crate::keys::keystroke_of(event)
+                    .filter(|keystroke| devtools_hands_on(keystroke))
+                    .is_some_and(|keystroke| crate::keys::route_pre_key_event(keystroke, event.native_key_code))
+            };
+            if !consumed {
+                return 0;
+            }
+            if let Some(flag) = is_keyboard_shortcut {
+                *flag = 1;
+            }
+            1
         }
     }
 }
@@ -2485,7 +2548,13 @@ wrap_browser_view_delegate! {
             is_devtools: ::std::os::raw::c_int,
         ) -> ::std::os::raw::c_int {
             if is_devtools == 1 {
-                return 0;
+                // A-061: CEF's own DevTools window opened frameless at the
+                // screen's corner, 800 × 600 over the host. With a place
+                // asked for, host them in a titled window there instead.
+                let at = locked(&self.shared).devtools_at.take();
+                let (Some(at), Some(view)) = (at, popup_browser_view) else { return 0 };
+                let mut delegate = DevtoolsWindowDelegate::new(RefCell::new(Some(view.clone())), at);
+                return if window_create_top_level(Some(&mut delegate)).is_some() { 1 } else { 0 };
             }
             let Some(popup_browser_view) = popup_browser_view else { return 0 };
             // Claim this popup's staged entry by identity — never "oldest
@@ -2513,6 +2582,58 @@ wrap_browser_view_delegate! {
             owner.events.push(WebEvent::PopupOpened { url: queued.url.clone(), foreground: queued.foreground });
             owner.popups.push(queued);
             1
+        }
+    }
+}
+
+wrap_window_delegate! {
+    // A-061: the DevTools front end in a window of its own: titled, with
+    // the standard buttons, at the place the host asked for.
+    struct DevtoolsWindowDelegate {
+        browser_view: RefCell<Option<BrowserView>>,
+        at: cef::Rect,
+    }
+
+    impl ViewDelegate {}
+
+    impl PanelDelegate {}
+
+    impl WindowDelegate {
+        fn on_window_created(&self, window: Option<&mut cef::Window>) {
+            let view = self.browser_view.borrow().clone();
+            let (Some(window), Some(view)) = (window, view) else { return };
+            let mut child = View::from(&view);
+            window.add_child_view(Some(&mut child));
+            window.set_title(Some(&CefString::from("Developer Tools")));
+            window.show();
+        }
+
+        fn on_window_destroyed(&self, _window: Option<&mut cef::Window>) {
+            *self.browser_view.borrow_mut() = None;
+        }
+
+        fn can_close(&self, _window: Option<&mut cef::Window>) -> ::std::os::raw::c_int {
+            let view = self.browser_view.borrow().clone();
+            match view.and_then(|v| v.browser()).and_then(|b| b.host()) {
+                Some(host) => host.try_close_browser(),
+                None => 1,
+            }
+        }
+
+        fn is_frameless(&self, _window: Option<&mut cef::Window>) -> ::std::os::raw::c_int {
+            0
+        }
+
+        fn with_standard_window_buttons(&self, _window: Option<&mut cef::Window>) -> ::std::os::raw::c_int {
+            1
+        }
+
+        fn initial_bounds(&self, _window: Option<&mut cef::Window>) -> cef::Rect {
+            self.at.clone()
+        }
+
+        fn window_runtime_style(&self) -> RuntimeStyle {
+            RuntimeStyle::CHROME
         }
     }
 }
@@ -3061,12 +3182,34 @@ impl WebBackend for CefBackend {
         }
     }
 
-    fn show_devtools(&mut self) {
-        // No window info: CEF opens DevTools in its own titled window — never
-        // adopted as a child of the page window, never flagged never-main.
-        if let Some(host) = browser_of(&self.page).and_then(|b| b.host()) {
-            host.show_dev_tools(None, None, None, None);
+    fn toggle_devtools(&mut self, at: Option<gpui::Bounds<gpui::Pixels>>) {
+        let Some(host) = browser_of(&self.page).and_then(|b| b.host()) else { return };
+        // A-061: ⌥⌘I closes them again (it only sent them behind).
+        if host.has_dev_tools() == 1 {
+            host.close_dev_tools();
+            return;
         }
+        // No window info: CEF hands the DevTools view to
+        // `on_popup_browser_view_created`, which hosts it in a titled window
+        // of our own at `at` — never adopted as a child of the page window,
+        // never flagged never-main. Without `at`, CEF places its own.
+        locked(&self.page).devtools_at = at.map(|b| cef::Rect {
+            x: f32::from(b.origin.x).round() as i32,
+            y: f32::from(b.origin.y).round() as i32,
+            width: f32::from(b.size.width).round() as i32,
+            height: f32::from(b.size.height).round() as i32,
+        });
+        let mut client = DevtoolsClient::new(());
+        host.show_dev_tools(None, Some(&mut client), None, None);
+    }
+
+    fn page_frame(&self, dark: bool) -> Option<aui_webview::PageFrame> {
+        // Measured live, 10 Dec (Chromium 154, Chrome style, toolbar NONE, dark
+        // appearance): a 1 pt strip of #4E4E4E along the top, the contents'
+        // top corners rounded at 8 pt over it, the bottom square. No feature
+        // flag tried turned it off (SideBySide, RoundedCorners and others).
+        // The light frame is not measured yet: no frame there.
+        dark.then(|| aui_webview::PageFrame { top: 1.0, radius: 8.0, color: gpui::rgb(0x4e4e4e).into() })
     }
 
     fn supports(&self, feature: BackendFeature) -> bool {
@@ -3157,6 +3300,14 @@ mod tests {
 
     /// Owner screenshot 2026-10-11: Inspect's front end asked for a tab and
     /// landed in the sidebar. A `devtools:` address is never a host tab.
+    #[test]
+    fn devtools_hand_on_only_their_toggle() {
+        assert!(devtools_hands_on("alt-cmd-i"), "⌥⌘I inside DevTools reaches the host and closes them");
+        for page_key in ["cmd-w", "cmd-l", "cmd-t", "cmd-r", "alt-cmd-j"] {
+            assert!(!devtools_hands_on(page_key), "{page_key} stays with DevTools");
+        }
+    }
+
     #[test]
     fn devtools_addresses_are_never_tabs() {
         assert!(is_devtools_url("devtools://devtools/bundled/devtools_app.html?remoteBase=https://x"));

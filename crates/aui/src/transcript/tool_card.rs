@@ -117,6 +117,7 @@ pub struct ToolCard {
     flat: bool,
     on_intent: Option<IntentHandler>,
     on_link: Option<LinkHandler>,
+    on_target: Option<LinkHandler>,
     select: Option<OutSelect>,
 }
 
@@ -147,6 +148,7 @@ pub fn tool_card(id: impl Into<ElementId>, verb: impl Into<SharedString>, target
         flat: false,
         on_intent: None,
         on_link: None,
+        on_target: None,
         select: None,
     }
 }
@@ -226,6 +228,16 @@ impl ToolCard {
     /// Without one the titles are plain text and the picture only shows.
     pub fn on_link(mut self, f: impl Fn(String, &mut Window, &mut App) + 'static) -> Self {
         self.on_link = Some(std::rc::Rc::new(f));
+        self
+    }
+}
+
+impl ToolCard {
+    /// The header's target (a read's path, say) was pressed (A-032): the
+    /// handler gets the target as drawn. With one the target is a link,
+    /// whose press never folds the card; without one it is plain text.
+    pub fn on_target(mut self, f: impl Fn(String, &mut Window, &mut App) + 'static) -> Self {
+        self.on_target = Some(std::rc::Rc::new(f));
         self
     }
 }
@@ -328,7 +340,22 @@ impl RenderOnce for ToolCard {
             .flat(self.flat)
             .header(glyph)
             .header(div().whitespace_nowrap().child(self.verb.clone()))
-            .header(div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(one_line(&self.target)))
+            .header(match self.on_target.clone() {
+                Some(open) => {
+                    let target = self.target.to_string();
+                    link((id.clone(), "target"), one_line(&self.target), LinkStyle::UnderlineOnHover, &p, move |_, w, cx| {
+                        cx.stop_propagation();
+                        open(target.clone(), w, cx)
+                    })
+                    .debug_selector(|| "tool-card-target".to_owned())
+                    .min_w(px(0.0))
+                    .truncate()
+                    .mono(TextRole::Caption, cx)
+                    .text_color(p.fg_muted)
+                    .into_any_element()
+                }
+                None => div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(one_line(&self.target)).into_any_element(),
+            })
             .header(div().flex_1());
 
         // The right cluster, gap 8: the result, then the duration, in faint
@@ -811,6 +838,37 @@ fn mcp_body(p: &Palette, params: &[(String, String)], result_json: &str, unfolde
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod target_link {
+        use super::super::tool_card;
+        use aui_protocol::{ToolBody, ToolStatus};
+        use gpui::{div, prelude::*, px, Context, Modifiers, Window};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        struct Host(Rc<RefCell<Vec<String>>>);
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let got = self.0.clone();
+                let body = ToolBody::Read { output_lines: vec!["print(1)".into()], lines: 1 };
+                div().w(px(500.0)).child(tool_card("card", "Read", "src/tally.py", ToolStatus::Success, body).on_target(move |target, _, _| got.borrow_mut().push(target)))
+            }
+        }
+
+        /// A-032 (9 Dec audit): a read's path in the header is a link the
+        /// host opens; it was inert text.
+        #[gpui::test]
+        fn the_header_target_opens_through_the_host(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+            let got = Rc::new(RefCell::new(Vec::new()));
+            let (_host, cx) = cx.add_window_view(|_, _| Host(got.clone()));
+            cx.run_until_parked();
+            let target = cx.debug_bounds("tool-card-target").expect("the target is a link");
+            cx.simulate_click(target.center(), Modifiers::none());
+            assert_eq!(*got.borrow(), vec!["src/tally.py".to_owned()]);
+        }
+    }
 
     mod selectable_output {
         use super::super::{output_text, tool_card};
