@@ -270,17 +270,19 @@ impl RenderOnce for TerminalTabs {
                 .rounded(px(CLOSE_RADIUS))
                 .reveal_on_hover(active)
                 .paint_states(StatePaint::new(), &p)
+                .role(gpui::Role::Button)
+                .aria_label(SharedString::from(format!("Close {}", tab.title)))
                 .child(icon(IconName::X).size(px(CLOSE_ICON)));
             if let Some(on_close) = self.on_action.clone() {
                 close = close.on_click(move |_, w, cx| on_close(TerminalTabsAction::Close(index), w, cx));
             }
-            el = el.child(close);
+            el = el.child(close).role(gpui::Role::Tab).aria_label(tab.title.clone()).aria_selected(active);
             if let Some(on_select) = self.on_action.clone() {
                 el = el.on_click(move |_, w, cx| on_select(TerminalTabsAction::Select(index), w, cx));
             }
             strip = strip.child(el);
         }
-        let mut plus = icon_button((id.clone(), "plus"), IconName::Plus).ghost().muted().size(ButtonSize::Xs).icon_size(px(ACTION_GLYPH));
+        let mut plus = icon_button((id.clone(), "plus"), IconName::Plus).ghost().muted().size(ButtonSize::Xs).icon_size(px(ACTION_GLYPH)).accessibility_label("New terminal");
         if let Some(on_new) = self.on_action.clone() {
             plus = plus.on_click(move |_, w, cx| on_new(TerminalTabsAction::New, w, cx));
         }
@@ -409,11 +411,15 @@ impl RenderOnce for TerminalDock {
         // flips down while maximized.
         let chevron = icon(IconName::ChevronDown).size(px(ACTION_GLYPH));
         let chevron = if self.maximized { chevron } else { chevron.rotate(gpui::radians(std::f32::consts::PI)) };
-        let mut maximize = icon_content_button((id.clone(), "maximize"), chevron).ghost().muted().size(ButtonSize::Xs);
+        let mut maximize = icon_content_button((id.clone(), "maximize"), chevron)
+            .ghost()
+            .muted()
+            .size(ButtonSize::Xs)
+            .accessibility_label(if self.maximized { "Restore the terminal" } else { "Maximise the terminal" });
         if let Some(f) = self.on_action.clone() {
             maximize = maximize.on_click(move |_, w, cx| f(TerminalDockAction::Maximize, w, cx));
         }
-        let mut dismiss = icon_button((id.clone(), "close"), IconName::X).ghost().muted().size(ButtonSize::Xs).icon_size(px(ACTION_GLYPH));
+        let mut dismiss = icon_button((id.clone(), "close"), IconName::X).ghost().muted().size(ButtonSize::Xs).icon_size(px(ACTION_GLYPH)).accessibility_label("Hide the terminal");
         if let Some(f) = self.on_action.clone() {
             dismiss = dismiss.on_click(move |_, w, cx| f(TerminalDockAction::Close, w, cx));
         }

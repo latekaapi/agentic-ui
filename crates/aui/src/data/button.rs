@@ -402,8 +402,13 @@ impl RenderOnce for Button {
         let pad = if self.square { px(0.0) } else { px(self.size.padding()) };
         let glyph_size = self.icon_size.unwrap_or(px(self.size.icon_size()));
 
+        // Every button is findable by its own id in a test window
+        // (`VisualTestContext::debug_bounds`), so an interaction test can click
+        // the control a person clicks. A no-op outside test builds.
+        let selector = id.to_string();
         let mut outer = div()
             .id(id)
+            .debug_selector(move || selector)
             .flex_none()
             .h(height)
             .when(self.square, |d| d.w(height))

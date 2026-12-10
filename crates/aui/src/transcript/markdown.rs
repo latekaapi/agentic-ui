@@ -403,6 +403,79 @@ fn code_link_target(code: &str) -> Option<LinkTarget> {
     (rooted || is_path_token(code)).then(|| LinkTarget::Path(code.to_string()))
 }
 
+/// Whether a code span that is not a link by itself ([`code_link_target`])
+/// names a file the host may own: a bare `name.ext` with a known extension,
+/// or a path with spaces in it (`docs/My Notes.md`). The library never
+/// decides that such a file exists — a host's [`CodeLinkProbe`] does, and
+/// only then is it drawn as a link (A-003: no dead links).
+pub fn code_file_candidate(code: &str) -> bool {
+    let code = code.trim();
+    if code.is_empty() || code.len() > 240 || code.contains('\n') || code.starts_with('-') || code.contains("://") {
+        return false;
+    }
+    if code_link_target(code).is_some() {
+        return false;
+    }
+    let base = strip_line_suffix(code);
+    let name = base.rsplit('/').next().unwrap_or("");
+    let Some(dot) = name.rfind('.') else { return false };
+    if dot == 0 || dot + 1 == name.len() {
+        return false;
+    }
+    // A bare name is one word; spaces only inside a path.
+    if !base.contains('/') && name.chars().any(char::is_whitespace) {
+        return false;
+    }
+    PATH_EXTENSIONS.contains(&name[dot + 1..].to_lowercase().as_str())
+}
+
+/// The host's answer for a [`code_file_candidate`]: the path a click opens
+/// (it resolves it like any link path), or `None` to leave it plain code.
+pub type CodeLinkProbe = Rc<dyn Fn(&str) -> Option<String>>;
+
+/// `blocks` with every candidate code span the probe resolves drawn as a
+/// [`Span::CodeLink`]; the text is unchanged, so selection and copy offsets
+/// stay as they were. `None` when nothing changed (the parsed blocks are
+/// shared, so this copies only when it must).
+fn probe_code_links(blocks: &[Block], probe: &CodeLinkProbe) -> Option<Vec<Block>> {
+    fn spans(spans: &[Span], probe: &CodeLinkProbe, changed: &mut bool) -> Vec<Span> {
+        spans
+            .iter()
+            .map(|span| match span {
+                Span::Code(code) if code_file_candidate(code) => match probe(code) {
+                    Some(path) => {
+                        *changed = true;
+                        Span::CodeLink { code: code.clone(), target: LinkTarget::Path(path) }
+                    }
+                    None => span.clone(),
+                },
+                other => other.clone(),
+            })
+            .collect()
+    }
+    fn block(this: &Block, probe: &CodeLinkProbe, changed: &mut bool) -> Block {
+        match this {
+            Block::Paragraph(s) => Block::Paragraph(spans(s, probe, changed)),
+            Block::Heading { level, spans: s } => Block::Heading { level: *level, spans: spans(s, probe, changed) },
+            Block::BulletList(items) => Block::BulletList(items.iter().map(|item| ListItem { spans: spans(&item.spans, probe, changed), ..item.clone() }).collect()),
+            Block::OrderedList { start, items } => Block::OrderedList {
+                start: *start,
+                items: items.iter().map(|item| ListItem { spans: spans(&item.spans, probe, changed), ..item.clone() }).collect(),
+            },
+            Block::Table { header, rows, align } => Block::Table {
+                header: header.iter().map(|cell| spans(cell, probe, changed)).collect(),
+                rows: rows.iter().map(|row| row.iter().map(|cell| spans(cell, probe, changed)).collect()).collect(),
+                align: align.clone(),
+            },
+            Block::Quote(inner) => Block::Quote(inner.iter().map(|b| block(b, probe, changed)).collect()),
+            other => other.clone(),
+        }
+    }
+    let mut changed = false;
+    let out: Vec<Block> = blocks.iter().map(|b| block(b, probe, &mut changed)).collect();
+    changed.then_some(out)
+}
+
 /// An inline code span: a [`Span::CodeLink`] when the whole span is a URL
 /// or a path, else plain [`Span::Code`].
 fn code_span(code: &str) -> Span {
@@ -1546,15 +1619,16 @@ struct SpanCtx {
 
 /// Applies the selection state to a freshly built cell element: the visible
 /// range when the app's selection sits on `key`, link ranges with their click
-/// intent, and the selection-change intent. `text_len` is the cell's shaped
-/// byte length, for resolving a cross-cell span's slice of this cell.
+/// intent, and the selection-change intent. A cross-cell span's slice of this
+/// cell is resolved against the element's own text, so it lands on that
+/// text's char boundaries.
 fn finish_cell(
     mut element: SelectableText,
     key: &SelectionKey,
     links: Vec<LinkRange>,
     sel: &SelCtx,
-    text_len: usize,
 ) -> SelectableText {
+    let text = element.text().clone();
     if let Some((marks, colors)) = &sel.find {
         let local = super::find::cell_marks(marks, key, *colors);
         if !local.is_empty() {
@@ -1565,7 +1639,7 @@ fn finish_cell(
         if let Some(range) = span
             .current
             .as_ref()
-            .and_then(|current| current.range_for_cell(key, text_len, &span.order))
+            .and_then(|current| current.range_for_cell(key, &text, &span.order))
         {
             element = element.selection(Some(range));
         }
@@ -1618,13 +1692,12 @@ fn inline_element(
     if text.is_empty() {
         return div().into_any_element();
     }
-    let len = text.len();
     let element = selectable_text(id, key.clone(), text)
         .runs(runs)
         .selection_color(sel.color);
     div()
         .w_full()
-        .child(finish_cell(element, &key, links, sel, len))
+        .child(finish_cell(element, &key, links, sel))
         .into_any_element()
 }
 
@@ -1881,13 +1954,12 @@ fn render_block(
                 return div().into_any_element();
             }
             let key = SelectionKey::heading(&sel.prefix, index);
-            let len = text.len();
             let element = selectable_text(block_id(id, index, "h"), key.clone(), text)
                 .runs(runs)
                 .selection_color(sel.color);
             let body = div()
                 .w_full()
-                .child(finish_cell(element, &key, links, sel, len))
+                .child(finish_cell(element, &key, links, sel))
                 .into_any_element();
             div()
                 .w_full()
@@ -1948,7 +2020,7 @@ fn render_block(
                 if let Some(range) = span
                     .current
                     .as_ref()
-                    .and_then(|current| current.range_for_cell(&key, text.len(), &span.order))
+                    .and_then(|current| current.range_for_cell(&key, text, &span.order))
                 {
                     fenced = fenced.selection(Some(range));
                 }
@@ -2188,6 +2260,8 @@ pub struct Markdown {
     /// Soft breaks join with a space ([`Markdown::commonmark_breaks`]).
     document: bool,
     find: Option<Rc<Vec<super::find::FindMark>>>,
+    /// Draws file-name code spans the host resolves as links (A-003).
+    code_links: Option<CodeLinkProbe>,
 }
 
 /// Renders `source` as markdown blocks in `style`.
@@ -2212,6 +2286,7 @@ pub fn markdown(
         streaming: false,
         document: false,
         find: None,
+        code_links: None,
     }
 }
 
@@ -2328,6 +2403,13 @@ impl Markdown {
 
     /// Where relative image paths resolve: the session's workspace. Without
     /// one only absolute paths and URLs can show a picture.
+    /// A host's probe for file-name code spans (`report.md`, a path with
+    /// spaces): the ones it resolves draw as links, the rest stay code.
+    pub fn code_links(mut self, probe: Option<CodeLinkProbe>) -> Self {
+        self.code_links = probe;
+        self
+    }
+
     pub(crate) fn image_root(mut self, root: Option<SharedString>) -> Self {
         self.image_root = root;
         self
@@ -2915,7 +2997,12 @@ impl RenderOnce for Markdown {
         let palette = cx.aui().colors;
         // Settled whole-JSON messages paint one `json` code block; streaming
         // messages always paint plain markdown (see `Markdown::settled`).
-        let blocks = self.view_blocks();
+        let mut blocks = self.view_blocks();
+        if let Some(probe) = &self.code_links {
+            if let Some(linked) = probe_code_links(&blocks, probe) {
+                blocks = Arc::new(linked);
+            }
+        }
         // Span mode is on when the app holds a span or listens for span
         // events; the order walk is keys only (no shaping), so this adds no
         // layout work beyond what the legacy path already does per frame.
@@ -2968,6 +3055,32 @@ mod tests {
             role: TextRole::Body,
             paragraph_gap: 10.0,
         }
+    }
+
+    /// A-003: a bare file name or a path with spaces is a candidate; a
+    /// word, a slash command, a version or a URL is not.
+    #[test]
+    fn file_names_in_code_are_link_candidates() {
+        for yes in ["tally-explainer.html", "report.md", "main.rs:42", "docs/My Notes.md", "Cargo.toml"] {
+            assert!(code_file_candidate(yes), "{yes}");
+        }
+        for no in ["cargo test", "v1.2", "1.5", "/status", "https://a.b/c.html", "a/b.rs", ".env", "file.", "my notes.md", "-o.txt", "x.unknownext"] {
+            assert!(!code_file_candidate(no), "{no}");
+        }
+    }
+
+    /// Only spans the probe resolves become links; the text is unchanged.
+    #[test]
+    fn the_probe_decides_which_candidates_link() {
+        let blocks = parse_markdown("File: `tally-explainer.html` and `missing.html`, run `cargo test`.");
+        let probe: CodeLinkProbe = Rc::new(|code: &str| (code == "tally-explainer.html").then(|| "out/tally-explainer.html".to_owned()));
+        let linked = probe_code_links(&blocks, &probe).expect("one span links");
+        let Block::Paragraph(spans) = &linked[0] else { panic!("a paragraph") };
+        assert!(spans.contains(&Span::CodeLink { code: "tally-explainer.html".into(), target: LinkTarget::Path("out/tally-explainer.html".into()) }));
+        assert!(spans.contains(&Span::Code("missing.html".into())), "an unresolved name stays code");
+        assert!(spans.contains(&Span::Code("cargo test".into())));
+        let none: CodeLinkProbe = Rc::new(|_: &str| None);
+        assert!(probe_code_links(&blocks, &none).is_none(), "nothing resolved: the shared blocks stay");
     }
 
     #[test]
@@ -3666,5 +3779,106 @@ mod tests {
         assert_eq!(lines("b"), Some((12, 12)), "the header row");
         assert_eq!(lines("r1"), Some((14, 14)));
         assert_eq!(lines("y"), Some((15, 15)));
+    }
+
+    /// A-037 in a window: dragging across cells over text with emoji and
+    /// curly quotes, while a sibling view shares the held span (a turn whose
+    /// text blocks share one turn id — keys repeat, so the span's offsets,
+    /// taken from the dragged view, land wherever they land in the
+    /// sibling's cells). The sibling is all ’ (three bytes each), so any
+    /// offset off a multiple of three falls inside a char. Before the fix
+    /// gpui panicked "invalid text run" in `SelectableText::request_layout`.
+    mod cross_block_drag {
+        use super::super::markdown;
+        use super::style;
+        use crate::transcript::{message_selected_text, MessageSelection, SpanEvent, SpanSession};
+        use gpui::{div, point, prelude::*, px, Context, Modifiers, MouseButton, Window};
+
+        const DRAGGED: &str = "Hi \u{1f44b} there, \u{201c}quoted\u{201d} words.\n\nIt\u{2019}s a reply line \u{1f389} with \u{2019}curly\u{2019} quotes.";
+        const SIBLING: &str = "\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\n\n\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}\u{2019}";
+
+        struct Host {
+            session: SpanSession,
+            held: Option<MessageSelection>,
+        }
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let this = cx.entity().downgrade();
+                let dragged = markdown("dragged", DRAGGED, style())
+                    .span_selection(self.held.as_ref())
+                    .on_span_event(move |event: SpanEvent, _, cx| {
+                        let _ = this.update(cx, |host, cx| {
+                            host.held = host.session.apply(host.held.take(), &event);
+                            cx.notify();
+                        });
+                    });
+                let sibling = markdown("sibling", SIBLING, style()).span_selection(self.held.as_ref());
+                div().w(px(420.0)).child(dragged).child(sibling)
+            }
+        }
+
+        #[gpui::test]
+        fn a_cross_block_drag_over_emoji_and_curly_quotes_paints_without_a_panic(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let (view, vc) = cx.add_window_view(|_, _| Host { session: SpanSession::default(), held: None });
+            vc.run_until_parked();
+            // Press near the top-left of the dragged view's first paragraph.
+            let mut pressed = None;
+            for y in (2..40).step_by(2) {
+                let at = point(px(30.0), px(y as f32));
+                vc.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+                vc.run_until_parked();
+                if view.read_with(vc, |host, _| host.session.is_active()) {
+                    pressed = Some(at);
+                    break;
+                }
+                vc.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+                vc.run_until_parked();
+            }
+            let pressed = pressed.expect("a press lands in the dragged view's first paragraph");
+            // Drag down into the second paragraph and across it: every
+            // hover re-renders both views with the new span.
+            let top = f32::from(pressed.y) as i32;
+            let mut crossed = false;
+            for y in (top..top + 80).step_by(6) {
+                for x in (4..400).step_by(7) {
+                    vc.simulate_mouse_move(point(px(x as f32), px(y as f32)), Some(MouseButton::Left), Modifiers::default());
+                    vc.run_until_parked();
+                    crossed |= view.read_with(vc, |host, _| host.held.as_ref().is_some_and(|s| s.anchor.cell != s.focus.cell));
+                }
+            }
+            assert!(crossed, "the drag crossed into the second paragraph");
+            let held = view.read_with(vc, |host, _| host.held.clone()).expect("the drag holds a span");
+            let copied = message_selected_text(DRAGGED, &held).expect("the span copies");
+            assert!(!copied.is_empty());
+        }
+    }
+
+    /// A-037, deterministic: a span whose ends were taken from one view,
+    /// handed to a sibling whose cells under the same keys hold ’ where the
+    /// offsets fall, paints instead of panicking.
+    #[gpui::test]
+    fn a_span_offset_inside_a_curly_apostrophe_paints(cx: &mut gpui::TestAppContext) {
+        use crate::transcript::{MessageSelection, SelectionEndpoint, SelectionKey};
+        use gpui::{div, prelude::*, px, Context, Window};
+        struct Host(MessageSelection);
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .w(px(420.0))
+                    .child(markdown("a", "First paragraph.\n\nIt\u{2019}s a reply line.", style()).span_selection(Some(&self.0)))
+                    .child(markdown("b", "Other words here.\n\nAnother plain line.", style()).span_selection(Some(&self.0)))
+            }
+        }
+        cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+        // Offsets valid in "b"; in "a", p1 byte 3 is inside ’ (bytes 2..5).
+        let span = MessageSelection::new(
+            SelectionEndpoint { cell: SelectionKey::paragraph("", 0), offset: 6 },
+            SelectionEndpoint { cell: SelectionKey::paragraph("", 1), offset: 3 },
+        )
+        .expect("two cells");
+        let (_view, vc) = cx.add_window_view(move |_, _| Host(span));
+        vc.run_until_parked();
     }
 }

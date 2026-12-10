@@ -151,7 +151,7 @@ fn encode_text(c: char, mods: &KeyModifiers, meta: bool) -> Vec<u8> {
 }
 
 /// Maps `⌃`+key onto its ASCII control code.
-fn ctrl_code(c: char) -> Option<u8> {
+pub(crate) fn ctrl_code(c: char) -> Option<u8> {
     match c {
         'a'..='z' => Some(c as u8 - b'a' + 1),
         'A'..='Z' => Some(c as u8 - b'A' + 1),

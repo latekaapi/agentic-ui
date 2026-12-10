@@ -44,7 +44,7 @@ pub use quiet_row::{quiet_row, quiet_status_row, QuietRow, QUIET_ROW_BLEED, quie
 pub use thinking::{thinking_block, ThinkingBlock};
 pub use prose::{prose, ProseStyle};
 pub(crate) use prose::{caret_top_in_line, CARET_H, CARET_MARGIN_LEFT, CARET_W};
-pub use markdown::{document_find_selection, document_selected_text, document_source_lines, markdown, markdown_fences, message_select_all, parse_markdown, parse_markdown_settled, parsed_markdown, Block, Block as MarkdownBlock, LinkHandler, LinkTarget, ListItem, ListMarker, Markdown, MarkdownFence, Span, Span as MarkdownSpan, TableAlign};
+pub use markdown::{code_file_candidate, CodeLinkProbe, document_find_selection, document_selected_text, document_source_lines, markdown, markdown_fences, message_select_all, parse_markdown, parse_markdown_settled, parsed_markdown, Block, Block as MarkdownBlock, LinkHandler, LinkTarget, ListItem, ListMarker, Markdown, MarkdownFence, Span, Span as MarkdownSpan, TableAlign};
 pub(crate) use markdown::{
     last_block_runs, markdown_selected_text, markdown_selected_text_settled,
     message_selected_text, message_selected_text_settled,
