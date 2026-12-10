@@ -93,8 +93,10 @@ pub struct FakeWebBackend {
     find_calls: Vec<(String, bool, bool)>,
     /// How many times [`WebBackend::stop_find`] ran.
     stop_find_calls: u32,
-    /// How many times [`WebBackend::show_devtools`] ran.
+    /// How many times [`WebBackend::toggle_devtools`] ran.
     devtools_calls: u32,
+    /// Where the last toggle asked the tools to open.
+    devtools_at: Option<gpui::Bounds<gpui::Pixels>>,
     /// Popup pages waiting for [`WebBackend::take_popup_backends`], oldest
     /// first, as `(url, foreground)`.
     popups: Vec<(String, bool)>,
@@ -142,6 +144,7 @@ impl FakeWebBackend {
             find_calls: Vec::new(),
             stop_find_calls: 0,
             devtools_calls: 0,
+            devtools_at: None,
             popups: Vec::new(),
             open_requests: Vec::new(),
             link_gestures: Vec::new(),
@@ -194,7 +197,13 @@ impl FakeWebBackend {
         self.stop_find_calls
     }
 
-    /// How many times [`WebBackend::show_devtools`] ran.
+    /// Where the last [`WebBackend::toggle_devtools`] asked them to open.
+    #[cfg(test)]
+    pub(crate) fn devtools_at(&self) -> Option<gpui::Bounds<gpui::Pixels>> {
+        self.devtools_at
+    }
+
+    /// How many times [`WebBackend::toggle_devtools`] ran.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn devtools_calls(&self) -> u32 {
         self.devtools_calls
@@ -661,8 +670,9 @@ impl WebBackend for FakeWebBackend {
         self.stop_find_calls += 1;
     }
 
-    fn show_devtools(&mut self) {
+    fn toggle_devtools(&mut self, at: Option<gpui::Bounds<gpui::Pixels>>) {
         self.devtools_calls += 1;
+        self.devtools_at = at;
     }
 
     fn take_popup_backends(&mut self) -> Vec<(String, bool, Box<dyn WebBackend>)> {
@@ -919,7 +929,10 @@ mod tests {
         backend.find("price", true, false);
         backend.find("price", true, true);
         backend.stop_find();
-        backend.show_devtools();
+        backend.toggle_devtools(None);
+        let at = gpui::Bounds { origin: gpui::point(gpui::px(10.), gpui::px(20.)), size: gpui::size(gpui::px(600.), gpui::px(400.)) };
+        backend.toggle_devtools(Some(at));
+        assert_eq!(backend.devtools_at(), Some(at), "the place reaches the backend");
         assert_eq!(backend.stop_calls(), 1);
         assert_eq!(backend.zoom_calls(), &[125, 110]);
         assert_eq!(
@@ -927,7 +940,7 @@ mod tests {
             &[(String::from("price"), true, false), (String::from("price"), true, true)]
         );
         assert_eq!(backend.stop_find_calls(), 1);
-        assert_eq!(backend.devtools_calls(), 1);
+        assert_eq!(backend.devtools_calls(), 2);
         for feature in [
             BackendFeature::Find,
             BackendFeature::Zoom,

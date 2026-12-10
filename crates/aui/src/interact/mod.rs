@@ -30,7 +30,7 @@ pub use dropdown::{
 };
 pub(crate) use dropdown::{dropdown_label, dropdown_present};
 pub use interactive::{interactive, InteractState, Interactive};
-pub(crate) use interactive::focus_ring;
+pub(crate) use interactive::{focus_ring, key_stop};
 pub use list::{row_list, ListItems, RowList};
 pub use paint::{PaintHover, PaintStates, StatePaint};
 pub(crate) use paint::HOVER_GROUP;

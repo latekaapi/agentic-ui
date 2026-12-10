@@ -41,6 +41,31 @@ impl InteractState {
 /// outside the control, as an outline overlay — never a spread shadow,
 /// which shows through a see-through fill. Add it as a child of a
 /// `relative()` control whose corner radius is `radius`.
+/// Makes `el` a keyboard tab stop (A-070), as a [`crate::data::Button`] is:
+/// one focus handle per `id`, keys arm the focus ring and the mouse disarms
+/// it, and the ring (`radius`) draws while the keyboard holds it. gpui turns
+/// enter / space on the focused element into a keyboard click, so the
+/// element's `on_click` (or a keyboard-only one) serves the keys.
+pub(crate) fn key_stop(el: gpui::Stateful<gpui::Div>, id: &gpui::ElementId, radius: gpui::Pixels, window: &mut Window, cx: &mut App) -> gpui::Stateful<gpui::Div> {
+    let p = cx.aui().colors;
+    let focus = window.use_keyed_state((id.clone(), "key-stop"), cx, |_, cx| cx.focus_handle()).read(cx).clone().tab_stop(true);
+    let ring = focus.is_focused(window) && crate::keys::keyboard_nav(cx);
+    el.track_focus(&focus)
+        .on_key_down(|_, window, cx| {
+            if !crate::keys::keyboard_nav(cx) {
+                crate::keys::set_keyboard_nav(true, cx);
+                window.refresh();
+            }
+        })
+        .on_mouse_down(gpui::MouseButton::Left, |_, window, cx| {
+            if crate::keys::keyboard_nav(cx) {
+                crate::keys::set_keyboard_nav(false, cx);
+                window.refresh();
+            }
+        })
+        .when(ring, |el| el.relative().child(focus_ring(radius, &p)))
+}
+
 pub(crate) fn focus_ring(radius: gpui::Pixels, p: &aui_tokens::Palette) -> gpui::Div {
     div()
         .absolute()

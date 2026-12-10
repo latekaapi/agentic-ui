@@ -112,11 +112,12 @@ pub struct ContextMeter {
     state: ContextMeterState,
     open: Option<bool>,
     on_compact: Option<CompactHandler>,
+    on_click: Option<CompactHandler>,
 }
 
 /// The meter for `state`; hover reveals the breakdown.
 pub fn context_meter(id: impl Into<ElementId>, state: ContextMeterState) -> ContextMeter {
-    ContextMeter { id: id.into(), state, open: None, on_compact: None }
+    ContextMeter { id: id.into(), state, open: None, on_compact: None, on_click: None }
 }
 
 impl ContextMeter {
@@ -124,6 +125,14 @@ impl ContextMeter {
     /// what a static capture and the keyboard both need.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
+        self
+    }
+
+    /// A click on the ring (A-027): the host opens (or closes) the
+    /// breakdown, usually by pinning it with [`open`](Self::open). Without
+    /// it only the pointer's hover opens it.
+    pub fn on_click(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(std::rc::Rc::new(f));
         self
     }
 
@@ -158,7 +167,20 @@ impl RenderOnce for ContextMeter {
             .paint_states(StatePaint::new().pressable(false), &p)
             .role(gpui::Role::Meter)
             .aria_label(SharedString::from(format!("Context used: {}", self.state.label())))
-            .child(ring(self.state.fraction(), p.surface_6, ink));
+            .child(match self.on_click.clone() {
+                // Only the ring takes the click: the inline Compact and the
+                // breakdown sit in the same row and keep their own.
+                Some(handler) => div()
+                    .id((id.clone(), "ring"))
+                    .debug_selector(|| "context-meter-ring".to_owned())
+                    .cursor_pointer()
+                    .role(gpui::Role::Button)
+                    .aria_label(SharedString::from("Show what fills the context"))
+                    .on_click(move |_, w, cx| handler(w, cx))
+                    .child(ring(self.state.fraction(), p.surface_6, ink))
+                    .into_any_element(),
+                None => ring(self.state.fraction(), p.surface_6, ink).into_any_element(),
+            });
 
         // The pointer opens the breakdown; the caller can pin it open instead.
         if self.open.is_none() {
@@ -328,6 +350,30 @@ fn thousands(n: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui::{Context, TestAppContext};
+
+    struct Host(std::rc::Rc<std::cell::Cell<usize>>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let clicks = self.0.clone();
+            let state = ContextMeterState { used_tokens: 500, window_tokens: Some(1000), ..Default::default() };
+            div().p(px(40.0)).child(context_meter("meter", state).on_click(move |_, _| clicks.set(clicks.get() + 1)))
+        }
+    }
+
+    /// A-027 (9 Dec audit): a click on the ring reaches the host, which
+    /// opens the breakdown — hover was the only way in.
+    #[gpui::test]
+    fn a_click_on_the_ring_reaches_the_host(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
+        let (_host, cx) = cx.add_window_view(|_, _| Host(clicks.clone()));
+        cx.run_until_parked();
+        let ring = cx.debug_bounds("context-meter-ring").expect("the ring is drawn as a control");
+        cx.simulate_click(ring.center(), gpui::Modifiers::none());
+        assert_eq!(clicks.get(), 1);
+    }
 
     #[test]
     fn a_window_of_zero_is_no_denominator() {

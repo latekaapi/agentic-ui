@@ -28,6 +28,9 @@ pub enum WorkerState {
     Checking,
     /// The check passed.
     Passed,
+    /// It finished, and nothing proved any of its criteria: neither passed
+    /// nor failed, so it never reads as a verdict it did not get.
+    Unchecked,
     /// The check failed after the fix-up.
     Failed,
     /// Waiting on the person.
@@ -47,6 +50,7 @@ impl WorkerState {
             Self::Running => "Working",
             Self::Checking => "Checking",
             Self::Passed => "Passed",
+            Self::Unchecked => "Finished, not checked",
             Self::Failed => "Failed",
             Self::NeedsYou => "Needs you",
             Self::Stopped => "Stopped",
@@ -56,7 +60,7 @@ impl WorkerState {
 
     /// Done with: nothing more happens without someone.
     pub fn settled(self) -> bool {
-        matches!(self, Self::Passed | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
+        matches!(self, Self::Passed | Self::Unchecked | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
     }
 
     fn color(self, p: &Palette) -> Hsla {
@@ -65,7 +69,7 @@ impl WorkerState {
             Self::Failed => p.danger,
             Self::NeedsYou => p.warning,
             Self::Running | Self::Checking | Self::Starting => p.accent,
-            Self::Waiting | Self::Stopped => p.fg_muted,
+            Self::Waiting | Self::Stopped | Self::Unchecked => p.fg_muted,
         }
     }
 }
@@ -335,6 +339,9 @@ mod tests {
         // A finished chain is one row of several tasks.
         let chain = WorkerRow { tasks: vec![WorkerState::Passed, WorkerState::Stopped, WorkerState::Passed], ..row(WorkerState::Stopped) };
         assert_eq!(workers_headline(&[chain.clone(), row(WorkerState::Passed)]), "3 passed · 1 stopped");
+        // A-066: finished with nothing proven is not "passed".
+        assert_eq!(workers_headline(&[row(WorkerState::Unchecked)]), "1 finished, not checked");
+        assert!(WorkerState::Unchecked.settled());
         assert_eq!(chain.states().len(), 3);
         let line = |state| CriterionLine { text: "x".into(), state, by: "the check".into() };
         let tasks = vec![CriteriaTask { title: "a".into(), provider: "Codex".into(), lines: vec![line(CriterionState::Met), line(CriterionState::NotProven)] }];

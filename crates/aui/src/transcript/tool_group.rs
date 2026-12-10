@@ -80,8 +80,12 @@ pub struct ToolGroup {
     open: bool,
     calls_open: Vec<bool>,
     calls_unfolded: Vec<bool>,
+    calls_linked: Vec<bool>,
     on_intent: Option<IntentHandler>,
+    on_target: Option<TargetHandler>,
 }
+
+type TargetHandler = std::rc::Rc<dyn Fn(usize, String, &mut Window, &mut App)>;
 
 /// Consecutive `group` calls under one summary; `open` picks preview rows
 /// (`false`) or every call as a full [`tool_card`] (`true`).
@@ -92,7 +96,8 @@ pub struct ToolGroup {
 pub fn tool_group(id: impl Into<ElementId>, group: &ToolGroupData, open: bool) -> ToolGroup {
     let calls_open = vec![true; group.calls.len()];
     let calls_unfolded = vec![false; group.calls.len()];
-    ToolGroup { id: id.into(), group: group.clone(), open, calls_open, calls_unfolded, on_intent: None }
+    let calls_linked = vec![false; group.calls.len()];
+    ToolGroup { id: id.into(), group: group.clone(), open, calls_open, calls_unfolded, calls_linked, on_intent: None, on_target: None }
 }
 
 impl ToolGroup {
@@ -110,6 +115,23 @@ impl ToolGroup {
         if let Some(slot) = self.calls_unfolded.get_mut(index) {
             *slot = unfolded;
         }
+        self
+    }
+
+    /// Whether one call's target (a read's path) is a link (A-032): the
+    /// press goes to [`on_target`](Self::on_target). Off by default, so a
+    /// command line stays text.
+    pub fn call_link(mut self, index: usize, linked: bool) -> Self {
+        if let Some(slot) = self.calls_linked.get_mut(index) {
+            *slot = linked;
+        }
+        self
+    }
+
+    /// A linked call's target was pressed: the call's index and its target
+    /// as drawn.
+    pub fn on_target(mut self, f: impl Fn(usize, String, &mut Window, &mut App) + 'static) -> Self {
+        self.on_target = Some(std::rc::Rc::new(f));
         self
     }
 
@@ -203,6 +225,7 @@ impl RenderOnce for ToolGroup {
                 let call_open = self.calls_open.get(index).copied().unwrap_or(true);
                 let unfolded = self.calls_unfolded.get(index).copied().unwrap_or(false);
                 let handler = self.on_intent.clone();
+                let target = self.on_target.clone().filter(|_| self.calls_linked.get(index).copied().unwrap_or(false));
                 list = list.child(
                     tool_card(
                         (id.clone(), SharedString::from(format!("call-{index}"))),
@@ -222,7 +245,8 @@ impl RenderOnce for ToolGroup {
                         if let Some(h) = &handler {
                             h(ToolGroupIntent::Call { index, intent }, w, cx);
                         }
-                    }),
+                    })
+                    .when_some(target, |card, open| card.on_target(move |target, w, cx| open(index, target, w, cx))),
                 );
             }
             card = card.body_border(false).body(list);
@@ -303,6 +327,32 @@ mod tests {
             body: aui_protocol::ToolBody::Read { lines: 12, output_lines: Vec::new() },
             diff_stat: None,
         }
+    }
+
+    struct Host(std::rc::Rc<std::cell::RefCell<Vec<(usize, String)>>>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let got = self.0.clone();
+            let mut shell = call("c-1");
+            shell.kind = ToolKind::Shell;
+            shell.target = "ls".into();
+            let data = ToolGroupData { calls: vec![shell, call("c-2")], summary: "Looked around".into(), state: ActivityState::Done };
+            div().w(px(500.0)).child(tool_group("group", &data, true).call_link(1, true).on_target(move |index, target, _, _| got.borrow_mut().push((index, target))))
+        }
+    }
+
+    /// A-032 (9 Dec audit): in an open group, a linked call's path is a
+    /// link that names its call; an unlinked call's command stays text.
+    #[gpui::test]
+    fn a_linked_call_in_a_group_opens_its_target(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let got = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let (_host, cx) = cx.add_window_view(|_, _| Host(got.clone()));
+        cx.run_until_parked();
+        let target = cx.debug_bounds("tool-card-target").expect("one call's target is a link");
+        cx.simulate_click(target.center(), gpui::Modifiers::none());
+        assert_eq!(*got.borrow(), vec![(1, "src/main.rs".to_owned())]);
     }
 
     #[test]

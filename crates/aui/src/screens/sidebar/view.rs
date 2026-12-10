@@ -536,8 +536,18 @@ impl Ctx {
         // the same menu its `⋯` opens.
         let menu_ctx = self.clone();
         let menu_id = id.clone();
-        h_flex()
-            .id(self.child(format!("session-{id}")))
+        let open_ctx = self.clone();
+        let open_id = id.clone();
+        let row_id = self.child(format!("session-{id}"));
+        // A-070: each session row is a tab stop; enter or space opens it.
+        // The pointer's clicks stay the list's (a mouse click here would
+        // select twice).
+        let row = crate::interact::key_stop(h_flex().id(row_id.clone()), &row_id, px(scale::R_SM), window, cx).on_click(move |event, w, cx| {
+            if event.is_keyboard() {
+                open_ctx.emit(SidebarIntent::Select(open_id.clone()), w, cx);
+            }
+        });
+        row
             .on_mouse_down(gpui::MouseButton::Right, move |event, w, cx| {
                 cx.stop_propagation();
                 menu_ctx.emit(SidebarIntent::RowMenuAt(menu_id.clone(), event.position), w, cx);
