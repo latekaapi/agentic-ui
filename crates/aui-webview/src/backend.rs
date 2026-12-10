@@ -674,8 +674,13 @@ pub trait WebBackend {
     /// default.
     fn stop_find(&mut self) {}
 
-    /// Opens the developer tools. Does nothing by default.
-    fn show_devtools(&mut self) {}
+    /// Opens the developer tools in a window of their own at `at` (screen
+    /// coordinates, top-left origin; `None` leaves the place to the
+    /// engine), or closes them when they are open (A-061: ⌥⌘I toggles).
+    /// Does nothing by default.
+    fn toggle_devtools(&mut self, at: Option<gpui::Bounds<gpui::Pixels>>) {
+        let _ = at;
+    }
 
     /// Whether this backend implements `feature`, so a host can hide the
     /// controls it cannot back. `false` by default: a backend opts each
@@ -823,7 +828,7 @@ mod tests {
         backend.set_zoom(125);
         backend.find("price", true, false);
         backend.stop_find();
-        backend.show_devtools();
+        backend.toggle_devtools(None);
         // … and report every feature as unsupported.
         for feature in [
             BackendFeature::Find,

@@ -669,9 +669,10 @@ impl WebviewState {
         self.backend.stop_find();
     }
 
-    /// Opens the developer tools, if the backend has any.
-    pub fn show_devtools(&mut self) {
-        self.backend.show_devtools();
+    /// Opens the developer tools at `at` (screen coordinates), or closes
+    /// them when open, if the backend has any (A-061).
+    pub fn toggle_devtools(&mut self, at: Option<gpui::Bounds<gpui::Pixels>>) {
+        self.backend.toggle_devtools(at);
     }
 
     /// Whether the backend implements `feature`, so the host can hide the
@@ -2479,8 +2480,8 @@ mod tests {
         fn stop_find(&mut self) {
             self.0.borrow_mut().stop_find();
         }
-        fn show_devtools(&mut self) {
-            self.0.borrow_mut().show_devtools();
+        fn toggle_devtools(&mut self, at: Option<gpui::Bounds<gpui::Pixels>>) {
+            self.0.borrow_mut().toggle_devtools(at);
         }
         fn take_popup_backends(&mut self) -> Vec<(String, bool, Box<dyn WebBackend>)> {
             self.0.borrow_mut().take_popup_backends()
@@ -2547,7 +2548,7 @@ mod tests {
             state.set_zoom(150);
             state.find("price", true, false);
             state.stop_find();
-            state.show_devtools();
+            state.toggle_devtools(None);
         });
         assert_eq!(fake.borrow().stop_calls(), 1);
         assert_eq!(fake.borrow().zoom_calls(), &[150]);
