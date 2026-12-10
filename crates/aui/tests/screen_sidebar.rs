@@ -755,3 +755,33 @@ pub fn sample_model() -> SidebarModel {
         }),
     }
 }
+
+/// A-070 (9 Dec audit): Tab never reached a session row. Each row is a
+/// tab stop now, and enter opens the row Tab reached.
+#[gpui::test]
+fn tab_reaches_a_session_row_and_enter_opens_it(cx: &mut TestAppContext) {
+    init(cx);
+    let log: Log = Rc::default();
+    let (_host, vcx) = cx.add_window_view({
+        let log = log.clone();
+        move |_, _| Host::new(sample_model(), log)
+    });
+    vcx.run_until_parked();
+    for _ in 0..40 {
+        vcx.update(|window, cx| window.focus_next(cx));
+        vcx.run_until_parked();
+        press_enter(vcx);
+        vcx.run_until_parked();
+        if log.borrow().iter().any(|intent| matches!(intent, SidebarIntent::Select(_))) {
+            return;
+        }
+    }
+    panic!("no tab stop opened a session: {:?}", log.borrow());
+}
+
+/// enter, down and up: gpui presses a focused element on the key's release.
+fn press_enter(vcx: &mut VisualTestContext) {
+    let keystroke = gpui::Keystroke::parse("enter").unwrap();
+    vcx.simulate_event(gpui::KeyDownEvent { keystroke: keystroke.clone(), is_held: false, prefer_character_input: false });
+    vcx.simulate_event(gpui::KeyUpEvent { keystroke });
+}

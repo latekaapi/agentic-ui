@@ -133,9 +133,10 @@ impl Chip {
 }
 
 impl RenderOnce for Chip {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
+        let stop_id = id.clone();
         if self.text_control {
             // Hover is the one model; `active` holds the lit ink.
             let rest_ink = if self.active { p.ink } else { p.fg_muted };
@@ -163,7 +164,8 @@ impl RenderOnce for Chip {
                 el = el.role(self.role.unwrap_or(gpui::Role::Button)).aria_label(label);
             }
             if let Some(on_click) = self.on_click {
-                el = el.on_click(move |e, w, cx| on_click(e, w, cx));
+                // A-070: a chip that does something is a tab stop.
+                el = crate::interact::key_stop(el, &stop_id, px(scale::R_8), window, cx).on_click(move |e, w, cx| on_click(e, w, cx));
             }
             return el;
         }
@@ -212,7 +214,8 @@ impl RenderOnce for Chip {
             el = el.role(self.role.unwrap_or(gpui::Role::Button)).aria_label(label);
         }
         if let Some(on_click) = self.on_click {
-            el = el.on_click(move |e, w, cx| on_click(e, w, cx));
+            // A-070: a chip that does something is a tab stop.
+            el = crate::interact::key_stop(el, &stop_id, px(scale::R_SM), window, cx).on_click(move |e, w, cx| on_click(e, w, cx));
         }
         el
     }
