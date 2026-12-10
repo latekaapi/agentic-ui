@@ -251,6 +251,9 @@ pub enum ComposerIntent {
     Attach,
     /// Compact the context window now, from the context meter.
     Compact,
+    /// The context meter's ring was clicked: open (or close) its breakdown
+    /// (A-027), usually by pinning it with [`Composer::context_open`].
+    Context,
     /// Open the new-session row's folder menu.
     Folder,
     /// Flip the new-session row's worktree toggle (reported only when it
@@ -1123,11 +1126,18 @@ impl RenderOnce for Composer {
         });
         let meter = self.context.map(|context| {
             let handler = self.on_intent.clone();
-            let mut meter = context_meter((id.clone(), "context"), context).on_compact(move |w, cx| {
-                if let Some(h) = &handler {
-                    h(ComposerIntent::Compact, w, cx)
-                }
-            });
+            let clicked = self.on_intent.clone();
+            let mut meter = context_meter((id.clone(), "context"), context)
+                .on_compact(move |w, cx| {
+                    if let Some(h) = &handler {
+                        h(ComposerIntent::Compact, w, cx)
+                    }
+                })
+                .on_click(move |w, cx| {
+                    if let Some(h) = &clicked {
+                        h(ComposerIntent::Context, w, cx)
+                    }
+                });
             if let Some(open) = self.context_open {
                 meter = meter.open(open);
             }
