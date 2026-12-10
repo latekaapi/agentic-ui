@@ -2036,7 +2036,16 @@ impl RenderOnce for WebviewPane {
             // picture filled to the new box read as the page itself
             // squashed sideways. Cover keeps the proportions; the live page
             // replaces it once uncovered.
-            let picture = stand_in.map(|image| img(image).size_full().object_fit(gpui::ObjectFit::Cover).when(frame.is_none(), |i| i.rounded(corner_radius)));
+            // gpui's `overflow_hidden` clips to a rectangle, so the picture
+            // rounds its own corners (seen live: a square corner over the
+            // rounded contents box).
+            let picture = stand_in.map(|image| {
+                let picture = img(image).size_full().object_fit(gpui::ObjectFit::Cover);
+                match frame {
+                    Some(frame) => picture.rounded_t(px(frame.radius)),
+                    None => picture.rounded(corner_radius),
+                }
+            });
             page = page.child(match (contents, picture) {
                 (Some(contents), Some(picture)) => cover.child(contents.child(picture)).into_any_element(),
                 (Some(contents), None) => cover.child(contents).into_any_element(),
