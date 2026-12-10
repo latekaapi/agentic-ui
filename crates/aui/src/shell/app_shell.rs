@@ -79,6 +79,8 @@ pub fn right_fill_width(window_w: f32, sidebar_w: f32) -> f32 {
 /// actions' from its right.
 const HEADER_PAD_LEFT: f32 = 16.0;
 const HEADER_PAD_RIGHT: f32 = 10.0;
+/// Between the header end and the row's own last control.
+const HEADER_END_GAP: f32 = scale::ROW_GAP;
 /// A region divider's thickness ( one 1 px hairline).
 const HAIRLINE: f32 = 1.0;
 /// The chrome row: the host's toggle starts here, past the window's lights
@@ -118,6 +120,8 @@ pub struct AppShell {
     animate: bool,
     peek_open: bool,
     header_right: Option<AnyElement>,
+    header_end: Option<AnyElement>,
+    on_header_end_room: Option<HeaderEndHandler>,
     sidebar: Option<AnyElement>,
     centre: Option<AnyElement>,
     right: Option<AnyElement>,
@@ -136,6 +140,10 @@ type OverlayRects = Vec<(gpui::Bounds<Pixels>, Pixels)>;
 /// Called each frame with the rects of the shell's chrome over the centre
 /// (window coordinates: the peek while it shows, with its corner radius) —
 /// a host with a native surface under it cuts matching holes.
+/// The room the header end takes from the window's right edge, reported as
+/// it is laid out ([`AppShell::on_header_end_room`]).
+pub(crate) type HeaderEndHandler = std::rc::Rc<dyn Fn(Pixels, &mut Window, &mut App)>;
+
 pub(crate) type OverlayBoundsHandler = std::rc::Rc<dyn Fn(Vec<(gpui::Bounds<Pixels>, Pixels)>, &mut Window, &mut App)>;
 /// The host's handler for the shell's hover zones (window coordinates): the
 /// regions where a pointer should reach the shell even over a native page
@@ -164,6 +172,8 @@ pub fn app_shell(id: impl Into<ElementId>) -> AppShell {
         animate: true,
         peek_open: false,
         header_right: None,
+        header_end: None,
+        on_header_end_room: None,
         sidebar: None,
         centre: None,
         right: None,
@@ -355,6 +365,26 @@ impl AppShell {
         self
     }
 
+    /// Controls held at the window's right edge, in the 44 px header row,
+    /// whichever column is rightmost (A-013): with the pane closed they end
+    /// the centre's header, after [`chrome_right`](Self::chrome_right); open
+    /// or filling, they stand over the end of the pane's own row, which
+    /// leaves them room ([`on_header_end_room`](Self::on_header_end_room)).
+    /// They never move when the pane opens or closes.
+    pub fn header_end(mut self, el: impl IntoElement) -> Self {
+        self.header_end = Some(el.into_any_element());
+        self
+    }
+
+    /// The room [`header_end`](Self::header_end) takes from the window's
+    /// right edge (its width and its inset), as it is laid out: what a pane
+    /// row drawn by the host leaves free at its end
+    /// ([`crate::workbench::PaneControls::reserve`]).
+    pub fn on_header_end_room(mut self, f: impl Fn(Pixels, &mut Window, &mut App) + 'static) -> Self {
+        self.on_header_end_room = Some(std::rc::Rc::new(f));
+        self
+    }
+
     /// The right column's 44 px header row (the pane's tab strip).
     pub fn header_right(mut self, el: impl IntoElement) -> Self {
         self.header_right = Some(el.into_any_element());
@@ -421,6 +451,9 @@ struct ShellState {
     /// the pointer to leave and come back.
     open_seen: bool,
     wait_for_leave: bool,
+    /// The header end's last laid-out width: the centre's header leaves it
+    /// free while the centre is the rightmost column.
+    end_w: Pixels,
 }
 
 #[derive(Clone, Copy)]
@@ -634,12 +667,18 @@ impl RenderOnce for AppShell {
             .relative()
             .overflow_hidden()
             .child(div().absolute().top(content_top).bottom(px(0.0)).left(px(0.0)).w(content_w).children(shell.centre));
+        // The header end stands at the window's right edge: the centre's own
+        // actions stop short of it by what of it the right column does not
+        // cover, so they slide with the column's edge and never pass under it.
+        let end_w = state.read(cx).end_w;
+        let end_room = if shell.header_end.is_some() { end_w + px(HEADER_PAD_RIGHT + HEADER_END_GAP) } else { px(0.0) };
+        let centre_pad = px(HEADER_PAD_RIGHT).max(end_room - right_w);
         if row_shown {
             let row = h_flex()
                 .w_full()
                 .h(row_h)
                 .pl(px(HEADER_PAD_LEFT))
-                .pr(px(HEADER_PAD_RIGHT))
+                .pr(centre_pad)
                 .items_center()
                 .child(div().flex_1().min_w(px(0.0)).overflow_hidden().flex().items_center().children(shell.chrome_title))
                 .child(div().flex_none().flex().items_center().children(shell.chrome_right));
@@ -690,6 +729,31 @@ impl RenderOnce for AppShell {
         let body = h_flex().absolute().inset_0().items_stretch().child(sidebar_column).child(centre_column).child(right_column);
 
         let mut root = div().id(id.clone()).relative().size_full().overflow_hidden().bg(p.surface_1).text_color(p.ink).child(body);
+        if let Some(end) = shell.header_end {
+            let end_state = state.clone();
+            let report = shell.on_header_end_room.clone();
+            root = root.child(
+                div()
+                    .id((id.clone(), "header-end"))
+                    .absolute()
+                    .top(px(0.0))
+                    .right(px(HEADER_PAD_RIGHT))
+                    .h(row_h - hairline)
+                    .flex()
+                    .items_center()
+                    .child(end)
+                    .on_prepaint(move |bounds, window, cx| {
+                        let w = bounds.size.width;
+                        let changed = end_state.update(cx, |s, _| std::mem::replace(&mut s.end_w, w) != w);
+                        if changed {
+                            window.refresh();
+                        }
+                        if let Some(report) = &report {
+                            report(w + px(HEADER_PAD_RIGHT + HEADER_END_GAP), window, cx);
+                        }
+                    }),
+            );
+        }
 
         // The chrome's rects over the centre, collected while it prepaints and
         // handed to the host by the last child (see `AppShell::on_overlay_bounds`).
