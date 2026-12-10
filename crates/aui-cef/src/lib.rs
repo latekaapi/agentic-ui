@@ -23,10 +23,12 @@
 
 pub(crate) mod backend;
 pub(crate) mod keys;
+pub(crate) mod pointer;
 pub(crate) mod runtime;
 pub(crate) mod wheel;
 
 pub use backend::{forget_profile, notify_theme_changed, set_request_blocker, CefBackend, RequestBlocker};
 pub use keys::{set_key_router, take_blocked_commands};
+pub use pointer::set_pointer_router;
 pub use wheel::{set_wheel_router, PageWheel, WheelPhase};
 pub use runtime::{available, configure, preload, run_helper, shutdown, warm_up_soon, Config};
