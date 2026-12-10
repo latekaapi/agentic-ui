@@ -786,6 +786,54 @@ long aui_overlay_number(void *window) {
   return (long)w.windowNumber;
 }
 
+// The pointer router (A-039): the page is its own child window, so when the
+// pointer moves from the host's content into a page the host sees no move
+// that leaves its element: a tooltip or hover state under the pointer stays
+// up until the pointer comes back. One local monitor per process watches
+// mouse moves and reports each arrival on a visible page window, once per
+// arrival, with the point in the host's content view (top-left origin,
+// points). The event always goes on to the page; the host must only queue.
+typedef void (*AuiCefPointerFn)(double x, double y);
+static AuiCefPointerFn aui_cef_pointer_fn = NULL;
+static id aui_cef_pointer_monitor = nil;
+static __weak NSWindow *aui_cef_pointer_page = nil;
+
+void aui_cef_set_pointer_router(AuiCefPointerFn f) {
+  aui_cef_pointer_fn = f;
+  if (aui_cef_pointer_monitor || !f) return;
+  NSEventMask mask = NSEventMaskMouseMoved | NSEventMaskMouseEntered;
+  aui_cef_pointer_monitor = [NSEvent addLocalMonitorForEventsMatchingMask:mask handler:^NSEvent *(NSEvent *event) {
+    AuiCefPointerFn route = aui_cef_pointer_fn;
+    NSWindow *cw = event.window;
+    // Seen live: a move over a page that is not key carries no window, so
+    // the page is found under the pointer instead.
+    if (!cw) {
+      NSPoint at = [NSEvent mouseLocation];
+      for (NSWindow *w in NSApp.orderedWindows) {
+        if (w.visible && NSPointInRect(at, w.frame) && [objc_getAssociatedObject(w, kAuiCefPageKey) boolValue]) {
+          cw = w;
+          break;
+        }
+      }
+    }
+    BOOL page = cw && [objc_getAssociatedObject(cw, kAuiCefPageKey) boolValue] && !aui_cef_window_hidden(cw);
+    if (!page) {
+      aui_cef_pointer_page = nil;
+      return event;
+    }
+    if (aui_cef_pointer_page == cw) return event;
+    aui_cef_pointer_page = cw;
+    NSWindow *pw = cw.parentWindow;
+    NSView *pv = pw.contentView;
+    if (!route || !pw || !pv) return event;
+    NSPoint onScreen = [NSEvent mouseLocation];
+    NSPoint inParent = [pv convertPoint:[pw convertPointFromScreen:onScreen] fromView:nil];
+    double y = pv.isFlipped ? inParent.y : NSHeight(pv.bounds) - inParent.y;
+    route(inParent.x, y);
+    return event;
+  }];
+}
+
 // The wheel router (owner D6 follow-up, 2026-10-21): the page is its own
 // child window, so a wheel over it never reaches the host. A Shift + sideways
 // two-finger swipe over the right pane's page is the host's gesture (one
