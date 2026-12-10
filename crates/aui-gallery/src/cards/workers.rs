@@ -31,7 +31,8 @@ fn column(cx: &App) -> gpui::Div {
 }
 
 /// `workers/block`: the block while work runs (open), then folded to its
-/// one line once every worker has settled.
+/// one line once every worker has settled, and a worker that finished with
+/// nothing proving its criteria (A-066).
 pub fn build_block(_window: &mut Window, cx: &mut App) -> AnyElement {
     let p = cx.aui().colors;
     column(cx)
@@ -39,6 +40,8 @@ pub fn build_block(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(workers_block("workers-open", rows(false), true))
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Every worker settled: folded"))
         .child(workers_block("workers-folded", rows(true), false))
+        .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Finished with no criterion proven"))
+        .child(workers_block("workers-unchecked", vec![WorkerRow { id: "w-count".into(), title: "Count README lines".into(), provider: "Codex".into(), state: WorkerState::Unchecked, elapsed: "2m".into(), tasks: Vec::new() }], true))
         .into_any_element()
 }
 
