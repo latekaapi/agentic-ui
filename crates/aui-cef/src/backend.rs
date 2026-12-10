@@ -3142,6 +3142,15 @@ impl WebBackend for CefBackend {
         host.show_dev_tools(None, None, None, None);
     }
 
+    fn page_frame(&self, dark: bool) -> Option<aui_webview::PageFrame> {
+        // Measured live, 10 Dec (Chromium 154, Chrome style, toolbar NONE, dark
+        // appearance): a 1 pt strip of #4E4E4E along the top, the contents'
+        // top corners rounded at 8 pt over it, the bottom square. No feature
+        // flag tried turned it off (SideBySide, RoundedCorners and others).
+        // The light frame is not measured yet: no frame there.
+        dark.then(|| aui_webview::PageFrame { top: 1.0, radius: 8.0, color: gpui::rgb(0x4e4e4e).into() })
+    }
+
     fn supports(&self, feature: BackendFeature) -> bool {
         // Zoom through the browser host crashes inside Chromium for these
         // toolbar-less Chrome-style windows (SetZoomLevel and the zoom

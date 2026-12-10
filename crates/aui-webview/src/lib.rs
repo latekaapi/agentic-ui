@@ -67,7 +67,7 @@ pub mod wry_backend;
 
 pub use backend::{PageAutomation, PageEvent, PAGE_EVENT_LIMIT};
 pub use backend::{
-    BackendFeature, CertificateInfo, LinkGesture, DownloadState, DownloadStatus, ElementInfo, FindState,
+    BackendFeature, CertificateInfo, PageFrame, LinkGesture, DownloadState, DownloadStatus, ElementInfo, FindState,
     PageSecurity, PermissionDecision, PermissionKind, PermissionRequest, WebBackend, WebEvent,
     download_emit_due, sanitize_download_name, unique_download_name,
 };

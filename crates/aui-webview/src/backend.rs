@@ -404,6 +404,21 @@ pub struct FindState {
     pub final_update: bool,
 }
 
+/// The frame a native engine draws around the page inside its own surface
+/// (Chromium's Chrome-style view: a strip along the top and rounded top
+/// corners over its frame colour). The stand-in picture shown while the page
+/// is hidden draws the same frame, so a menu over the page changes nothing
+/// at its edge (owner, 10 Dec).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PageFrame {
+    /// The strip above the contents, logical pixels.
+    pub top: f32,
+    /// The contents' top-corner radius, logical pixels.
+    pub radius: f32,
+    /// The frame colour, under the strip and the corners.
+    pub color: gpui::Hsla,
+}
+
 /// A page control a host may want to hide when its backend cannot do it.
 /// Hosts ask [`WebBackend::supports`] — never a hard-coded engine name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -680,6 +695,13 @@ pub trait WebBackend {
     /// Does nothing by default.
     fn toggle_devtools(&mut self, at: Option<gpui::Bounds<gpui::Pixels>>) {
         let _ = at;
+    }
+
+    /// The frame the engine draws around the page, for an appearance
+    /// (`dark`): none by default.
+    fn page_frame(&self, dark: bool) -> Option<PageFrame> {
+        let _ = dark;
+        None
     }
 
     /// Whether this backend implements `feature`, so a host can hide the

@@ -565,6 +565,12 @@ impl WebviewState {
         self.native
     }
 
+    /// The frame the backend's engine draws around the page (see
+    /// [`crate::PageFrame`]), for the stand-in picture to match.
+    pub fn page_frame(&self, dark: bool) -> Option<crate::PageFrame> {
+        self.backend.page_frame(dark)
+    }
+
     /// The focus the URL field takes; the host can `focus` it to open `⌘L`.
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
@@ -1809,6 +1815,7 @@ impl RenderOnce for WebviewPane {
         let obscured = view.obscured;
         let page_size = (f32::from(view.page_size.width), f32::from(view.page_size.height));
         let corner_radius = px(view.corner_radius);
+        let frame = view.page_frame(p.is_dark());
         let focus = view.focus.clone();
         // A blank page has nothing worth standing in for: its picture is
         // WebKit's white ground, which reads as a white slab over a dark pane.
@@ -2013,14 +2020,28 @@ impl RenderOnce for WebviewPane {
         // when the page has not been captured yet.
         if native && obscured {
             let cover = div().absolute().inset_0().overflow_hidden().rounded(corner_radius).bg(p.surface_1);
-            page = page.child(match stand_in {
-                // Never stretched: the page's rect can change while it is
-                // covered (the window resized, the sidebar toggled), and a
-                // picture filled to the new box read as the page itself
-                // squashed sideways. Cover keeps the
-                // proportions; the live page replaces it once uncovered.
-                Some(image) => cover.child(img(image).size_full().object_fit(gpui::ObjectFit::Cover).rounded(corner_radius)).into_any_element(),
-                None => cover.into_any_element(),
+            // The picture is the page's contents only; the live page also
+            // shows the engine's own frame (a top strip and rounded top
+            // corners). The stand-in draws that frame too, or the page's edge
+            // changed whenever a menu covered it (owner, 10 Dec).
+            let (cover, contents) = match frame {
+                Some(frame) => (
+                    cover.bg(frame.color),
+                    Some(div().absolute().left_0().right_0().bottom_0().top(px(frame.top)).overflow_hidden().rounded_t(px(frame.radius)).bg(p.surface_1)),
+                ),
+                None => (cover, None),
+            };
+            // Never stretched: the page's rect can change while it is
+            // covered (the window resized, the sidebar toggled), and a
+            // picture filled to the new box read as the page itself
+            // squashed sideways. Cover keeps the proportions; the live page
+            // replaces it once uncovered.
+            let picture = stand_in.map(|image| img(image).size_full().object_fit(gpui::ObjectFit::Cover).when(frame.is_none(), |i| i.rounded(corner_radius)));
+            page = page.child(match (contents, picture) {
+                (Some(contents), Some(picture)) => cover.child(contents.child(picture)).into_any_element(),
+                (Some(contents), None) => cover.child(contents).into_any_element(),
+                (None, Some(picture)) => cover.child(picture).into_any_element(),
+                (None, None) => cover.into_any_element(),
             });
         }
 
