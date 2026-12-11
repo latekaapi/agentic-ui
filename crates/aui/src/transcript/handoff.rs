@@ -520,11 +520,7 @@ impl RenderOnce for HandoffCard {
             body = body.child(pack_line(tokens));
         }
 
-        let mut card = crate::util::flat_block(v_flex()
-            .id(id.clone())
-            .w_full()
-            .rounded(px(scale::R_LG)), &p, p.surface_2)
-            .overflow_hidden()
+        let mut card = crate::transcript::card::card_frame(id.clone(), None, &p)
             .child(head)
             .child(div().w_full().border_t_1().border_color(p.line).child(body.into_any_element()));
 

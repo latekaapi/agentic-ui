@@ -28,9 +28,6 @@ const HEAD_PAD_Y: f32 = 10.0;
 const HEAD_PAD_X: f32 = 12.0;
 const HEAD_GAP: f32 = 10.0;
 /// `.q .ic{width:26px;height:26px;border-radius:7px}` with a 14 px glyph.
-const TILE: f32 = 26.0;
-const TILE_RADIUS: f32 = 7.0;
-const TILE_GLYPH: f32 = 14.0;
 /// Options: rows 8 / 10 in an 8 px inset, radius 6, gap 10.
 const OPT_PAD_Y: f32 = 8.0;
 const OPT_PAD_X: f32 = 10.0;
@@ -53,10 +50,6 @@ const OTHER_H: f32 = 32.0;
 const OTHER_PAD_X: f32 = 10.0;
 const OTHER_GAP: f32 = 8.0;
 const OTHER_GLYPH: f32 = 12.0;
-/// `.q .ft{padding:8px 12px;gap:8px}` with an 11 px hint.
-const FOOT_PAD_Y: f32 = 8.0;
-const FOOT_PAD_X: f32 = 12.0;
-const FOOT_GAP: f32 = 8.0;
 /// The "Preview" chevron under an option row, and the body it opens.
 const PREVIEW_GAP: f32 = 5.0;
 const PREVIEW_GLYPH: f32 = 12.0;
@@ -347,17 +340,7 @@ impl RenderOnce for QuestionCard {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        let tile = div()
-            .flex_none()
-            .size(px(TILE))
-            .rounded(px(TILE_RADIUS))
-            .bg(crate::util::raised_lit(&p, p.surface_2))
-            .border_1()
-            .border_color(p.line)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(icon(IconName::Question).size(px(TILE_GLYPH)).color(p.fg_muted));
+        let tile = crate::transcript::card::card_icon(IconName::Question, p.fg_muted);
         // The auto-resolve tag: caption, warning on warning-soft, radius 6.
         let countdown = self.timeout.map(|(remaining_ms, _)| {
             div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.warning_soft).ui(TextRole::Caption, cx).text_color(p.warning).child(countdown_label(remaining_ms))
@@ -370,10 +353,7 @@ impl RenderOnce for QuestionCard {
             .child(div().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.prompt.clone()))
             .when(!self.subtitle.is_empty(), |d| d.child(div().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(self.subtitle.clone())));
 
-        let mut card = crate::util::flat_block(v_flex().id(id.clone()).w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2)
-            .border_1()
-            .border_color(crate::transcript::card::attention_edge(p.warning))
-            .overflow_hidden();
+        let mut card = crate::transcript::card::card_frame(id.clone(), Some(p.warning), &p);
         match &self.wizard {
             // Several questions: one card, one question at a time — the topic
             // and why in the header with `n of m`, a 3 px progress bar, then
@@ -533,7 +513,7 @@ impl RenderOnce for QuestionCard {
             _ => SharedString::from(format!("↑↓ move · ⏎ {advance}")),
         });
         let answer = Answer { selected: self.selected.clone(), other: None };
-        let mut foot = h_flex().w_full().items_center().gap(px(FOOT_GAP)).py(px(FOOT_PAD_Y)).px(px(FOOT_PAD_X)).border_t_1().border_color(p.line);
+        let mut foot = crate::transcript::card::card_footer(&p);
         if self.wizard.as_ref().is_some_and(|w| w.index > 0) {
             if let Some(on_back) = self.on_back {
                 let back = control_with((id.clone(), "back"), Some(IconName::ArrowLeft), "Back", ControlKind::Text, &p, cx)
