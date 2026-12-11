@@ -1953,10 +1953,13 @@ impl RenderOnce for WebviewPane {
         // a rectangle, so a square ground showed in the four corners around a
         // rounded page ("a slight weird border at all the 4
         // rounded edges").
+        // The scripted page rounds its own ground the same way: a square
+        // white document showed past the Peek card's rounded edge in every
+        // capture (harness docs/95 3.5, N-51).
         let base = if native {
             div().relative().flex_1().min_w(px(0.0)).overflow_hidden().rounded(corner_radius).bg(p.surface_1)
         } else {
-            page_body(cx)
+            page_body(cx).rounded(corner_radius)
         };
         let mut page = base
             .id((id.clone(), "page"))
