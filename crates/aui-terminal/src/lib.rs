@@ -11,6 +11,7 @@
 //! | `grid` | `TerminalSession` and the `terminal_grid` element (feature `tui`) |
 //! | `marks` | nonce-checked OSC 133 `Mark`s and `Block`s over the grid (feature `tui`) |
 //! | `keys` | the pure key encoder behind the grid (feature `tui`) |
+//! | `locks` | `LockOrRecover`, a mutex lock that survives a poisoning panic (feature `tui`) |
 //!
 //! Nothing here holds a colour or a hard-coded font size: everything visible
 //! comes from `aui`, `aui-tokens`, `aui-icons` and `aui-motion`.
@@ -25,6 +26,8 @@ pub(crate) mod fake;
 pub(crate) mod grid;
 #[cfg(feature = "tui")]
 pub(crate) mod keys;
+#[cfg(feature = "tui")]
+pub(crate) mod locks;
 #[cfg(feature = "tui")]
 pub(crate) mod marks;
 #[cfg(feature = "pty")]

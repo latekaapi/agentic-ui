@@ -14,6 +14,7 @@
 #![warn(missing_docs)]
 
 use std::path::Path;
+use crate::locks::LockOrRecover;
 use aui_tokens::TextRole;
 use std::sync::{
     atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering},
@@ -142,10 +143,10 @@ pub struct SessionEventProxy {
 fn mark_dirty(shared: &Arc<Shared>) {
     shared.dirty.store(true, Ordering::Release);
     shared.snap_gen.fetch_add(1, Ordering::Release);
-    if let Ok(wake) = shared.ui_wake.lock() {
-        if let Some(wake) = wake.as_ref() {
-            let _ = wake.unbounded_send(());
-        }
+    // Recovered, not skipped, when poisoned: a skipped wake leaves the
+    // pane drawn as it was, with output arriving behind it.
+    if let Some(wake) = shared.ui_wake.lock_or_recover().as_ref() {
+        let _ = wake.unbounded_send(());
     }
 }
 
@@ -379,7 +380,7 @@ impl TerminalSession {
             Config { scrolling_history: SCROLLBACK + SCROLLBACK_SLACK, ..Config::default() };
         let size = TermSize::new(cols.max(1) as usize, rows.max(1) as usize);
         let inner = Inner { term: Term::new(config, &size, proxy), processor: Processor::new() };
-        *shared.size.lock().unwrap() = (cols, rows);
+        *shared.size.lock_or_recover() = (cols, rows);
         Self {
             inner: Arc::new(FairMutex::new(inner)),
             backend: Arc::new(Mutex::new(backend)),
@@ -422,7 +423,7 @@ impl TerminalSession {
     /// to become a mark. Until the host sets one, all markers are ignored
     /// and no blocks form (decision D45).
     pub(crate) fn set_nonce(&self, nonce: &str) {
-        self.mark_state.scanner.lock().unwrap().set_nonce(nonce);
+        self.mark_state.scanner.lock_or_recover().set_nonce(nonce);
     }
 
     /// Starts the reader thread. Idempotent: the second call does nothing.
@@ -431,7 +432,7 @@ impl TerminalSession {
     /// side-channel events off the UI thread. Pair with
     /// [`ensure_polling`](Self::ensure_polling) so the entity re-renders.
     pub(crate) fn start(&self) {
-        if self.reader.lock().unwrap().is_some() {
+        if self.reader.lock_or_recover().is_some() {
             return;
         }
         let inner = self.inner.clone();
@@ -444,7 +445,7 @@ impl TerminalSession {
         // A backend that signals arriving output lets this thread sleep
         // until it does; it used to wake every 8 ms per tab, open or not
         // (perf audit 2026-10-16). Others keep the fixed poll.
-        let ready = backend.lock().unwrap().readiness();
+        let ready = backend.lock_or_recover().readiness();
         let handle = std::thread::spawn(move || {
             while !shared.stop.load(Ordering::Acquire) {
                 let had_output = cycle(&inner, &backend, &side_rx, &shared, &mark_state);
@@ -457,7 +458,7 @@ impl TerminalSession {
                 }
             }
         });
-        *self.reader.lock().unwrap() = Some(handle);
+        *self.reader.lock_or_recover() = Some(handle);
     }
 
     /// Starts the poll timer once. Every tick emits at most one coalesced
@@ -477,7 +478,7 @@ impl TerminalSession {
         // burst of output still lands as one frame. At rest this sleeps —
         // it used to tick every 8 ms per tab.
         let (wake, mut woken) = futures::channel::mpsc::unbounded();
-        *shared.ui_wake.lock().unwrap() = Some(wake);
+        *shared.ui_wake.lock_or_recover() = Some(wake);
         let task = window.spawn(cx, async move |cx| loop {
             use futures::StreamExt as _;
             if !shared.dirty.load(Ordering::Acquire) && woken.next().await.is_none() {
@@ -494,7 +495,7 @@ impl TerminalSession {
             }
             cx.background_executor().timer(POLL_INTERVAL).await;
         });
-        *self.poll.lock().unwrap() = Some(task);
+        *self.poll.lock_or_recover() = Some(task);
     }
 
     /// Drives one backend poll synchronously: the same cycle the reader
@@ -522,11 +523,11 @@ impl TerminalSession {
     /// host with its own handle passes it per element with
     /// [`TerminalGrid::focus_handle`] instead.
     pub(crate) fn focus_handle(&self, cx: &gpui::App) -> gpui::FocusHandle {
-        if let Some(handle) = self.focus.lock().unwrap().clone() {
+        if let Some(handle) = self.focus.lock_or_recover().clone() {
             return handle;
         }
         let handle = cx.focus_handle();
-        *self.focus.lock().unwrap() = Some(handle.clone());
+        *self.focus.lock_or_recover() = Some(handle.clone());
         handle
     }
 
@@ -543,27 +544,27 @@ impl TerminalSession {
     fn snapshot_cached(&self, palette: &aui_tokens::Palette) -> std::sync::Arc<GridSnapshot> {
         let gen = self.shared.snap_gen.load(Ordering::Acquire);
         if let Some((cached_gen, cached_palette, cached)) =
-            self.snap_cache.lock().unwrap().clone()
+            self.snap_cache.lock_or_recover().clone()
         {
             if cached_gen == gen && cached_palette == *palette {
                 return cached;
             }
         }
         let fresh = std::sync::Arc::new(self.snapshot(palette));
-        *self.snap_cache.lock().unwrap() = Some((gen, *palette, fresh.clone()));
+        *self.snap_cache.lock_or_recover() = Some((gen, *palette, fresh.clone()));
         fresh
     }
 
     /// Spawns `shell` in `cwd` on the backend.
     #[expect(dead_code)]
     pub(crate) fn spawn_shell(&self, shell: &str, cwd: &Path) -> std::io::Result<()> {
-        self.backend.lock().unwrap().spawn(shell, cwd)
+        self.backend.lock_or_recover().spawn(shell, cwd)
     }
 
     /// Sends raw bytes to the program — a typed key, a pasted line, a
     /// signal character.
     pub fn write(&self, bytes: &[u8]) {
-        self.backend.lock().unwrap().write(bytes);
+        self.backend.lock_or_recover().write(bytes);
     }
 
     /// Pastes text, bracketed when the program enabled bracketed-paste mode.
@@ -591,17 +592,17 @@ impl TerminalSession {
     pub(crate) fn resize(&self, cols: u16, rows: u16) {
         let cols = cols.max(MIN_COLS);
         let rows = rows.max(MIN_ROWS);
-        *self.cells.lock().unwrap() = (cols, rows);
-        *self.shared.size.lock().unwrap() = (cols, rows);
+        *self.cells.lock_or_recover() = (cols, rows);
+        *self.shared.size.lock_or_recover() = (cols, rows);
         self.inner.lock().term.resize(TermSize::new(cols as usize, rows as usize));
-        self.backend.lock().unwrap().resize(cols, rows);
+        self.backend.lock_or_recover().resize(cols, rows);
         self.mark_state.stale.store(true, Ordering::Release);
         self.bump_snapshot();
     }
 
     /// The last measured size in character cells.
     pub fn cells(&self) -> (u16, u16) {
-        *self.cells.lock().unwrap()
+        *self.cells.lock_or_recover()
     }
 
     /// Scrolls the viewport `lines` rows: positive scrolls up into the
@@ -686,13 +687,13 @@ impl TerminalSession {
     /// The program's current title, if it set one.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn title(&self) -> Option<String> {
-        self.shared.title.lock().unwrap().clone()
+        self.shared.title.lock_or_recover().clone()
     }
 
     /// The child's exit status, once it has one.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn exited(&self) -> Option<i32> {
-        *self.shared.exit.lock().unwrap()
+        *self.shared.exit.lock_or_recover()
     }
 
     /// OSC 52 clipboard writes refused so far. A program's write never
@@ -713,14 +714,14 @@ impl TerminalSession {
     /// Takes the queued bell/title/exit notifications for the host to drain.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn drain_events(&self) -> Vec<SessionEvent> {
-        std::mem::take(&mut *self.shared.pending.lock().unwrap())
+        std::mem::take(&mut *self.shared.pending.lock_or_recover())
     }
 
     /// The accepted marks, oldest first. Rebuilds the blocks first when a
     /// resize flagged them stale, so the ranges match the reflowed grid.
     pub fn marks(&self) -> Vec<Mark> {
         self.refresh_blocks();
-        self.mark_state.scanner.lock().unwrap().marks().to_vec()
+        self.mark_state.scanner.lock_or_recover().marks().to_vec()
     }
 
     /// The blocks assembled from the marks, oldest first. Rebuilds first
@@ -728,7 +729,7 @@ impl TerminalSession {
     /// running block's output tracks the live tail.
     pub fn blocks(&self) -> Vec<Block> {
         self.refresh_blocks();
-        self.mark_state.blocks.lock().unwrap().clone()
+        self.mark_state.blocks.lock_or_recover().clone()
     }
 
     /// Labels the block at `index` with `author`: the human typed it, or an
@@ -736,7 +737,7 @@ impl TerminalSession {
     /// the host upgrades the ones its agent started. Out-of-range indices
     /// do nothing. Authors survive block rebuilds.
     pub fn set_block_author(&self, index: usize, author: BlockAuthor) {
-        if let Some(block) = self.mark_state.blocks.lock().unwrap().get_mut(index) {
+        if let Some(block) = self.mark_state.blocks.lock_or_recover().get_mut(index) {
             block.author = author;
         }
     }
@@ -746,7 +747,7 @@ impl TerminalSession {
     fn refresh_blocks(&self) {
         let stale = self.mark_state.stale.swap(false, Ordering::AcqRel);
         let running =
-            self.mark_state.blocks.lock().unwrap().iter().any(|b| b.running());
+            self.mark_state.blocks.lock_or_recover().iter().any(|b| b.running());
         if stale || running {
             self.with_term(|term| rebuild_blocks(term, &self.mark_state));
         }
@@ -756,7 +757,7 @@ impl TerminalSession {
     /// out-of-range block.
     pub fn block_text(&self, block: usize) -> Option<String> {
         self.refresh_blocks();
-        let range = self.mark_state.blocks.lock().unwrap().get(block).map(|b| b.output)?;
+        let range = self.mark_state.blocks.lock_or_recover().get(block).map(|b| b.output)?;
         Some(self.with_term(|term| {
             let evicted = self.mark_state.evicted.load(Ordering::Acquire);
             grid_range_text(term, evicted, range.0, range.1)
@@ -828,14 +829,13 @@ impl TerminalSession {
             let prompts: std::collections::HashSet<i32> = self
                 .mark_state
                 .scanner
-                .lock()
-                .unwrap()
+                .lock_or_recover()
                 .marks()
                 .iter()
                 .filter(|mark| mark.kind == crate::marks::MarkKind::PromptStart)
                 .map(|mark| mark.line)
                 .collect();
-            let blocks = self.mark_state.blocks.lock().unwrap();
+            let blocks = self.mark_state.blocks.lock_or_recover();
             blocks
                 .iter()
                 .enumerate()
@@ -941,13 +941,13 @@ impl TerminalSession {
     /// second in its first minute, then once a minute. `chrome` is what this
     /// frame draws, so a hidden terminal keeps no clock.
     fn tick_labels(&self, chrome: &[BlockChrome], cx: &mut gpui::Context<Self>) {
-        let mut tick = self.label_tick.lock().unwrap();
+        let mut tick = self.label_tick.lock_or_recover();
         if tick.is_some() || !chrome.iter().any(|c| c.running) {
             return;
         }
         let now = std::time::Instant::now();
         let holds = {
-            let blocks = self.mark_state.blocks.lock().unwrap();
+            let blocks = self.mark_state.blocks.lock_or_recover();
             chrome
                 .iter()
                 .filter(|c| c.running)
@@ -959,7 +959,7 @@ impl TerminalSession {
         *tick = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(holds).await;
             let _ = this.update(cx, |this, cx| {
-                *this.label_tick.lock().unwrap() = None;
+                *this.label_tick.lock_or_recover() = None;
                 cx.notify();
             });
         }));
@@ -970,7 +970,7 @@ impl TerminalSession {
     fn refresh_blocks_under(&self, term: &Term<SessionEventProxy>) {
         let stale = self.mark_state.stale.swap(false, Ordering::AcqRel);
         let running =
-            self.mark_state.blocks.lock().unwrap().iter().any(|b| b.running());
+            self.mark_state.blocks.lock_or_recover().iter().any(|b| b.running());
         if stale || running {
             rebuild_blocks(term, &self.mark_state);
         }
@@ -1036,7 +1036,7 @@ impl TerminalSession {
 impl Drop for TerminalSession {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Release);
-        if let Some(handle) = self.reader.lock().unwrap().take() {
+        if let Some(handle) = self.reader.lock_or_recover().take() {
             let _ = handle.join();
         }
     }
@@ -1053,7 +1053,7 @@ fn cycle(
     mark_state: &Arc<MarkState>,
 ) -> bool {
     let mut had_output = false;
-    for event in backend.lock().unwrap().poll() {
+    for event in backend.lock_or_recover().poll() {
         match event {
             TermEvent::Output(bytes) => {
                 had_output = true;
@@ -1063,8 +1063,8 @@ fn cycle(
                 feed_with_marks(faced, &bytes, mark_state);
             }
             TermEvent::Exit(code) => {
-                *shared.exit.lock().unwrap() = Some(code);
-                shared.pending.lock().unwrap().push(SessionEvent::Exited(code));
+                *shared.exit.lock_or_recover() = Some(code);
+                shared.pending.lock_or_recover().push(SessionEvent::Exited(code));
                 mark_dirty(shared);
             }
         }
@@ -1082,7 +1082,7 @@ fn cycle(
 fn feed_with_marks(faced: &mut Inner, bytes: &[u8], state: &MarkState) {
     // The cursor mirror sees the same bytes the emulator is about to advance.
     note_cursor_sequences(state, bytes);
-    let segments = state.scanner.lock().unwrap().split_feed(bytes);
+    let segments = state.scanner.lock_or_recover().split_feed(bytes);
     if segments.is_empty() {
         return;
     }
@@ -1109,7 +1109,7 @@ fn feed_with_marks(faced: &mut Inner, bytes: &[u8], state: &MarkState) {
                 let at = std::time::Instant::now();
                 // `seq` is overwritten by `push_mark`: identity is minted at
                 // the event, never derived from geometry.
-                state.scanner.lock().unwrap().push_mark(Mark { line, kind, exit, command, at, seq: 0 });
+                state.scanner.lock_or_recover().push_mark(Mark { line, kind, exit, command, at, seq: 0 });
             }
             ScanSegment::AltSwitch { raw } => {
                 enter_or_exit_alt(faced, state, &raw);
@@ -1130,7 +1130,7 @@ const CURSOR_CARRY: usize = 64;
 /// term's explicit-steady bit — the one thing `Term::cursor_style` cannot
 /// report, since an explicit steady block reads exactly like the default.
 fn note_cursor_sequences(state: &MarkState, bytes: &[u8]) {
-    let mut scan = state.cursor.lock().unwrap();
+    let mut scan = state.cursor.lock_or_recover();
     // The carry plus this feed, so a split sequence still parses as one.
     let mut window = std::mem::take(&mut scan.tail);
     window.extend_from_slice(bytes);
@@ -1366,7 +1366,7 @@ fn advance_counted(faced: &mut Inner, state: &MarkState, bytes: &[u8]) {
     let r0 = faced.term.grid().cursor.point.line.0 as i64;
     faced.processor.advance(&mut faced.term, bytes);
     if faced.term.mode().contains(TermMode::ALT_SCREEN) {
-        *state.alt_saved_history.lock().unwrap() = Some(h0.max(0) as usize);
+        *state.alt_saved_history.lock_or_recover() = Some(h0.max(0) as usize);
         return;
     }
     let mid = faced.term.grid().history_size();
@@ -1398,11 +1398,11 @@ fn advance_counted(faced: &mut Inner, state: &MarkState, bytes: &[u8]) {
 /// is a separate slice accounted on its own.
 fn enter_or_exit_alt(faced: &mut Inner, state: &MarkState, raw: &[u8]) {
     if !faced.term.mode().contains(TermMode::ALT_SCREEN) {
-        *state.alt_saved_history.lock().unwrap() = Some(faced.term.grid().history_size());
+        *state.alt_saved_history.lock_or_recover() = Some(faced.term.grid().history_size());
     }
     faced.processor.advance(&mut faced.term, raw);
     if !faced.term.mode().contains(TermMode::ALT_SCREEN) {
-        let _saved = state.alt_saved_history.lock().unwrap().take();
+        let _saved = state.alt_saved_history.lock_or_recover().take();
     }
 }
 
@@ -1456,18 +1456,18 @@ fn rebuild_blocks(term: &Term<SessionEventProxy>, state: &MarkState) {
     // Assemble from everything first so blocks straddling the eviction floor
     // report their full ranges; their marks are then kept while fully-evicted
     // blocks (and their marks) are dropped.
-    let marks: Vec<Mark> = state.scanner.lock().unwrap().marks().to_vec();
+    let marks: Vec<Mark> = state.scanner.lock_or_recover().marks().to_vec();
     if marks.is_empty() {
         return;
     }
     let full = assemble_blocks(&marks, tail, &text);
     let keep: Vec<(i32, i32)> =
         full.iter().filter(|b| b.end >= floor).map(|b| (b.prompt.0, b.end)).collect();
-    state.scanner.lock().unwrap().prune_before(floor, &keep);
-    let marks: Vec<Mark> = state.scanner.lock().unwrap().marks().to_vec();
+    state.scanner.lock_or_recover().prune_before(floor, &keep);
+    let marks: Vec<Mark> = state.scanner.lock_or_recover().marks().to_vec();
     let mut fresh = assemble_blocks(&marks, tail, &text);
     fresh.retain(|b| b.end >= floor);
-    let mut stored = state.blocks.lock().unwrap();
+    let mut stored = state.blocks.lock_or_recover();
     let mut used = vec![false; stored.len()];
     for block in fresh.iter_mut() {
         // Stable identity is minted at the event: the block's `id` is the
@@ -1541,7 +1541,7 @@ fn drain_side(
     shared: &Arc<Shared>,
 ) {
     let events: Vec<SideEvent> = {
-        let rx = side_rx.lock().unwrap();
+        let rx = side_rx.lock_or_recover();
         let mut out = Vec::new();
         while let Ok(event) = rx.try_recv() {
             out.push(event);
@@ -1551,15 +1551,15 @@ fn drain_side(
     for event in events {
         match event {
             SideEvent::Title(title) => {
-                *shared.title.lock().unwrap() = Some(title.clone());
-                shared.pending.lock().unwrap().push(SessionEvent::TitleChanged(title));
+                *shared.title.lock_or_recover() = Some(title.clone());
+                shared.pending.lock_or_recover().push(SessionEvent::TitleChanged(title));
             }
             SideEvent::ResetTitle => {
-                *shared.title.lock().unwrap() = None;
-                shared.pending.lock().unwrap().push(SessionEvent::TitleReset);
+                *shared.title.lock_or_recover() = None;
+                shared.pending.lock_or_recover().push(SessionEvent::TitleReset);
             }
             SideEvent::Bell => {
-                shared.pending.lock().unwrap().push(SessionEvent::Bell);
+                shared.pending.lock_or_recover().push(SessionEvent::Bell);
             }
             SideEvent::ClipboardStore => {
                 // Refuse: the bytes never reach the pasteboard (D53).
@@ -1567,33 +1567,33 @@ fn drain_side(
             }
             SideEvent::ClipboardLoad(format) => {
                 // Refuse with an empty answer so the program does not hang.
-                backend.lock().unwrap().write(format("").as_bytes());
+                backend.lock_or_recover().write(format("").as_bytes());
             }
             SideEvent::ColorRequest(format) => {
-                backend.lock().unwrap().write(format(Rgb { r: 0, g: 0, b: 0 }).as_bytes());
+                backend.lock_or_recover().write(format(Rgb { r: 0, g: 0, b: 0 }).as_bytes());
             }
             SideEvent::PtyWrite(text) => {
                 // DSR and cursor-position answers: without the write-back
                 // fullscreen programs hang waiting for their own reply.
-                backend.lock().unwrap().write(text.as_bytes());
+                backend.lock_or_recover().write(text.as_bytes());
             }
             SideEvent::TextAreaSizeRequest(format) => {
-                let (cols, rows) = *shared.size.lock().unwrap();
+                let (cols, rows) = *shared.size.lock_or_recover();
                 let answer = format(WindowSize {
                     num_lines: rows,
                     num_cols: cols,
                     cell_width: 0,
                     cell_height: 0,
                 });
-                backend.lock().unwrap().write(answer.as_bytes());
+                backend.lock_or_recover().write(answer.as_bytes());
             }
             SideEvent::Dirty => {
                 mark_dirty(shared);
             }
             SideEvent::ChildExit(code) => {
                 let code = code.unwrap_or(-1);
-                *shared.exit.lock().unwrap() = Some(code);
-                shared.pending.lock().unwrap().push(SessionEvent::Exited(code));
+                *shared.exit.lock_or_recover() = Some(code);
+                shared.pending.lock_or_recover().push(SessionEvent::Exited(code));
                 mark_dirty(shared);
             }
         }
@@ -1829,8 +1829,8 @@ impl TerminalSession {
     /// paints without holding the term lock.
     fn snapshot(&self, palette: &aui_tokens::Palette) -> GridSnapshot {
         let ansi = palette.ansi16();
-        let marked = self.marked.lock().unwrap().clone();
-        let hover = *self.hover.lock().unwrap();
+        let marked = self.marked.lock_or_recover().clone();
+        let hover = *self.hover.lock_or_recover();
         self.with_term(|term| {
             let content = term.renderable_content();
             let disp = content.display_offset as i32;
@@ -1876,7 +1876,7 @@ impl TerminalSession {
             }
             // The explicit-steady mirror (D19): steady only when the program
             // said so and the term agrees it is not blinking.
-            let steady = self.mark_state.cursor.lock().unwrap().mode == CursorBlink::Steady
+            let steady = self.mark_state.cursor.lock_or_recover().mode == CursorBlink::Steady
                 && !term.cursor_style().blinking;
             let cursor = match content.cursor.shape {
                 CursorShape::Hidden => None,
@@ -1912,7 +1912,7 @@ impl TerminalSession {
     /// The IME marked text waiting to be committed, if any.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn marked_text(&self) -> Option<String> {
-        self.marked.lock().unwrap().clone()
+        self.marked.lock_or_recover().clone()
     }
 
     /// Records the element bounds and cell metrics from the layout probe, so
@@ -1924,8 +1924,8 @@ impl TerminalSession {
         cols: u16,
         rows: u16,
     ) {
-        *self.bounds.lock().unwrap() = Some(bounds);
-        *self.metrics.lock().unwrap() = Some(metrics);
+        *self.bounds.lock_or_recover() = Some(bounds);
+        *self.metrics.lock_or_recover() = Some(metrics);
         if self.cells() != (cols, rows) {
             self.resize(cols, rows);
         }
@@ -1936,8 +1936,8 @@ impl TerminalSession {
     /// (D21): a selection dragged past the text area keeps extending instead
     /// of stopping at the padding edge.
     fn cell_at(&self, position: gpui::Point<gpui::Pixels>) -> Option<(usize, usize)> {
-        let bounds = (*self.bounds.lock().unwrap())?;
-        let metrics = (*self.metrics.lock().unwrap())?;
+        let bounds = (*self.bounds.lock_or_recover())?;
+        let metrics = (*self.metrics.lock_or_recover())?;
         if metrics.advance <= 0.0 || metrics.line_height <= 0.0 {
             return None;
         }
@@ -2550,8 +2550,8 @@ impl gpui::RenderOnce for TerminalGrid {
                         let cell = session.cell_at(event.position);
                         // ⌘-hover tracks the link cell for underlining.
                         let hovered = if event.modifiers.platform { cell } else { None };
-                        if *session.hover.lock().unwrap() != hovered {
-                            *session.hover.lock().unwrap() = hovered;
+                        if *session.hover.lock_or_recover() != hovered {
+                            *session.hover.lock_or_recover() = hovered;
                             // Hover underlines are a snapshot input (D20).
                             session.bump_snapshot();
                         }
@@ -3289,7 +3289,7 @@ impl gpui::InputHandler for GridInput {
 impl TerminalSession {
     /// Text typed into the grid, whatever was being composed replaced by it.
     fn type_text(&self, text: &str) {
-        if self.marked.lock().unwrap().take().is_some() {
+        if self.marked.lock_or_recover().take().is_some() {
             self.bump_snapshot();
         }
         if !text.is_empty() {
@@ -3299,7 +3299,7 @@ impl TerminalSession {
 
     /// Text being composed, drawn at the cursor; none ends the composing.
     fn mark_text(&self, text: &str) {
-        *self.marked.lock().unwrap() = (!text.is_empty()).then(|| text.to_owned());
+        *self.marked.lock_or_recover() = (!text.is_empty()).then(|| text.to_owned());
         self.bump_snapshot();
     }
 }
@@ -3332,12 +3332,12 @@ impl gpui::EntityInputHandler for TerminalSession {
         _window: &mut gpui::Window,
         _cx: &mut gpui::Context<Self>,
     ) -> Option<std::ops::Range<usize>> {
-        self.marked.lock().unwrap().as_ref().map(|text| 0..text.encode_utf16().count())
+        self.marked.lock_or_recover().as_ref().map(|text| 0..text.encode_utf16().count())
     }
 
     fn unmark_text(&mut self, _window: &mut gpui::Window, _cx: &mut gpui::Context<Self>) {
         // Commit: the marked text goes to the program as typed text.
-        let marked = self.marked.lock().unwrap().clone();
+        let marked = self.marked.lock_or_recover().clone();
         if let Some(text) = marked {
             self.type_text(&text);
         }
@@ -3373,7 +3373,7 @@ impl gpui::EntityInputHandler for TerminalSession {
         _cx: &mut gpui::Context<Self>,
     ) -> Option<gpui::Bounds<gpui::Pixels>> {
         // The cursor's cell: where the input method's list opens.
-        let metrics = (*self.metrics.lock().unwrap())?;
+        let metrics = (*self.metrics.lock_or_recover())?;
         let cursor = self.with_term(|t| t.grid().cursor.point);
         let at = gpui::point(
             element_bounds.origin.x + gpui::px(cursor.column.0 as f32 * metrics.advance),
@@ -3896,6 +3896,41 @@ mod tests {
         let writes = shared.lock().unwrap();
         assert_eq!(writes.len(), 1);
         assert_eq!(writes[0], b"\x1b[200~cmd\x1b[201~");
+    }
+
+    /// docs/95 1.5 (N-06): a panic while the backend's lock is held
+    /// poisoned it, and every later `.lock().unwrap()` panicked too. The
+    /// session now recovers the lock and keeps pumping and pasting.
+    #[test]
+    fn a_backend_panic_under_the_lock_leaves_the_session_usable() {
+        let shared = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
+        struct Flaky {
+            writes: Arc<Mutex<Vec<Vec<u8>>>>,
+            panicked: bool,
+        }
+        impl TerminalBackend for Flaky {
+            fn spawn(&mut self, _shell: &str, _cwd: &Path) -> std::io::Result<()> {
+                Ok(())
+            }
+            fn write(&mut self, bytes: &[u8]) {
+                if !self.panicked {
+                    self.panicked = true;
+                    panic!("a backend write that panics");
+                }
+                self.writes.lock().unwrap().push(bytes.to_vec());
+            }
+            fn resize(&mut self, _cols: u16, _rows: u16) {}
+            fn poll(&mut self) -> Vec<TermEvent> {
+                vec![TermEvent::Output(b"ok".to_vec())]
+            }
+        }
+        let session = TerminalSession::new(Box::new(Flaky { writes: shared.clone(), panicked: false }), 20, 5);
+        let first = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| session.paste("one")));
+        assert!(first.is_err(), "the backend's panic reaches the caller");
+        session.pump();
+        session.paste("two");
+        assert_eq!(shared.lock().unwrap().as_slice(), [b"two".to_vec()], "the next paste still reaches the backend");
+        session.resize(30, 6);
     }
 
     #[test]
