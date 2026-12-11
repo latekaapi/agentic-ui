@@ -93,19 +93,21 @@ fn sessions_mode_labels_every_interactive_element(cx: &mut TestAppContext) {
 }
 
 /// the trailing slot carries each state the sample holds — a
-/// spinner (running), the amber dot (needs you), the accent dot (finished,
-/// unread), the danger dot (failed) — each with its spoken name.
+/// spinner (running), the amber dot (needs you), the word "Failed" — each
+/// with its spoken name; unread is not marked (dots for attention only,
+/// harness docs/95 3.2).
 #[gpui::test]
 fn the_trailing_slot_names_each_state(cx: &mut TestAppContext) {
     init(cx);
     let labels = labels_of(cx, sample_model());
-    assert_has(&labels, &["Running", "Needs you", "Unread", "Failed"]);
+    assert_has(&labels, &["Running", "Needs you", "Failed"]);
+    assert!(!has(&labels, "Unread"), "unread is not marked: {labels:?}");
 }
 
 /// A closed project header carries its strongest session state
 /// in the same slot a row uses — "Needs you" from a waiting session it
-/// hides, "Unread" from an unread one — and an open header carries none
-/// (its rows say it themselves).
+/// hides; an unread one gives no mark (docs/95 3.2) — and an open header
+/// carries none (its rows say it themselves).
 #[gpui::test]
 fn a_closed_project_header_names_its_strongest_state(cx: &mut TestAppContext) {
     use aui::nav::ProjectGroup;
@@ -118,7 +120,8 @@ fn a_closed_project_header_names_its_strongest_state(cx: &mut TestAppContext) {
     let mut model = sample_model();
     model.grouping = Rc::new(Grouping::Project(vec![waiting, unread, open]));
     let labels = labels_of(cx, model);
-    assert_has(&labels, &["Needs you", "Unread"]);
+    assert_has(&labels, &["Needs you"]);
+    assert!(!has(&labels, "Unread"), "an unread header is not marked: {labels:?}");
     assert!(!has(&labels, "Failed"), "an open header leaves its state to its rows: {labels:?}");
 }
 
