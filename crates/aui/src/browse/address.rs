@@ -51,13 +51,18 @@ impl RenderOnce for AddressLine {
         // Internal pages never show the insecure state; a non-local,
         // non-internal `http:` page does (`not secure` in the name).
         let insecure = !self.address.is_internal() && !self.address.local && !self.address.secure;
-        let label: SharedString = if insecure {
+        let blank = self.address.is_blank();
+        let label: SharedString = if blank {
+            "Address, empty. Search or enter an address".into()
+        } else if insecure {
             format!("Address, not secure, {}{}", self.address.host, self.address.path).into()
         } else {
             format!("Address, {}{}", self.address.host, self.address.path).into()
         };
         record_ax_label(&label);
-        let glyph = if self.address.is_internal() {
+        let glyph = if blank {
+            IconName::Search
+        } else if self.address.is_internal() {
             IconName::Sparkle
         } else if self.address.local {
             IconName::Terminal
@@ -89,6 +94,7 @@ impl RenderOnce for AddressLine {
                     .flex_1()
                     .min_w(px(0.0))
                     .ui(TextRole::Body, cx)
+                    .when(blank, |d| d.child(div().flex_1().min_w(px(0.0)).truncate().text_color(p.fg_muted).child("Search or enter an address")))
                     .child(
                         div()
                             .flex_none()
@@ -129,8 +135,9 @@ impl RenderOnce for AddressLine {
 /// userinfo is stripped (`https://user:pw@host/` → host `host`).
 ///
 /// Internal schemes (`about:`, `chrome:`, `file:`, `data:`) are always
-/// secure, never local, and carry no port: `about:blank` → host
-/// `about:blank`, path `/`; `file:///Users/x` → host `file`, path
+/// secure, never local, and carry no port: `about:blank` → an empty
+/// address (the line's placeholder); `about:version` → host
+/// `about:version`, path `/`; `file:///Users/x` → host `file`, path
 /// `/Users/x`; `data:` URLs show host `data` with the mediatype as the
 /// path. `chrome://settings/` keeps host `settings` with `scheme`
 /// `Some("chrome")` (the scheme tells callers apart what the bare host
@@ -179,6 +186,9 @@ fn split_internal(url: &str) -> Option<Address> {
         Address::new(host, path, false, None, true, Some(scheme.clone()))
     };
     match scheme.as_str() {
+        // The blank page has no address to show: the line shows its
+        // placeholder instead (docs/95 3.4).
+        "about" if rest.trim_end_matches('/').eq_ignore_ascii_case("blank") => Some(internal("", "")),
         "about" => {
             let (authority, path) = split_path_rest(rest);
             Some(internal(&format!("about:{authority}"), &path))
