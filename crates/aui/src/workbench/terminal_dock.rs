@@ -239,7 +239,7 @@ impl RenderOnce for TerminalTabs {
                 .px(px(TAB_PAD))
                 .paint_states(StatePaint::new().tint(false).ink(if active { p.ink } else { p.fg_muted }, p.ink), &p)
                 .hover_group()
-                .ui(TextRole::Caption, cx)
+                .ui(TextRole::Body, cx)
                 .whitespace_nowrap()
                 .cursor_pointer()
                 .when(active, |d| d.bg(p.term_bg))

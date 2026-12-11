@@ -291,7 +291,7 @@ impl RenderOnce for Dialog {
                     .px(px(DETAIL_PAD_X))
                     .rounded(px(R_ITEM))
                     .bg(p.surface_3)
-                    .mono(TextRole::Micro, cx)
+                    .mono(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(detail),
             );

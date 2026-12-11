@@ -640,7 +640,7 @@ fn command_row(
                 .min_w(px(COMMAND_W))
                 .whitespace_nowrap()
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Caption, cx)
+                .role_size(TextRole::Body, cx)
                 .line_height(relative(COMMAND_LH))
                 .medium()
                 .text_color(if on { p.fg } else { p.fg_muted })
@@ -712,7 +712,7 @@ fn mention_row(
     // location.
     let detail = div().flex_1().min_w(px(0.0)).flex().justify_end().truncate().text_color(p.fg_muted);
     row = row.child(if item.detail_mono {
-        detail.mono(TextRole::Micro, cx).child(item.detail)
+        detail.mono(TextRole::Caption, cx).child(item.detail)
     } else {
         detail.ui(TextRole::Caption, cx).child(item.detail)
     });

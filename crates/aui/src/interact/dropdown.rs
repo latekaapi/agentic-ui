@@ -502,13 +502,13 @@ fn row_body(item: DropdownItem, lit: bool, row_px: Option<Pixels>, cx: &App) -> 
     body = body.child(text);
     body = match item.trailing {
         DropdownTrailing::None => body,
-        DropdownTrailing::Value(text) => body.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(text)),
+        DropdownTrailing::Value(text) => body.child(div().flex_none().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(text)),
         // Shortcut hints: `t-micro` in `ink-4`, right-aligned.
         DropdownTrailing::Keys(keys) => body.child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(keys)),
         // The library has no right chevron glyph: the menus' "›" (Caption).
         DropdownTrailing::Submenu(value) => {
             let text: SharedString = if value.is_empty() { "›".into() } else { format!("{value} ›").into() };
-            body.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(if on { p.fg } else { p.fg_muted }).child(text))
+            body.child(div().flex_none().text_role(TextRole::Body, cx).text_color(if on { p.fg } else { p.fg_muted }).child(text))
         }
         DropdownTrailing::Element(element) => body.child(div().flex_none().child(element)),
     };

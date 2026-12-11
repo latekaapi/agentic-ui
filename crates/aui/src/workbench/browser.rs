@@ -141,7 +141,7 @@ impl RenderOnce for NotePopover {
                     .truncate()
                     .mb(px(POPOVER_PATH_GAP))
                     .font_family(scale::FONT_MONO)
-                    .role_size(TextRole::Micro, cx)
+                    .role_size(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(self.path),
             )
@@ -156,7 +156,7 @@ impl RenderOnce for NotePopover {
                     .border_1()
                     .border_color(p.line)
                     .bg(p.surface_2)
-                    .ui(TextRole::Caption, cx)
+                    .ui(TextRole::Body, cx)
                     .child(match &self.input {
                         Some(input) => crate::a11y_text::a11y_text_field((id.clone(), "note-input"), "Note for the agent", input, true, cx)
                             .w_full()

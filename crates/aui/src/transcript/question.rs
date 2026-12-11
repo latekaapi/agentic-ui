@@ -504,7 +504,7 @@ impl RenderOnce for QuestionCard {
                 .mb(px(OTHER_MARGIN_BOTTOM))
                 .rounded(px(OPT_RADIUS))
                 .bg(p.well)
-                .ui(TextRole::Caption, cx)
+                .ui(TextRole::Body, cx)
                 .text_color(p.fg_muted)
                 .cursor_text()
                 .role(gpui::Role::Button)

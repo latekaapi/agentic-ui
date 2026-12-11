@@ -113,7 +113,7 @@ impl RenderOnce for SummaryCard {
             .child(status_check(p.success))
             .child(div().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.title.clone()))
             .child(div().flex_1())
-            .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).child(self.meta.clone()));
+            .child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.ink_4).child(self.meta.clone()));
 
         // Files 2 apart in 24 px rows: the status letter (mono 11, 14 wide,
         // success for an addition, else muted), the path in mono, `+N −M`.

@@ -381,7 +381,7 @@ impl RenderOnce for PushedRow {
             .whitespace_nowrap()
             .text_ellipsis()
             .when(!has_back, |d| d.pl(px(TAB_PAD_X - PUSHED_PAD)))
-            .text_role(TextRole::Caption, cx)
+            .text_role(TextRole::Body, cx)
             .text_color(p.fg_muted)
             .child(self.title);
         pane_subheader(cx)

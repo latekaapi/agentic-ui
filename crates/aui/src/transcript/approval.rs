@@ -366,7 +366,7 @@ impl ApprovalCard {
                         .max_w_full()
                         .min_w(px(0.0))
                         .truncate()
-                        .mono(TextRole::Micro, cx)
+                        .mono(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child(SharedString::from(rule)),
                 )
@@ -516,7 +516,7 @@ impl RenderOnce for ApprovalCard {
                     .child(div().flex_none().size(px(STAGE_GLYPH)).children(stage.resolved.then(|| icon(IconName::Check).size(px(STAGE_GLYPH)).color(p.success))))
                     .child(div().flex_1().min_w(px(0.0)).child(stage.argv.join(" ")));
                 if !stage.argv_complete {
-                    row = row.child(div().flex_none().ui(TextRole::Micro, cx).text_color(p.warning).child("(partial parse)"));
+                    row = row.child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.warning).child("(partial parse)"));
                 }
                 strip = strip.child(row);
             }
@@ -631,7 +631,7 @@ fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Win
         .rounded(px(WELL_RADIUS))
         .overflow_hidden()
         .bg(p.well)
-        .mono(TextRole::Micro, cx)
+        .mono(TextRole::Caption, cx)
         .line_height(relative(CMD_LINE_HEIGHT))
         .text_color(p.ink);
     for row in &rows[..rows.len() - hidden] {

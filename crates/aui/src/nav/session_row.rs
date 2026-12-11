@@ -175,7 +175,7 @@ pub fn dense_field(state: &Entity<TextareaState>, cx: &App) -> Textarea {
     Textarea::new(state)
         .appearance(false)
         .bordered(false)
-        .role_size(TextRole::Caption, cx)
+        .role_size(TextRole::Body, cx)
         .h(px(DENSE_FIELD_H))
 }
 
@@ -631,7 +631,7 @@ impl RenderOnce for SessionRow {
         let s = self.session;
 
         let dot = div().flex_none().w(px(DOT_COL)).mt(px(DOT_TOP)).child(status_dot((id.clone(), "dot"), s.state).pulse(s.pulse));
-        let name_role = if self.nested { TextRole::Caption } else { TextRole::Body };
+        let name_role = if self.nested { TextRole::Body } else { TextRole::Body };
         let name = div().flex_1().min_w(px(0.0)).ui(name_role, cx).medium().text_color(p.ink).truncate().child(s.name.clone());
         let time = div()
             .flex_none()

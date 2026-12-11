@@ -332,7 +332,7 @@ fn row_trailing(row: &PickerRow, p: &aui_tokens::Palette, cx: &App) -> Option<gp
     }
     let mut trailing = h_flex().gap(px(ITEM_GAP)).items_center();
     if let Some(meta) = &row.meta {
-        trailing = trailing.child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).child(meta.clone()));
+        trailing = trailing.child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.ink_4).child(meta.clone()));
     }
     for badge in &row.badges {
         trailing = trailing.child(div().flex_none().px(px(6.0)).rounded_full().bg(p.selected_overlay()).ui(TextRole::Micro, cx).line_height(px(16.0)).text_color(p.fg_muted).child(badge.clone()));
@@ -761,7 +761,7 @@ impl RenderOnce for EffortSliderMenu {
         let under = h_flex()
             .w_full()
             .mt(px(4.0))
-            .ui(TextRole::Micro, cx)
+            .ui(TextRole::Caption, cx)
             .text_color(p.ink_4)
             .child(div().flex_1().child(ends(0)))
             .child(div().flex_none().child(ends(count.saturating_sub(1) / 2)))

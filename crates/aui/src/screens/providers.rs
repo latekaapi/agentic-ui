@@ -461,7 +461,7 @@ fn assist_line(
         line = match run {
             AssistRun::Text(text) => line.child(div().child(text.clone())),
             AssistRun::Code(code) => line.child(
-                div().font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx).text_color(p.ink).child(code.clone()),
+                div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(p.ink).child(code.clone()),
             ),
             AssistRun::Link(key, label) => {
                 let handler = on_link.clone();
@@ -865,7 +865,7 @@ fn default_picker(id: &ElementId, picker: DefaultPicker, p: &Palette, on_intent:
         .items_center()
         .gap(px(6.0))
         .whitespace_nowrap()
-        .role_size(TextRole::Caption, cx)
+        .role_size(TextRole::Body, cx)
         .line_height(px(CAPTION_LH))
         .text_color(p.fg_muted)
         .child("New sessions start in")
@@ -1203,7 +1203,7 @@ fn details_block(
             .truncate()
             .text_color(p.ink);
         let value = if row.mono {
-            value.font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx)
+            value.font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx)
         } else {
             value
         };
@@ -1211,7 +1211,7 @@ fn details_block(
             h_flex()
                 .w_full()
                 .gap(px(KV_GAP_X))
-                .role_size(TextRole::Caption, cx)
+                .role_size(TextRole::Body, cx)
                 .line_height(px(CAPTION_LH))
                 .child(div().flex_none().w(px(KEY_W)).text_color(p.ink_4).child(row.key.clone()))
                 .child(value.child(row.value.clone())),
@@ -1489,7 +1489,7 @@ impl RenderOnce for UsageCard {
         if let Some(plan) = self.plan {
             head = head.child(
                 div()
-                    .role_size(TextRole::Micro, cx)
+                    .role_size(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(plan),
             );
@@ -1510,7 +1510,7 @@ impl RenderOnce for UsageCard {
             let empty = self.note.unwrap_or_else(|| SharedString::from("Not reported yet"));
             card = card.child(
                 div()
-                    .role_size(TextRole::Micro, cx)
+                    .role_size(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(empty),
             );
@@ -1522,7 +1522,7 @@ impl RenderOnce for UsageCard {
                 v_flex().gap(px(2.0)).w_full().child(
                     h_flex().w_full().items_baseline().justify_between().gap(px(USAGE_GAP)).child(
                         div()
-                            .role_size(TextRole::Micro, cx)
+                            .role_size(TextRole::Caption, cx)
                             .text_color(p.fg_muted)
                             .child(window.label.clone()),
                     ).child(
@@ -1548,7 +1548,7 @@ impl RenderOnce for UsageCard {
                         ),
                 ).child(
                     div()
-                        .role_size(TextRole::Micro, cx)
+                        .role_size(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child(format!("resets in {}", window.resets_at_text)),
                 ),
@@ -1557,7 +1557,7 @@ impl RenderOnce for UsageCard {
         if let Some(as_of) = self.as_of {
             card = card.child(
                 div()
-                    .role_size(TextRole::Micro, cx)
+                    .role_size(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(format!("as of {as_of}")),
             );

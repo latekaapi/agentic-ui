@@ -448,7 +448,7 @@ fn block_header(p: &Palette, args: BlockHeaderArgs, cx: &App) -> impl IntoElemen
         .bg(crate::util::raised_lit(p, p.surface_2))
         .border_b_1()
         .border_color(p.line)
-        .mono(TextRole::Micro, cx)
+        .mono(TextRole::Caption, cx)
         .line_height(relative(1.0))
         .medium()
         .text_color(p.fg_muted)
@@ -736,7 +736,7 @@ impl RenderOnce for CodeBlock {
             .pl(px(HEADER_PAD_L))
             .pr(px(HEADER_PAD_R))
             .bg(p.surface_4)
-            .text_role(TextRole::Micro, cx)
+            .text_role(TextRole::Caption, cx)
             .font_weight(gpui::FontWeight::NORMAL)
             .text_color(p.fg_muted)
             .child(icon(IconName::File).size(px(HEADER_GLYPH)))
@@ -1008,9 +1008,9 @@ impl RenderOnce for DiffBlock {
         let after: Vec<gpui::AnyElement> = vec![pill(format!("+{} −{}", self.diff.added, self.diff.removed)).variant(PillVariant::Success).height(COUNT_PILL_H).into_any_element()];
         let header = block_header(&p, BlockHeaderArgs { glyph: IconName::Git, name: self.diff.path.clone().into(), after, actions }, cx);
 
-        let mut body = v_flex().w_full().mono(TextRole::Micro, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
+        let mut body = v_flex().w_full().mono(TextRole::Caption, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
         for (h, hunk) in self.diff.hunks.iter().enumerate() {
-            body = body.child(div().w_full().py(px(HUNK_PAD_Y)).px(px(HUNK_PAD_X)).bg(p.surface_2).ui(TextRole::Micro, cx).font_family(scale::FONT_MONO).text_color(p.fg_muted).child(hunk.header.clone()));
+            body = body.child(div().w_full().py(px(HUNK_PAD_Y)).px(px(HUNK_PAD_X)).bg(p.surface_2).ui(TextRole::Caption, cx).font_family(scale::FONT_MONO).text_color(p.fg_muted).child(hunk.header.clone()));
             for (i, line) in hunk.lines.iter().enumerate() {
                 let line_id: ElementId = (id.clone(), SharedString::from(format!("h{h}-l{i}"))).into();
                 let (bg, sign) = match line.kind {

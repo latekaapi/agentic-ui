@@ -360,7 +360,7 @@ impl RenderOnce for ToolCard {
 
         // The right cluster, gap 8: the result, then the duration, in faint
         // mono; `exit N` in danger.
-        let mut right = h_flex().flex_none().gap(px(scale::SP_3)).mono(TextRole::Micro, cx).text_color(p.ink_4);
+        let mut right = h_flex().flex_none().gap(px(scale::SP_3)).mono(TextRole::Caption, cx).text_color(p.ink_4);
         let mut show_duration = true;
         let chips = |right: gpui::Div, added: String, removed: String| {
             record_chip(&added);
@@ -593,7 +593,7 @@ fn well_body(p: &Palette, id: &ElementId, lines: &[String], ansi: bool, unfolded
         starts.push((start, drawn));
         start += drawn + 1;
     }
-    let mut out = v_flex().w_full().py(px(OUT_PAD_Y)).px(px(OUT_PAD_X)).mono(TextRole::Micro, cx).line_height(relative(OUT_LH)).text_color(p.ink);
+    let mut out = v_flex().w_full().py(px(OUT_PAD_Y)).px(px(OUT_PAD_X)).mono(TextRole::Caption, cx).line_height(relative(OUT_LH)).text_color(p.ink);
     for (index, line) in lines.iter().enumerate().skip(skip) {
         let (line_start, line_len) = starts[index];
         out = out.child(out_line(p, id, index, line, ansi, line_start, line_len, select));
@@ -606,7 +606,7 @@ fn well_body(p: &Palette, id: &ElementId, lines: &[String], ansi: bool, unfolded
 }
 
 fn diff_body(p: &Palette, diff: &aui_protocol::Diff, unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick, cx: &App) -> impl IntoElement {
-    let mut body = v_flex().w_full().py(px(DIFF_PAD_Y)).mono(TextRole::Micro, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
+    let mut body = v_flex().w_full().py(px(DIFF_PAD_Y)).mono(TextRole::Caption, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
     let hunks = if unfolded { &diff.hunks[..] } else { &diff.hunks[..diff.hunks.len().min(1)] };
     for hunk in hunks {
         for line in &hunk.lines {
@@ -637,7 +637,7 @@ fn diff_body(p: &Palette, diff: &aui_protocol::Diff, unfolded: bool, emit: impl 
 
 fn search_body(p: &Palette, hits: &[aui_protocol::SearchHit], unfolded: bool, emit: impl Fn(ToolCardIntent) -> IntentClick, cx: &App) -> impl IntoElement {
     let (shown, hidden) = if unfolded { (hits, 0) } else { search_visible_hits(hits) };
-    let mut body = v_flex().w_full().py(px(HITS_PAD_Y)).px(px(HITS_PAD_X)).mono(TextRole::Micro, cx).line_height(relative(HITS_LH)).text_color(p.ink);
+    let mut body = v_flex().w_full().py(px(HITS_PAD_Y)).px(px(HITS_PAD_X)).mono(TextRole::Caption, cx).line_height(relative(HITS_LH)).text_color(p.ink);
     for hit in shown {
         // `path:line snippet` as one line: the path muted, the match in the
         // foreground. The snippet is char-capped first, so a huge match
@@ -821,12 +821,12 @@ fn mcp_body(p: &Palette, params: &[(String, String)], result_json: &str, unfolde
                 .w_full()
                 .items_start()
                 .child(div().flex_none().w(px(MCP_KEY_W)).truncate().text_color(p.fg_muted).child(k.clone()))
-                .child(div().flex_1().min_w(px(0.0)).mono(TextRole::Micro, cx).child(v.clone())),
+                .child(div().flex_1().min_w(px(0.0)).mono(TextRole::Caption, cx).child(v.clone())),
         );
     }
     let (shown, remainder) = if unfolded { (result_json.to_owned(), Remainder::default()) } else { mcp_visible_text(result_json) };
     if !shown.trim().is_empty() {
-        body = body.child(div().w_full().pt(px(if params.is_empty() { 0.0 } else { scale::SP_2 })).mono(TextRole::Micro, cx).text_color(p.fg_muted).child(shown));
+        body = body.child(div().w_full().pt(px(if params.is_empty() { 0.0 } else { scale::SP_2 })).mono(TextRole::Caption, cx).text_color(p.fg_muted).child(shown));
     }
     let mut col = v_flex().w_full().child(body);
     if let Some(cut) = remainder.label() {

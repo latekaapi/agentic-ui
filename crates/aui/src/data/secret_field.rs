@@ -129,7 +129,7 @@ impl RenderOnce for SecretField {
             .gap(px(SECRET_GAP))
             .pl(px(SECRET_PAD_LEFT))
             .pr(px(SECRET_PAD_RIGHT))
-            .mono(TextRole::Caption, cx)
+            .mono(TextRole::Body, cx)
             .text_color(p.ink)
             .child(div().flex_1().min_w(px(0.0)).child(Input::new(&self.state)))
             .child(eye);

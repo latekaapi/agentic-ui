@@ -105,7 +105,7 @@ impl RenderOnce for ErrorCard {
         // Raised, radius 8; the danger ring only while a retry is on offer —
         // a failure in the past needs nothing from the person.
         let mut lines = v_flex().flex_1().min_w(px(0.0)).ui(TextRole::Caption, cx).text_color(p.fg_muted);
-        lines = lines.child(div().w_full().ui(TextRole::Caption, cx).semibold().text_color(p.ink).child(self.title.clone()));
+        lines = lines.child(div().w_full().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.title.clone()));
         for line in self.detail.lines().filter(|l| !l.trim().is_empty()) {
             lines = lines.child(div().w_full().child(line.to_owned()));
         }
@@ -336,7 +336,7 @@ impl RenderOnce for NeedsYouBanner {
             .bg(crate::util::raised_lit(&p, p.surface_2))
             .border_1()
             .border_color(p.line)
-            .ui(TextRole::Caption, cx)
+            .ui(TextRole::Body, cx)
             .text_color(p.ink)
             .child(icon(IconName::Alert).size(px(NEED_GLYPH)).color(p.warning))
             .child(
