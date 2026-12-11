@@ -444,9 +444,10 @@ pub struct LastSession {
     pub id: SharedString,
     /// Its title, as its sidebar row says it.
     pub title: SharedString,
-    /// Its state: the trailing mark (spinner, amber, danger dot).
+    /// Its state: the trailing mark (spinner, amber dot, "Failed").
     pub state: AgentState,
-    /// Finished and not yet read: the `accent-ring` dot.
+    /// Finished and not yet read. Not drawn (dots for attention only,
+    /// docs/95 3.2); kept for hosts and the hover card.
     pub unread: bool,
 }
 

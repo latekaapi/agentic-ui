@@ -1,7 +1,7 @@
 //! Card 33: the activity group — consecutive quick steps folded into one
 //! summary row with a step glyph strip, and a timeline of the steps.
 
-use aui_motion::{pulse_ring, shimmer_text};
+use aui_motion::shimmer_text;
 use aui_protocol::{ActivityState, Step, StepState};
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
 use gpui::{div, prelude::*, px, App, ElementId, IntoElement, SharedString, Window};
@@ -26,9 +26,8 @@ const TL_PAD_BOTTOM: f32 = 8.0;
 const NODE: f32 = 18.0;
 const ROW_GAP: f32 = 8.0;
 const RAIL_X: f32 = 8.5;
-/// `.st .g i{width:8px;height:8px}` and the 3 px accent-soft ring while running.
-const DOT: f32 = 8.0;
-const RING: f32 = 3.0;
+/// The timeline node's glyph: a tick, a cross or the spinner.
+const NODE_GLYPH: f32 = 10.0;
 /// `.st .v{margin-right:6px}`.
 const VERB_GAP: f32 = 6.0;
 
@@ -123,20 +122,13 @@ impl RenderOnce for ActivityGroup {
         let mut timeline = v_flex().w_full().pt(px(TL_PAD_TOP)).px(px(TL_PAD_X)).pb(px(TL_PAD_BOTTOM));
         for (i, step) in self.steps.iter().enumerate() {
             let pending = step.state == StepState::Pending;
+            // No status dots (docs/95 3.2): a tick or a cross where a step
+            // ended, the spinner while it runs, nothing while it waits.
             let node: gpui::AnyElement = match step.state {
-                StepState::Done => div().size(px(DOT)).rounded_full().bg(p.success).into_any_element(),
-                StepState::Failed => div().size(px(DOT)).rounded_full().bg(p.danger).into_any_element(),
-                StepState::Pending => div().size(px(DOT)).rounded_full().bg(p.surface_3).border_1().border_color(p.line_strong).into_any_element(),
-                StepState::Running => div()
-                    .size(px(DOT))
-                    .rounded_full()
-                    .bg(p.accent_soft)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(div().absolute().size(px(DOT + 2.0 * RING)).rounded_full().bg(p.accent_soft))
-                    .child(pulse_ring((id.clone(), SharedString::from(format!("step-{i}"))), px(DOT), p.accent, true))
-                    .into_any_element(),
+                StepState::Done => icon(IconName::CheckBold).size(px(NODE_GLYPH)).color(p.fg_muted).into_any_element(),
+                StepState::Failed => icon(IconName::XBold).size(px(NODE_GLYPH)).color(p.danger).into_any_element(),
+                StepState::Pending => div().into_any_element(),
+                StepState::Running => spinner((id.clone(), SharedString::from(format!("step-{i}")))).size(px(NODE_GLYPH)).muted(cx).into_any_element(),
             };
             let result_color = match step.result.as_deref() {
                 Some(r) if r.starts_with('+') => p.success,

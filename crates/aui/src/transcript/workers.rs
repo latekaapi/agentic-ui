@@ -7,11 +7,11 @@
 
 use std::rc::Rc;
 
-use aui_tokens::{scale, ActiveAui, AuiStyled, Palette, TextRole};
+use aui_tokens::{scale, ActiveAui, AgentState, AuiStyled, Palette, TextRole};
 use gpui::{div, prelude::*, px, App, ElementId, Hsla, IntoElement, SharedString, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
-use crate::data::{icon_button, record_ax_label};
+use crate::data::{icon_button, record_ax_label, status_dot};
 use crate::icons::IconName;
 use crate::transcript::card::transcript_card;
 
@@ -147,8 +147,31 @@ pub fn workers_headline(rows: &[WorkerRow]) -> String {
     parts.iter().map(|(s, n)| format!("{n} {}", s.word().to_lowercase())).collect::<Vec<_>>().join(" · ")
 }
 
-fn dot(color: Hsla) -> impl IntoElement {
-    div().size(px(scale::SP_2)).flex_none().rounded_full().bg(color)
+/// The row's mark — dots for attention only (harness docs/95 3.2): the
+/// warning dot when the worker or a check needs the person, the spinner
+/// while it works, an empty slot of the same size otherwise (its state
+/// word says the rest).
+fn mark(id: impl Into<ElementId>, state: AgentState) -> impl IntoElement {
+    status_dot(id, state).size(px(scale::SP_2))
+}
+
+impl WorkerState {
+    fn agent_state(self) -> AgentState {
+        match self {
+            Self::NeedsYou => AgentState::Waiting,
+            Self::Running | Self::Checking | Self::Starting => AgentState::Running,
+            _ => AgentState::Idle,
+        }
+    }
+}
+
+impl CriterionState {
+    pub(crate) fn agent_state(self) -> AgentState {
+        match self {
+            Self::YourCall => AgentState::Waiting,
+            _ => AgentState::Idle,
+        }
+    }
 }
 
 impl RenderOnce for WorkersBlock {
@@ -181,7 +204,7 @@ impl RenderOnce for WorkersBlock {
                     .gap(px(scale::SP_3))
                     .items_center()
                     .when(i > 0, |d| d.border_t_1().border_color(p.line))
-                    .child(dot(row.state.color(&p)))
+                    .child(mark((self.id.clone(), SharedString::from(format!("mark-{i}"))), row.state.agent_state()))
                     .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
                     .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(row.provider.clone()))
                     .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(row.state.color(&p)).child(row.state.word()))
@@ -294,21 +317,21 @@ impl RenderOnce for CriteriaCard {
         let headline = criteria_headline(&self.tasks);
         record_ax_label(&headline);
         let mut body = v_flex().w_full().px(px(scale::SP_3)).py(px(scale::SP_2)).gap(px(scale::SP_3));
-        for task in &self.tasks {
+        for (t, task) in self.tasks.iter().enumerate() {
             let mut block = v_flex().w_full().gap(px(scale::SP_1)).child(
                 h_flex()
                     .gap(px(scale::SP_2))
                     .child(div().text_role(TextRole::Body, cx).text_color(p.ink).child(task.title.clone()))
                     .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(task.provider.clone())),
             );
-            for line in &task.lines {
+            for (l, line) in task.lines.iter().enumerate() {
                 block = block.child(
                     h_flex()
                         .w_full()
                         .gap(px(scale::SP_2))
                         .items_center()
                         .pl(px(scale::SP_3))
-                        .child(dot(line.state.color(&p)))
+                        .child(mark((self.id.clone(), SharedString::from(format!("mark-{t}-{l}"))), line.state.agent_state()))
                         .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
                         .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(line.state.color(&p)).child(line.state.word()))
                         .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(line.proof_words())),

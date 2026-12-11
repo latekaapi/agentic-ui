@@ -2,7 +2,7 @@
 //! (decisions D42–D43, spec §5.7).
 //!
 //! [`terminal_tabs`] is the stateless strip of per-project terminal tabs: each
-//! tab shows its title, an agent mark, a busy dot and a hover close control,
+//! tab shows its title, an agent mark, a spinner while busy and a hover close control,
 //! with a trailing `+`. [`terminal_dock`] is the frame: the shell's
 //! [`resize_handle`](crate::shell::resize_handle) along the top edge, a header
 //! cell seating caller-built tabs beside the hint text and the maximize /
@@ -52,9 +52,8 @@ const INDICATOR_H: f32 = scale::SP_1;
 const INDICATOR_INSET: f32 = scale::SP_3;
 /// The agent mark in a tab: 12 px, the strip's glyph size.
 const TAB_MARK: f32 = 12.0;
-/// The busy dot while a command runs: 6 px in ink, like every tab indicator
-/// in the design (never accent).
-const BUSY_DOT: f32 = 6.0;
+/// The spinner while a tab's command runs (no dot, docs/95 3.2).
+const BUSY_SPIN: f32 = 10.0;
 /// The close affordance: the shell strip's 14 px box (radius 3) with a 10 px x.
 const CLOSE_SIZE: f32 = 14.0;
 const CLOSE_RADIUS: f32 = 3.0;
@@ -75,7 +74,7 @@ pub struct TermTab {
     pub(crate) title: SharedString,
     /// Which agent owns the tab, if any. Drawn as the provider mark.
     pub(crate) agent: Option<Provider>,
-    /// A command is running: draws the accent busy dot.
+    /// A command is running: draws the spinner.
     pub(crate) busy: bool,
 }
 
@@ -91,7 +90,7 @@ impl TermTab {
         self
     }
 
-    /// Whether a command is running (draws the busy dot).
+    /// Whether a command is running (draws the spinner).
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
@@ -258,7 +257,8 @@ impl RenderOnce for TerminalTabs {
             }
             el = el.child(div().min_w(px(0.0)).truncate().child(tab.title.clone()));
             if tab.busy {
-                el = el.child(div().flex_none().size(px(BUSY_DOT)).rounded_full().bg(p.ink));
+                // Running keeps the spinner; no dot (docs/95 3.2).
+                el = el.child(crate::data::spinner((tab_id.clone(), "busy")).size(px(BUSY_SPIN)).muted(cx));
             }
             let mut close = div()
                 .id((tab_id.clone(), "close"))
