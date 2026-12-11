@@ -697,8 +697,10 @@ pub trait WebBackend {
         let _ = at;
     }
 
-    /// The frame the engine draws around the page, for an appearance
-    /// (`dark`): none by default.
+    /// The frame the engine draws around the page when it draws in a dark
+    /// (`dark`) or light appearance: the window's (macOS's) appearance,
+    /// which a native engine follows, not the app's palette. None by
+    /// default.
     fn page_frame(&self, dark: bool) -> Option<PageFrame> {
         let _ = dark;
         None

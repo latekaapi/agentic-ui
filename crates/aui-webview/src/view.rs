@@ -1815,7 +1815,11 @@ impl RenderOnce for WebviewPane {
         let obscured = view.obscured;
         let page_size = (f32::from(view.page_size.width), f32::from(view.page_size.height));
         let corner_radius = px(view.corner_radius);
-        let frame = view.page_frame(p.is_dark());
+        // The engine draws its frame in the window's appearance (macOS's),
+        // not the app palette's: with Baaz set to Light on a dark Mac the
+        // live page kept its dark frame and the stand-in drew none, so a
+        // menu over the page changed its edge (seen 11 Dec).
+        let frame = view.page_frame(engine_dark(window.appearance()));
         let focus = view.focus.clone();
         // A blank page has nothing worth standing in for: its picture is
         // WebKit's white ground, which reads as a white slab over a dark pane.
@@ -4037,5 +4041,24 @@ mod tests {
         state.update(cx, |state, _| state.set_animating(false));
         assert_eq!(bounds.borrow().as_slice(), &[((0., 0.), (50., 600.))], "rest applies the frame once");
         assert_eq!(visible.borrow().as_slice(), &[false, true], "rest shows the native view again");
+    }
+}
+
+/// Whether the native engine draws in a dark appearance: it follows the
+/// window's (the system's) appearance, whatever the app's palette says.
+fn engine_dark(appearance: gpui::WindowAppearance) -> bool {
+    matches!(appearance, gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark)
+}
+
+#[cfg(test)]
+mod engine_appearance_tests {
+    /// Seen 11 Dec: Baaz in Light on a dark Mac. The frame follows the
+    /// window's appearance, so a dark window asks for the dark frame and a
+    /// light one for the light.
+    #[test]
+    fn the_frame_follows_the_windows_appearance() {
+        use gpui::WindowAppearance::*;
+        assert!(super::engine_dark(Dark) && super::engine_dark(VibrantDark));
+        assert!(!super::engine_dark(Light) && !super::engine_dark(VibrantLight));
     }
 }
