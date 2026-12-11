@@ -5,8 +5,10 @@
 //! faint when ignored, and the git letter at the right in `t-micro`, 14 wide
 //! (rows 28, `t-body`, folders and files in one muted glyph
 //! style). Hover and selected are the one model's overlays, painted per row
-//! by the [`RowList`](crate::interact::RowList); keyboard focus adds a 1 px
-//! `accent-ring` ring. A capped folder ends with one faint Caption line.
+//! with the [`RowList`](crate::interact::RowList)'s wrapping; keyboard focus
+//! adds a 1 px `accent-ring` ring. A capped folder ends with one faint
+//! Caption line, a row tall. Only the rows in view are built: the tree draws
+//! through a `uniform_list`, every row the same height.
 //!
 //! The pane's tab row names the screen and Files' sub-header carries its
 //! filter (the host's); the tree has no header, footer or refresh button.
@@ -15,11 +17,15 @@
 //! [`FileTreeAction`]; it never touches a filesystem.
 
 use crate::util::ScrollAxisLock as _;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use aui_icons::{icon, FileType, IconName};
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
-use gpui::{div, prelude::*, px, App, ElementId, Hsla, IntoElement, ScrollHandle, SharedString, Window};
+use gpui::{
+    div, prelude::*, px, uniform_list, App, ElementId, Hsla, IntoElement, ScrollHandle, SharedString, UniformListScrollHandle,
+    UniformListScrollState, Window,
+};
 use gpui_kit::base::{h_flex, v_flex};
 
 use crate::interact::row_list;
@@ -350,74 +356,97 @@ impl RenderOnce for FileTree {
 
         let selected = self.nodes.iter().position(|n| n.selected);
         let focused = self.focused.as_ref().and_then(|f| row_index_for_id(&self.nodes, f));
-        let mut list = row_list((id.clone(), "rows-list")).gap(px(0.0)).selected(selected).highlighted(focused).label("File tree");
-        let actions: Rc<Vec<FileTreeAction>> = Rc::new(
-            self.nodes
+        let mut list = row_list((id.clone(), "rows-list")).selected(selected).highlighted(focused);
+        if let Some(f) = self.on_action {
+            let actions: Vec<FileTreeAction> = self
+                .nodes
                 .iter()
                 .map(|n| if n.is_dir() { FileTreeAction::Toggle(n.id.clone()) } else { FileTreeAction::Select(n.id.clone()) })
-                .collect(),
-        );
-        let notes: Vec<bool> = self.nodes.iter().map(|n| n.note).collect();
-        for (ix, node) in self.nodes.into_iter().enumerate() {
-            let ring = focused == Some(ix) && crate::keys::keyboard_nav(cx);
-            let menu = self.on_menu.clone().filter(|_| !notes[ix]).map(|f| (f, node.id.clone(), node.is_dir()));
-            let row = tree_row((id.clone(), node.id.clone()), node, ring, window, cx);
-            let row = match menu {
-                Some((f, row_id, is_dir)) => div()
-                    .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
-                        cx.stop_propagation();
-                        f(&FileTreeMenu { id: row_id.clone(), is_dir, at: event.position }, window, cx);
-                    })
-                    .child(row)
-                    .into_any_element(),
-                None => row.into_any_element(),
-            };
-            list = if notes[ix] { list.item_static(ix, row) } else { list.item(ix, row) };
-        }
-        if let Some(f) = self.on_action {
-            let actions = actions.clone();
+                .collect();
             list = list.on_activate(move |ix, w, cx| {
                 if let Some(a) = actions.get(ix) {
                     f(a, w, cx)
                 }
             });
         }
+        // The row wrapping the list applies (the one model's paint, the
+        // click that activates, the pointer report), for rows the
+        // `uniform_list` builds: only the rows in view are built, each
+        // frame (docs/95 4.2: 10,000 rows cost 135 ms a frame built whole).
+        let wrap = list.items(window, cx);
+        let nodes: Rc<Vec<FileNode>> = Rc::new(self.nodes);
+        let count = nodes.len();
+        let on_menu = self.on_menu;
+        let row_id = id.clone();
+        // The host's handle stays the scroll's state: it becomes the list's
+        // base handle, so a host keeping it per screen keeps the scroll.
+        let handle = UniformListScrollHandle(Rc::new(RefCell::new(UniformListScrollState { base_handle: scroll, ..Default::default() })));
+        let rows = uniform_list((id.clone(), "rows"), count, move |range, window, cx| {
+            range
+                .map(|ix| {
+                    let node = nodes[ix].clone();
+                    let note = node.note;
+                    let ring = focused == Some(ix) && crate::keys::keyboard_nav(cx);
+                    let menu = on_menu.clone().filter(|_| !note).map(|f| (f, node.id.clone(), node.is_dir()));
+                    let row = tree_row((row_id.clone(), node.id.clone()), node, ring, window, cx);
+                    let row = match menu {
+                        Some((f, menu_id, is_dir)) => div()
+                            .on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
+                                cx.stop_propagation();
+                                f(&FileTreeMenu { id: menu_id.clone(), is_dir, at: event.position }, window, cx);
+                            })
+                            .child(row)
+                            .into_any_element(),
+                        None => row.into_any_element(),
+                    };
+                    if note { row } else { wrap.item(ix, row, cx) }
+                })
+                .collect::<Vec<_>>()
+        })
+        .track_scroll(&handle)
+        .w_full()
+        .flex_1()
+        .min_h(px(0.0))
+        .scroll_axis_locked()
+        .pt(px(TREE_PAD_TOP))
+        .px(px(TREE_PAD_X))
+        .pb(px(TREE_PAD_BOTTOM));
 
+        // The tree's role sits on its frame: the list element takes none.
         v_flex()
-            .id(id.clone())
+            .id(id)
             .size_full()
             .flex_1()
             .min_h(px(0.0))
             .overflow_hidden()
-            .child(
-                div()
-                    .id((id, "rows"))
-                    .w_full()
-                    .flex_1()
-                    .min_h(px(0.0))
-                    .overflow_y_scroll()
-                    .scroll_axis_locked()
-                    .track_scroll(&scroll)
-                    .pt(px(TREE_PAD_TOP))
-                    .px(px(TREE_PAD_X))
-                    .pb(px(TREE_PAD_BOTTOM))
-                    .role(gpui::Role::Tree)
-                    .aria_label("Files")
-                    .child(list),
-            )
+            .role(gpui::Role::Tree)
+            .aria_label("Files")
+            .child(rows)
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Rows [`tree_row`] built: what a frame of the tree paid for.
+    static ROWS_DRAWN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// One row: the chevron slot, the glyph, the name, the git letter; or a
 /// capped folder's faint line.
 fn tree_row(id: impl Into<ElementId>, node: FileNode, ring: bool, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    #[cfg(test)]
+    ROWS_DRAWN.with(|n| n.set(n.get() + 1));
     let p = cx.aui().colors;
     let id: ElementId = id.into();
     if node.note {
+        // The row height every row has: the list measures one row for all.
         return div()
             .id(id)
             .w_full()
-            .p(px(8.0))
+            .h(px(ROW_H))
+            .flex()
+            .items_center()
+            .px(px(8.0))
             .text_role(TextRole::Caption, cx)
             .text_color(p.ink_4)
             .child(node.name)
@@ -480,6 +509,34 @@ fn tree_row(id: impl Into<ElementId>, node: FileNode, ring: bool, window: &mut W
 mod tests {
     use super::*;
     use aui_icons::FileType;
+
+    /// A tree draws the rows that can be seen, not every row it holds: at
+    /// 10,000 rows a frame that built them all cost 135 ms (docs/95 4.2).
+    mod window {
+        use super::super::{file_tree, FileNode, ROWS_DRAWN};
+        use aui_icons::FileType;
+        use gpui::{div, prelude::*, px, Context, Window};
+
+        struct Host;
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let nodes = (0..10_000).map(|i| FileNode::file(format!("f{i}"), format!("file_{i}.rs"), FileType::File)).collect();
+                div().w(px(320.0)).h(px(600.0)).flex().flex_col().child(file_tree("tree", nodes))
+            }
+        }
+
+        #[gpui::test]
+        fn a_long_tree_draws_only_the_rows_in_view(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            ROWS_DRAWN.with(|n| n.set(0));
+            let (_view, vc) = cx.add_window_view(|_, _| Host);
+            vc.run_until_parked();
+            let drawn = ROWS_DRAWN.with(|n| n.get());
+            // 600 px of 28 px rows is 22 rows; allow the list its overdraw.
+            assert!(drawn > 0 && drawn < 100, "drew {drawn} rows of 10,000");
+        }
+    }
 
     mod menu {
         use super::super::{file_tree, FileNode, FileTreeMenu};
@@ -630,7 +687,7 @@ mod tests {
     /// scrolling away), and re-scrolls when the same row is requested with
     /// a new token — all within a bounded number of frames.
     #[gpui::test]
-    #[ignore = "UNVERIFIED: in the test window the overflow container clamps the reveal part-way (top row 16 of 50); the real reveal is checked live in Baaz's Files pane"]
+    #[ignore = "UNVERIFIED: it reads row bounds from the scroll handle, which the uniform_list the tree draws through records none of; the reveal is checked by Baaz's right-files-reveal capture and live in its Files pane"]
     fn scroll_to_reveals_resettles_and_rescrolls_with_a_new_token(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
         let scroll = ScrollHandle::new();
