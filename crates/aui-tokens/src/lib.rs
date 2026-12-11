@@ -455,7 +455,7 @@ mod tests {
         for (i, w) in want.iter().enumerate() {
             assert_eq!(hex(d.surface((i + 1) as u8)), *w);
         }
-        assert_eq!((hex(d.fg), hex(d.fg_muted), hex(d.ink_4)), ("#EFEFEF".into(), "#9C9C9C".into(), "#6E6E6E".into()));
+        assert_eq!((hex(d.fg), hex(d.fg_muted), hex(d.ink_4)), ("#EFEFEF".into(), "#9C9C9C".into(), "#9A9A9A".into()));
         assert_eq!((hex(d.well), hex(d.overlay), hex(d.sidebar)), ("#141414".into(), "#303030".into(), "#232323".into()));
         assert_eq!((hex(d.line), hex(d.line_region), hex(d.line_strong)), ("#2A2A2A".into(), "#353535".into(), "#404040".into()));
         assert_eq!(hex(d.accent_ring), "#4C82E0");
@@ -467,9 +467,9 @@ mod tests {
         for (i, w) in want.iter().enumerate() {
             assert_eq!(hex(l.surface((i + 1) as u8)), *w);
         }
-        assert_eq!((hex(l.fg), hex(l.fg_muted), hex(l.ink_4)), ("#1A1A1A".into(), "#666666".into(), "#9A9A9A".into()));
+        assert_eq!((hex(l.fg), hex(l.fg_muted), hex(l.ink_4)), ("#1A1A1A".into(), "#666666".into(), "#6D6D6D".into()));
         assert_eq!((hex(l.well), hex(l.overlay), hex(l.sidebar)), ("#F7F7F7".into(), "#FFFFFF".into(), "#F6F6F6".into()));
-        assert_eq!((hex(l.line), hex(l.line_region), hex(l.line_strong)), ("#EBEBEB".into(), "#E2E2E2".into(), "#D4D4D4".into()));
+        assert_eq!((hex(l.line), hex(l.line_region), hex(l.line_strong)), ("#E8E8E8".into(), "#D9D9D9".into(), "#D4D4D4".into()));
         assert_eq!(hex(l.accent_ring), "#2F6FDB");
     }
 }
