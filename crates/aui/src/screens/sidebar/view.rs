@@ -1213,7 +1213,10 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
     if model.mode == Mode::Browse {
         if let Some(browse) = model.browse.as_ref() {
             // Address: a quiet surface-2 field with the lock on the icon
-            // axis, host in fg, path muted; ⌘L only while hovered.
+            // axis, host in fg, path muted; ⌘L only while hovered. A blank
+            // page has no address: the search glyph and the placeholder,
+            // and no site button (docs/95 3.4).
+            let blank = browse.host.is_empty() && browse.path.is_empty();
             let address = h_flex()
                 .w_full()
                 .h(list_row_height(cx))
@@ -1221,7 +1224,8 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 .gap(metrics.gap)
                 .pl(px(ROW_PAD_X))
                 .pr(px(ROW_PAD_X))
-                .child({
+                .when(blank, |d| d.child(ctx.lead_icon(IconName::Search, cx)))
+                .when(!blank, |d| d.child({
                     // The site button: connection and certificate details.
                     let c = ctx.clone();
                     div()
@@ -1237,13 +1241,14 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                             c.emit(SidebarIntent::Browse(BrowseIntent::SiteInfo), w, cx);
                         })
                         .child(ctx.lead_icon(IconName::Shield, cx))
-                })
+                }))
                 .child(
                     h_flex()
                         .flex_1()
                         .min_w(px(0.0))
                         .overflow_hidden()
                         .text_role(TextRole::Body, cx)
+                        .when(blank, |d| d.child(div().truncate().text_color(p.fg_muted).child("Search or enter an address")))
                         .child(div().text_color(p.fg).child(browse.host.clone()))
                         .child(div().truncate().text_color(p.fg_muted).child(browse.path.clone())),
                 )

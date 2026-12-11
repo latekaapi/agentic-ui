@@ -178,6 +178,17 @@ fn every_browse_row_has_an_accessibility_label(cx: &mut TestAppContext) {
 
 /// The address splitter: host, path, locality and port.
 #[test]
+fn a_blank_page_has_an_empty_address() {
+    // N-50: the address line read `about:blank/` on every new tab.
+    let blank = split_address("about:blank");
+    assert_eq!(blank.host.as_ref(), "");
+    assert_eq!(blank.path.as_ref(), "");
+    assert!(blank.is_blank());
+    assert!(!split_address("about:settings").is_blank());
+    assert!(!split_address("https://example.com/").is_blank());
+}
+
+#[test]
 fn split_address_table() {
     let site = split_address("https://pgi.udiseplus.gov.in/#/home");
     assert_eq!(site.host.as_ref(), "pgi.udiseplus.gov.in");
@@ -262,9 +273,10 @@ fn split_address_review_cases() {
             secure: true,
         },
         Case {
+            // The blank page shows no address (docs/95 3.4, N-50).
             url: "about:blank",
-            host: "about:blank",
-            path: "/",
+            host: "",
+            path: "",
             local: false,
             port: None,
             secure: true,

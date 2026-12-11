@@ -73,6 +73,11 @@ impl Address {
     pub(crate) fn is_internal(&self) -> bool {
         matches!(self.scheme.as_deref(), Some("about" | "chrome" | "file" | "data"))
     }
+
+    /// True for the blank page: no host and no path to show.
+    pub fn is_blank(&self) -> bool {
+        self.host.is_empty() && self.path.is_empty()
+    }
 }
 
 /// One pin in the 4-up grid: a 34 px tile showing `letter`.
