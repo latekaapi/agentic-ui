@@ -647,7 +647,10 @@ pub fn text_action(id: impl Into<ElementId>, label: impl Into<SharedString>, gly
 }
 
 /// The branch: glyph 12 + name in mono 12.1 muted, then the faint suffix
-/// (`↑2`, `↓1`, `· 2 commits not pushed`, `· up to date`).
+/// (`↑2`, `↓1`, `· 2 commits not pushed`, `· up to date`). Short of room
+/// the name gives way with an ellipsis; the glyph and the suffix keep
+/// their width, so a count is never cut to `↑` (seen after A-042 put
+/// Push on the same line).
 pub fn branch_label(branch: &str, suffix: Option<SharedString>, cx: &App) -> gpui::Div {
     let p = cx.aui().colors;
     h_flex()
@@ -659,9 +662,9 @@ pub fn branch_label(branch: &str, suffix: Option<SharedString>, cx: &App) -> gpu
         .font_family(scale::FONT_MONO)
         .role_size(TextRole::Caption, cx)
         .text_color(p.fg_muted)
-        .child(icon(IconName::Branch).size(px(12.0)).color(p.fg_muted))
-        .child(branch.to_string())
-        .when_some(suffix, |d, s| d.child(div().text_color(p.ink_4).child(s)))
+        .child(div().flex_none().child(icon(IconName::Branch).size(px(12.0)).color(p.fg_muted)))
+        .child(div().min_w(px(0.0)).overflow_hidden().text_ellipsis().child(branch.to_string()))
+        .when_some(suffix, |d, s| d.child(div().flex_none().text_color(p.ink_4).child(s)))
 }
 
 /// `↑2 ↓1`, faint; empty when level.
