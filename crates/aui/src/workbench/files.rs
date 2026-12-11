@@ -19,7 +19,7 @@ use std::rc::Rc;
 
 use aui_icons::{icon, FileType, IconName};
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
-use gpui::{div, prelude::*, px, App, BoxShadow, ElementId, Hsla, IntoElement, ScrollHandle, SharedString, Window};
+use gpui::{div, prelude::*, px, App, ElementId, Hsla, IntoElement, ScrollHandle, SharedString, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
 use crate::interact::row_list;
@@ -430,8 +430,13 @@ fn tree_row(id: impl Into<ElementId>, node: FileNode, ring: bool, window: &mut W
         .flex_none()
         .h(px(ROW_H))
         .gap(px(ROW_GAP))
-        .pl(px(indent))
-        .pr(px(ROW_PAD_RIGHT))
+        // The keyboard ring is a border that is always there (clear when
+        // off), so turning it on moves nothing: the padding gives back
+        // its pixel on each side.
+        .pl(px(indent - 1.0))
+        .pr(px(ROW_PAD_RIGHT - 1.0))
+        .border_1()
+        .border_color(if ring { p.accent_ring } else { gpui::transparent_black() })
         .rounded(px(6.0))
         .items_center()
         .whitespace_nowrap()
@@ -447,15 +452,6 @@ fn tree_row(id: impl Into<ElementId>, node: FileNode, ring: bool, window: &mut W
         .aria_selected(node.selected);
     if let Some(open) = node.open {
         row = row.aria_expanded(open);
-    }
-    if ring {
-        row = row.shadow(vec![BoxShadow {
-            color: p.accent_ring,
-            offset: gpui::point(px(0.0), px(0.0)),
-            blur_radius: px(0.0),
-            spread_radius: px(1.0),
-            inset: true,
-        }]);
     }
     let slot = div().w(px(CHEVRON_SLOT)).flex_none().flex().justify_center();
     let slot = match node.open {

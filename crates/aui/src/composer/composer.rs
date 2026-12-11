@@ -17,18 +17,17 @@ use crate::data::{chip, context_meter, icon_button, ContextMeterState};
 use crate::util::named_child;
 
 /// The composer's box: `overlay` fill, a 1 px edge (the caller
-/// passes `line-strong` at rest, `accent-ring` while its field has focus),
-/// radius 10, full width — no glow, no shadow. The Changes commit box is
-/// the same box, so both draw through here.
+/// passes `line-strong` at rest, `accent` while its field has focus),
+/// radius 12 (`r-xl`, the reference's composer), full width — no ring, no
+/// glow, no shadow. The Changes commit box is the same box, so both draw
+/// through here.
 pub(crate) fn composer_box(edge: gpui::Hsla, cx: &App) -> gpui::Div {
     let p = cx.aui().colors;
-    v_flex().w_full().bg(p.overlay).rounded(px(scale::SHAPE_CONTAINER)).border_1().border_color(edge)
+    v_flex().w_full().bg(p.overlay).rounded(px(scale::R_XL)).border_1().border_color(edge)
 }
 
-/// `.cp{border-radius:14px}`.
-const CARD_RADIUS: f32 = 14.0;
-/// `.cp.focus{box-shadow:0 0 0 3px var(--accent-ring)}`.
-const FOCUS_RING: f32 = 3.0;
+/// The card composer's radius: the flat box's (`r-xl`, harness docs/95 2.3).
+const CARD_RADIUS: f32 = scale::R_XL;
 /// `.cp .chips{gap:6px;padding:10px 12px 0}`.
 const CHIPS_GAP: f32 = 6.0;
 const CHIPS_PAD_TOP: f32 = 10.0;
@@ -489,16 +488,16 @@ impl Composer {
         self
     }
 
-    /// Draws the focused state: the flat box's `accent-ring` edge (the card
-    /// variant: an accent border + 3 px accent-ring). The flat box also
-    /// reads its field's own focus, so a host rarely needs this.
+    /// Draws the focused state: a 1 px `accent` edge, no ring, in both
+    /// variants. The flat box also reads its field's own focus, so a host
+    /// rarely needs this.
     pub fn focused(mut self, focused: bool) -> Self {
         self.focused = focused;
         self
     }
 
     /// The flat composer: one box — `overlay` fill, a 1 px
-    /// `line-strong` edge (`accent-ring` while focused), radius 10, min 44,
+    /// `line-strong` edge (`accent` while focused), radius 12, min 44,
     /// `＋` inside at the left and send inside at the right — and one quiet
     /// `t-caption` row under it whose controls are text with a chevron (no
     /// bordered chips). Overrides [`Composer::docked`].
@@ -1146,14 +1145,14 @@ impl RenderOnce for Composer {
 
         if raised {
             // one box — `overlay` fill, a 1 px `line-strong` edge
-            // that turns `accent-ring` while the field holds the keyboard (no
-            // glow), radius 10, min 44 — with `＋` inside at the left and send
+            // that turns `accent` while the field holds the keyboard (no
+            // ring, no glow), radius 12, min 44 — with `＋` inside at the left and send
             // inside at the right; quotes and attachments above the text.
             // The focus is read from the field's own handle, so no host has to
             // report it.
             use gpui::Focusable as _;
             let focused = self.focused || self.state.read(cx).focus_handle(cx).contains_focused(window, cx);
-            let edge = tween((id.clone(), "field-edge"), if focused { p.accent_ring } else { p.line_strong }, SEND_FADE, window, cx);
+            let edge = tween((id.clone(), "field-edge"), if focused { p.accent } else { p.line_strong }, SEND_FADE, window, cx);
             // `＋` and send sit centred on the first line and stay at the
             // bottom as the text grows.
             let control_inset = ((TextRole::Read.spec(cx).line_height + 2.0 * KIT_EDITOR_PAD_Y - f32::from(control)) / 2.0).max(0.0);
@@ -1221,9 +1220,7 @@ impl RenderOnce for Composer {
         card = if docked {
             card.border_t_1().border_color(p.line)
         } else {
-            card.rounded(px(CARD_RADIUS)).border_1().border_color(if self.focused { p.accent } else { p.line_strong }).when(self.focused, |d| {
-                d.shadow(vec![gpui::BoxShadow { color: p.accent_ring, offset: gpui::point(px(0.0), px(0.0)), blur_radius: px(0.0), spread_radius: px(FOCUS_RING), inset: false }])
-            })
+            card.rounded(px(CARD_RADIUS)).border_1().border_color(if self.focused { p.accent } else { p.line_strong })
         };
         if !self.chips.is_empty() {
             card = card.child(chips_row);
