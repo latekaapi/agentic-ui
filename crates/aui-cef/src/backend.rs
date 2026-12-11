@@ -3208,7 +3208,10 @@ impl WebBackend for CefBackend {
         // appearance): a 1 pt strip of #4E4E4E along the top, the contents'
         // top corners rounded at 8 pt over it, the bottom square. No feature
         // flag tried turned it off (SideBySide, RoundedCorners and others).
-        // The light frame is not measured yet: no frame there.
+        // `dark` is the window's (macOS's) appearance, which Chromium
+        // follows whatever Baaz's own theme is (11 Dec: Baaz Light on a
+        // dark Mac kept this frame). A light Mac's frame is not measured
+        // yet: none there.
         dark.then(|| aui_webview::PageFrame { top: 1.0, radius: 8.0, color: gpui::rgb(0x4e4e4e).into() })
     }
 
