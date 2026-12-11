@@ -78,40 +78,69 @@ pub(super) enum Block {
 /// Plan items and question previews are not clickable, and an agent's plan
 /// names files as links: a Muse plan card printed
 /// `[README.md](/Users/…/README.md)` whole (seen 11 Dec). The label keeps any
-/// code or bold inside it for [`parse_inline`].
+/// code or bold inside it for [`parse_inline`]. Not a link: anything inside
+/// a code span, a `[` right after a word or a closing bracket (`a[i](x)` is
+/// code), or a target that is empty or has a space. An image `![a](b)`
+/// shows `a`; a target may hold one level of parentheses.
 fn link_labels(s: &str) -> std::borrow::Cow<'_, str> {
     if !s.contains("](") {
         return std::borrow::Cow::Borrowed(s);
     }
+    let bytes = s.as_bytes();
     let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(open) = rest.find('[') {
-        let after = &rest[open + 1..];
-        let link = after.find("](").and_then(|mid| {
-            let label = &after[..mid];
-            // A label never spans a nested `[`; the target ends at the first `)`.
-            (!label.contains('[')).then_some(())?;
-            let close = after[mid + 2..].find(')')?;
-            // Code like `f([1, 2]) or (x)` is not a link: a target is one
-            // non-empty word.
-            let target = &after[mid + 2..mid + 2 + close];
-            (!target.is_empty() && !target.contains(char::is_whitespace)).then_some(())?;
-            Some((label, mid + 2 + close + 1))
-        });
-        match link {
-            Some((label, len)) => {
-                out.push_str(&rest[..open]);
-                out.push_str(label);
-                rest = &after[len..];
-            }
-            None => {
-                out.push_str(&rest[..open + 1]);
-                rest = after;
+    let mut i = 0;
+    let mut in_code = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'`' {
+            in_code = !in_code;
+        } else if b == b'[' && !in_code {
+            if let Some((label, end)) = link_at(s, i) {
+                let image = out.ends_with('!') && (i < 2 || !bytes[i - 2].is_ascii_alphanumeric());
+                let before = i.checked_sub(if image { 2 } else { 1 }).map(|j| bytes[j]);
+                let glued = before.is_some_and(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b']' || c == b')');
+                if !glued {
+                    if image {
+                        out.pop();
+                    }
+                    out.push_str(label);
+                    i = end;
+                    continue;
+                }
             }
         }
+        // Every byte matched above is ASCII; copy the whole character here.
+        let len = s[i..].chars().next().map_or(1, char::len_utf8);
+        out.push_str(&s[i..i + len]);
+        i += len;
     }
-    out.push_str(rest);
     std::borrow::Cow::Owned(out)
+}
+
+/// The link opening at byte `open` (a `[`): its label and the byte after
+/// its closing `)`.
+fn link_at(s: &str, open: usize) -> Option<(&str, usize)> {
+    let after = &s[open + 1..];
+    let mid = after.find("](")?;
+    let label = &after[..mid];
+    if label.contains('[') || label.is_empty() {
+        return None;
+    }
+    let target_start = open + 1 + mid + 2;
+    let mut depth = 0usize;
+    for (k, c) in s[target_start..].char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' if depth == 0 => {
+                let target = &s[target_start..target_start + k];
+                return (!target.is_empty()).then_some((label, target_start + k + 1));
+            }
+            ')' => depth -= 1,
+            c if c.is_whitespace() => return None,
+            _ => {}
+        }
+    }
+    None
 }
 
 fn parse_inline(s: &str) -> Vec<Span> {
@@ -407,5 +436,9 @@ mod link_label_tests {
         assert_eq!(link_labels("a [bracket] stays, [x](unclosed"), "a [bracket] stays, [x](unclosed");
         assert_eq!(link_labels("tally([1, 2, 3])"), "tally([1, 2, 3])");
         assert_eq!(link_labels("f([1, 2]) or (x y)"), "f([1, 2]) or (x y)");
+        assert_eq!(link_labels("Use `[x](y)` syntax"), "Use `[x](y)` syntax");
+        assert_eq!(link_labels("call handlers[i](event)"), "call handlers[i](event)");
+        assert_eq!(link_labels("see [w](https://x/Foo_(bar)) here"), "see w here");
+        assert_eq!(link_labels("![logo](a.png) and é [ü](b)"), "logo and é ü");
     }
 }
