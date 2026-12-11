@@ -63,7 +63,8 @@ pub struct ProseStyle {
 }
 
 // `Span` lives in `super::markdown` so both renderers shape the same runs;
-// this module's subset parser only ever emits Text, Code and Bold.
+// this module's subset parser only ever emits Text, Code and Bold (a link
+// shows its label as text: see `link_labels`).
 
 /// One block.
 #[derive(Debug, Clone, PartialEq)]
@@ -72,7 +73,49 @@ pub(super) enum Block {
     List(Vec<Vec<Span>>),
 }
 
+/// `s` with every markdown link `[label](target)` replaced by its label.
+///
+/// Plan items and question previews are not clickable, and an agent's plan
+/// names files as links: a Muse plan card printed
+/// `[README.md](/Users/…/README.md)` whole (seen 11 Dec). The label keeps any
+/// code or bold inside it for [`parse_inline`].
+fn link_labels(s: &str) -> std::borrow::Cow<'_, str> {
+    if !s.contains("](") {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(open) = rest.find('[') {
+        let after = &rest[open + 1..];
+        let link = after.find("](").and_then(|mid| {
+            let label = &after[..mid];
+            // A label never spans a nested `[`; the target ends at the first `)`.
+            (!label.contains('[')).then_some(())?;
+            let close = after[mid + 2..].find(')')?;
+            // Code like `f([1, 2]) or (x)` is not a link: a target is one
+            // non-empty word.
+            let target = &after[mid + 2..mid + 2 + close];
+            (!target.is_empty() && !target.contains(char::is_whitespace)).then_some(())?;
+            Some((label, mid + 2 + close + 1))
+        });
+        match link {
+            Some((label, len)) => {
+                out.push_str(&rest[..open]);
+                out.push_str(label);
+                rest = &after[len..];
+            }
+            None => {
+                out.push_str(&rest[..open + 1]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    std::borrow::Cow::Owned(out)
+}
+
 fn parse_inline(s: &str) -> Vec<Span> {
+    let s = link_labels(s);
     let mut out = Vec::new();
     let mut buf = String::new();
     let mut chars = s.chars().peekable();
@@ -349,5 +392,20 @@ mod tests {
         assert_eq!(top, px((24.0 - CARET_H) / 2.0 + CARET_BASELINE_DROP));
         // The centring follows the line box.
         assert_eq!(caret_top_in_line(px(26.0), px(CARET_H)), top + px(1.0));
+    }
+}
+
+#[cfg(test)]
+mod link_label_tests {
+    use super::link_labels;
+
+    /// Seen 11 Dec on a Muse plan card: links print as their label only.
+    #[test]
+    fn a_link_shows_its_label_only() {
+        assert_eq!(link_labels("Append to [README.md](/Users/x/README.md) now"), "Append to README.md now");
+        assert_eq!(link_labels("[`a.rs`](a.rs) and [b](c)"), "`a.rs` and b");
+        assert_eq!(link_labels("a [bracket] stays, [x](unclosed"), "a [bracket] stays, [x](unclosed");
+        assert_eq!(link_labels("tally([1, 2, 3])"), "tally([1, 2, 3])");
+        assert_eq!(link_labels("f([1, 2]) or (x y)"), "f([1, 2]) or (x y)");
     }
 }
