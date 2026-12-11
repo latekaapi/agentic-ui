@@ -19,8 +19,6 @@ use crate::transcript::caps::{cap_expanded, cap_preview, Remainder};
 use crate::transcript::quiet_row::{status_check, status_cross};
 use crate::transcript::transcript_card;
 
-/// The header row's gap, matching every other transcript card header.
-const HEAD_GAP: f32 = scale::SP_2;
 /// The definition rows under a goal: a 92 px key column, the row rhythm.
 const DL_LABEL_W: f32 = 92.0;
 const DL_ROW_GAP: f32 = scale::SP_2;
@@ -223,14 +221,6 @@ impl RenderOnce for GoalCard {
         // Raised, radius 8; the title 600 with the
         // provider's status as a tag; the 3 px bar (clamped) with the number
         // as given; the two-column list in caption.
-        let header = h_flex()
-            .w_full()
-            .items_center()
-            .gap(px(HEAD_GAP))
-            .px(px(12.0))
-            .py(px(10.0))
-            .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.objective))
-            .child(div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.line).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(self.status));
         let mut body = v_flex().w_full().px(px(12.0)).pb(px(12.0)).gap(px(DL_ROW_GAP));
         if let Some(percent) = self.percent {
             let fraction = (percent / 100.0).clamp(0.0, 1.0);
@@ -255,7 +245,10 @@ impl RenderOnce for GoalCard {
                     .child(div().flex_1().min_w(px(0.0)).text_color(p.ink).child(value)),
             );
         }
-        crate::util::flat_block(v_flex().id(id).w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2).overflow_hidden().child(header).child(body)
+        crate::transcript::card::card_shell(id)
+            .title(div().w_full().truncate().semibold().child(self.objective))
+            .meta(div().px(px(8.0)).py(px(2.0)).rounded(px(crate::transcript::card::CARD_WELL_RADIUS)).bg(p.line).child(self.status))
+            .child(body)
     }
 }
 
