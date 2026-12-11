@@ -61,8 +61,7 @@ const PANEL_R: f32 = 10.0;
 const ROW_GAP: f32 = 12.0;
 /// The provider mark in rows and cards.
 const MARK: f32 = 24.0;
-/// The status dot and the gap after it.
-const DOT: f32 = 6.0;
+/// The gap after a status line's spinner.
 const DOT_GAP: f32 = 6.0;
 /// The checking spinner.
 const SPIN: f32 = 12.0;
@@ -145,9 +144,9 @@ impl ProviderHeadline {
         }
     }
 
-    /// The dot this state wears: ok when Connected, needs-action for Signed
-    /// out / Unverified, can't-check for Can't run, a spinner while
-    /// Checking, absent otherwise.
+    /// The tone this state's line takes: ok when Connected, needs-action
+    /// for Signed out / Unverified, can't-check for Can't run, the spinner
+    /// while Checking, absent otherwise.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn tone(self) -> StatusTone {
         match self {
@@ -160,8 +159,9 @@ impl ProviderHeadline {
     }
 }
 
-/// The mark before a status line: a 6 px dot in one of four inks, or the
-/// 12 px spinner while something is in flight.
+/// A status line's tone. No dots (docs/95 3.2): a line that needs an action
+/// or failed is written in warning or danger; the 12 px spinner leads one
+/// while something is in flight; the rest is muted text alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatusTone {
     /// Connected: the success ink.
@@ -172,7 +172,7 @@ pub enum StatusTone {
     Off,
     /// Couldn't check: danger.
     Bad,
-    /// Checking, or waiting on a flow: the spinner instead of a dot.
+    /// Checking, or waiting on a flow: the spinner before the words.
     Busy,
 }
 
@@ -180,7 +180,7 @@ pub enum StatusTone {
 /// `"Not installed"`, `"Checking…"`). It never wraps; a long line ellipsizes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusLine {
-    /// The dot or spinner.
+    /// Its tone: the words' ink, or the spinner.
     pub tone: StatusTone,
     /// The line.
     pub text: SharedString,
@@ -224,29 +224,26 @@ impl StatusLine {
     }
 }
 
-/// The dot colour for a tone (the spinner draws its own).
+/// The words' ink for a tone: warning and danger say so in colour.
 fn tone_ink(tone: StatusTone, p: &Palette) -> gpui::Hsla {
     match tone {
-        StatusTone::Ok => p.success,
         StatusTone::Warn => p.warning,
         StatusTone::Bad => p.danger,
-        StatusTone::Off | StatusTone::Busy => p.ink_4,
+        StatusTone::Ok | StatusTone::Off | StatusTone::Busy => p.fg_muted,
     }
 }
 
-/// The status line: dot (or spinner) + 13.2/18 muted text, one line,
-/// ellipsized — never wrapped (the live check found "· Claude Max" wrapping).
+/// The status line: (the spinner while busy, then) 13.2/18 text in its
+/// tone's ink, one line, ellipsized — never wrapped (the live check found
+/// "· Claude Max" wrapping).
 fn status_line(id: ElementId, line: &StatusLine, p: &Palette, cx: &App) -> AnyElement {
-    let lead: AnyElement = match line.tone {
-        StatusTone::Busy => spinner(id).size(px(SPIN)).into_any_element(),
-        tone => div().flex_none().size(px(DOT)).rounded_full().bg(tone_ink(tone, p)).into_any_element(),
-    };
+    let lead = (line.tone == StatusTone::Busy).then(|| spinner(id).size(px(SPIN)));
     h_flex()
         .w_full()
         .min_w(px(0.0))
         .items_center()
         .gap(px(DOT_GAP))
-        .child(lead)
+        .children(lead)
         .child(
             div()
                 .flex_1()
@@ -254,7 +251,7 @@ fn status_line(id: ElementId, line: &StatusLine, p: &Palette, cx: &App) -> AnyEl
                 .truncate()
                 .role_size(TextRole::Caption, cx)
                 .line_height(px(CAPTION_LH))
-                .text_color(p.fg_muted)
+                .text_color(tone_ink(line.tone, p))
                 .child(line.text.clone()),
         )
         .into_any_element()
@@ -552,7 +549,7 @@ pub struct ConnectRowData {
     pub action: Option<ProviderActionDef>,
     /// Whether the provider is Connected: it enables Continue, and with no
     /// action the row shows `✓ Connected`. Separate from the tone, because
-    /// an API-key login is Connected with a warning dot.
+    /// an API-key login is Connected with a warning line.
     pub connected: bool,
     /// The installed CLI's version, muted after the name; `None` when none
     /// is known.
@@ -1275,7 +1272,7 @@ fn notice_text(runs: &[AssistRun], p: &Palette, cx: &App) -> AnyElement {
 // ------------------------------------------------------------ signed-out banner
 
 /// The one quiet banner above the composer when the session's provider is
-/// signed out (D5 B5): a warning dot, the line, and Sign in. Build with
+/// signed out (D5 B5): the line and Sign in (no dot, docs/95 3.2). Build with
 /// [`signed_out_banner`].
 #[derive(IntoElement)]
 pub struct SignedOutBanner {
@@ -1317,7 +1314,8 @@ impl RenderOnce for SignedOutBanner {
             btn = btn.on_click(move |_, w, cx| handler(w, cx));
         }
         // a banner above the composer — `surface-2`, radius 10,
-        // no border, 36 px, `t-body`; the warning dot says why it is there.
+        // no border, 36 px, `t-body`; the line and its action say why it is
+        // there.
         crate::util::flat_block(
             h_flex()
                 .id(self.id)
@@ -1332,7 +1330,6 @@ impl RenderOnce for SignedOutBanner {
             p.surface_2,
         )
             .role(gpui::Role::Status)
-            .child(div().flex_none().size(px(DOT)).rounded_full().bg(p.warning))
             .child(
                 div()
                     .flex_1()

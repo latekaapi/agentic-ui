@@ -211,7 +211,8 @@ pub enum MentionIcon {
     Glyph(IconName),
     /// The mono `ƒ` that marks a symbol.
     Symbol,
-    /// A 7 px status dot: another worktree, in its agent state's colour.
+    /// A 7 px status mark for another worktree: the warning dot (needs you),
+    /// the spinner (running), else an empty slot.
     Dot(AgentState),
 }
 

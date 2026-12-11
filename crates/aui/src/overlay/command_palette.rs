@@ -98,7 +98,8 @@ type DismissHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 pub enum PaletteIcon {
     /// A line icon from the sprite (fg-muted, ink when the row is highlighted).
     Glyph(IconName),
-    /// A 7 px status dot in the agent state's colour.
+    /// A 7 px status mark: the warning dot (needs you), the spinner
+    /// (running), else an empty slot ([`status_dot`]).
     Dot(AgentState),
     /// A 14 px project mark in the project's label colour.
     Mark {

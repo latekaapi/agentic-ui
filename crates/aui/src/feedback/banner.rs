@@ -9,11 +9,11 @@
 use std::rc::Rc;
 
 use aui_icons::{icon, IconName};
-use aui_tokens::{scale, ActiveAui, AgentState, AuiStyled, Palette, TextRole};
+use aui_tokens::{scale, ActiveAui, AuiStyled, Palette, TextRole};
 use gpui::{div, prelude::*, px, App, ElementId, FontWeight, HighlightStyle, Hsla, IntoElement, SharedString, StyledText, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
-use crate::data::{button, status_dot, ButtonSize, Button};
+use crate::data::{button, ButtonSize, Button};
 
 /// `.ban{gap:10px;padding:8px 10px 8px 12px}`: with `t-body`'s 20 px line
 /// the one-line banner is 36.
@@ -24,9 +24,6 @@ const BANNER_PAD_RIGHT: f32 = 10.0;
 const BANNER_RADIUS: f32 = scale::SHAPE_CONTAINER;
 /// `.ban .ic{width:14px;height:14px;flex:none}`.
 const BANNER_GLYPH: f32 = 14.0;
-/// The connection banner's dot: `.dot.done.ic{width:7px;height:7px;margin:0 3px}`.
-const BANNER_DOT: f32 = 7.0;
-const BANNER_DOT_MARGIN: f32 = 3.0;
 /// A grown banner's line-to-body gap ([`Banner::body`]).
 const BANNER_BODY_GAP: f32 = 8.0;
 
@@ -58,7 +55,7 @@ impl BannerKind {
     }
 
     /// The 14 px glyph and its ink; `None` for [`BannerKind::Success`], which
-    /// leads with a status dot instead.
+    /// leads with nothing (no dot, docs/95 3.2).
     fn glyph(self, p: &Palette) -> Option<(IconName, Hsla)> {
         match self {
             BannerKind::Waiting => Some((IconName::Shield, p.warning)),
@@ -214,10 +211,8 @@ impl RenderOnce for Banner {
 
         let leading = match self.kind.glyph(&p) {
             Some((glyph, ink)) => div().flex_none().child(icon(glyph).size(px(BANNER_GLYPH)).color(ink)),
-            None => div()
-                .flex_none()
-                .mx(px(BANNER_DOT_MARGIN))
-                .child(status_dot((id.clone(), "dot"), AgentState::Done).size(px(BANNER_DOT))),
+            // No glyph, no mark: a dot is for attention only (docs/95 3.2).
+            None => div().flex_none(),
         };
 
         let mut row = h_flex()

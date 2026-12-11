@@ -77,9 +77,9 @@ pub enum RailItem {
     Session {
         /// Reported by `on_select`.
         id: SharedString,
-        /// Colours the dot.
+        /// The dot when it needs you, the spinner while it runs.
         state: AgentState,
-        /// The dot pulses (running / waiting).
+        /// A needs-you dot pulses.
         pulse: bool,
         /// The current session: accent-soft ground.
         selected: bool,

@@ -766,7 +766,7 @@ pub enum PrState {
     Draft,
     /// Merged (muted dot).
     Merged,
-    /// Closed (danger dot).
+    /// Closed.
     Closed,
 }
 
@@ -779,19 +779,12 @@ impl PrState {
             PrState::Closed => "Closed",
         }
     }
-    fn dot(self, p: &Palette) -> Hsla {
-        match self {
-            PrState::Open => p.success,
-            PrState::Draft => p.ink_4,
-            PrState::Merged => p.fg_muted,
-            PrState::Closed => p.danger,
-        }
-    }
 }
 
 /// The PR card: Raised r 10, padding 10 / 12 — the PR glyph
 /// in success, the title 600 (ellipsis), `#128` faint mono; under it 13.2
-/// muted: the status dot · state · checks (a spinner while they run), and
+/// muted: the state · checks (a spinner while they run; no dot, docs/95
+/// 3.2), and
 /// the View text control.
 pub fn pr_card(
     id: impl Into<ElementId>,
@@ -810,7 +803,6 @@ pub fn pr_card(
         .whitespace_nowrap()
         .role_size(TextRole::Body, cx)
         .text_color(p.fg_muted)
-        .child(div().size(px(8.0)).flex_none().rounded_full().bg(state.dot(&p)))
         .child(state.label());
     if let Some((passed, total, running)) = checks {
         meta = meta

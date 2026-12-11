@@ -59,7 +59,8 @@ pub struct ToastChip {
     at_rest: bool,
 }
 
-/// A toast: the dot (8, in its tone), the title 600, the body muted
+/// A toast: the title 600 (in warning for a warning toast; no dot, docs/95
+/// 3.2), the body muted
 /// (truncating), `+n` when more wait, an optional text action and ✕.
 pub fn toast_chip(id: impl Into<ElementId>, tone: ToastTone, title: impl Into<SharedString>, body: impl Into<SharedString>) -> ToastChip {
     ToastChip { id: id.into(), tone, title: title.into(), body: body.into(), queued: 0, action: None, on_close: None, present: true, at_rest: false }
@@ -125,10 +126,9 @@ impl RenderOnce for ToastChip {
         } else {
             PresenceStyle::fade_rise(presence((id.clone(), "enter"), self.present, TOAST_TIMING, window, cx), TOAST_RISE)
         };
-        let dot = match self.tone {
-            ToastTone::Success => p.success,
+        let title_ink = match self.tone {
             ToastTone::Warning => p.warning,
-            ToastTone::Neutral => p.fg_muted,
+            ToastTone::Success | ToastTone::Neutral => p.ink,
         };
         let tip = format!("{}: {}", self.title, self.body);
         let mut chip = floating_pill(id.clone(), cx)
@@ -142,9 +142,8 @@ impl RenderOnce for ToastChip {
             .overflow_hidden()
             .role(gpui::Role::Status)
             .aria_label(tip)
-            .child(div().flex_none().size(px(8.0)).rounded_full().bg(dot))
             // Title and body truncate so the action and ✕ always stay inside.
-            .child(div().flex_none().max_w(px(200.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.title))
+            .child(div().flex_none().max_w(px(200.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(title_ink).child(self.title))
             .child(div().flex_shrink(1.0).min_w(px(0.0)).truncate().ui(TextRole::Body, cx).text_color(p.fg_muted).child(self.body));
         if self.queued > 0 {
             chip = chip.child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.ink_4).child(format!("+{}", self.queued)));
