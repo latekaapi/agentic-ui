@@ -946,13 +946,7 @@ pub fn draft_checkbox(id: impl Into<ElementId>, checked: bool, cx: &App) -> gpui
             if checked {
                 d.bg(p.accent).child(icon(IconName::CheckBold).size(px(11.0)).color(p.bg))
             } else {
-                d.shadow(vec![gpui::BoxShadow {
-                    color: p.fg_muted,
-                    offset: gpui::point(px(0.0), px(0.0)),
-                    blur_radius: px(0.0),
-                    spread_radius: px(1.5),
-                    inset: true,
-                }])
+                d.border(px(1.5)).border_color(p.fg_muted)
             }
         });
     h_flex()
