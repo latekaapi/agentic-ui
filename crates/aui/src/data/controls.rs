@@ -388,7 +388,7 @@ impl RenderOnce for Segmented {
                     .flex()
                     .items_center()
                     .cursor_pointer()
-                    .text_role(TextRole::Caption, cx)
+                    .text_role(TextRole::Body, cx)
                     .whitespace_nowrap()
                     .paint_states(paint, cx)
                     .role(gpui::Role::RadioButton)

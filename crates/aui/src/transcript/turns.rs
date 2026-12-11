@@ -712,7 +712,7 @@ fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w
                     v_flex()
                         .flex_1()
                         .min_w(px(0.0))
-                        .child(div().mono(TextRole::Micro, cx).text_color(p.fg_muted).child(note.selector.clone()))
+                        .child(div().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(note.selector.clone()))
                         .child(div().ui(TextRole::Caption, cx).text_color(p.ink).child(note.note.clone())),
                 ),
         );
@@ -889,7 +889,7 @@ impl RenderOnce for UserTurn {
         }
         rail = rail.child(buttons);
         if let Some(age) = self.age {
-            rail = rail.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx).line_height(relative(1.0)).text_color(p.ink_4).child(age));
+            rail = rail.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).line_height(relative(1.0)).text_color(p.ink_4).child(age));
         }
         col.child(rail)
     }
@@ -1295,7 +1295,7 @@ impl RenderOnce for AssistantTurn {
                     div()
                         .mt(px(FOOTER_TOP))
                         .font_family(scale::FONT_MONO)
-                        .role_size(TextRole::Micro, cx)
+                        .role_size(TextRole::Caption, cx)
                         .line_height(relative(1.0))
                         .text_color(p.ink_4)
                         .child(self.footer.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(" · ")),

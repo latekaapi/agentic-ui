@@ -138,7 +138,7 @@ impl RenderOnce for GoalPill {
             .header(div().size(px(scale::SP_2)).flex_none().rounded_full().bg(m.state.color(&p)))
             .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.ink).child(m.condition.clone()))
             .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(m.state.color(&p)).child(m.state.word()))
-            .header(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(goal_meta(m)));
+            .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(goal_meta(m)));
         if running {
             header = header.header(act("pause", "Pause", GoalAction::Pause, format!("Pause the goal {}", m.condition)));
         }

@@ -202,7 +202,7 @@ impl RenderOnce for Chip {
         }
         el = el.child(self.label);
         if let Some(detail) = self.detail {
-            el = el.child(div().role_size(TextRole::Micro, cx).text_color(p.fg_muted).child(detail));
+            el = el.child(div().role_size(TextRole::Caption, cx).text_color(p.fg_muted).child(detail));
         }
         if self.chevron {
             el = el.child(icon(IconName::ChevronDown).size(px(CHEVRON)));

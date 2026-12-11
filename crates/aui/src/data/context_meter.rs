@@ -319,7 +319,7 @@ fn breakdown(
                 .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(div().flex_1().child(name))
-                .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.fg_muted).child(value)),
+                .child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(value)),
         );
     }
     if let Some(handler) = on_compact {

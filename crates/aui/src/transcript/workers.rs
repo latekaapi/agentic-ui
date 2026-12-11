@@ -185,7 +185,7 @@ impl RenderOnce for WorkersBlock {
                     .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
                     .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(row.provider.clone()))
                     .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(row.state.color(&p)).child(row.state.word()))
-                    .child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(row.elapsed.clone()))
+                    .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(row.elapsed.clone()))
                     .child(open),
             );
         }
@@ -311,7 +311,7 @@ impl RenderOnce for CriteriaCard {
                         .child(dot(line.state.color(&p)))
                         .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
                         .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(line.state.color(&p)).child(line.state.word()))
-                        .child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(line.proof_words())),
+                        .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(line.proof_words())),
                 );
             }
             body = body.child(block);

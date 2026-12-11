@@ -152,7 +152,7 @@ impl RenderOnce for TodoList {
                     .px(px(ROW_PAD_X))
                     .border_t_1()
                     .border_color(p.line)
-                    .ui(TextRole::Caption, cx)
+                    .ui(TextRole::Body, cx)
                     .child(todo_mark((id.clone(), SharedString::from(format!("mark-{index}"))).into(), item.state, &p, window, cx))
                     .child(
                         div()

@@ -262,7 +262,7 @@ fn action_row(p: &Palette, hint: Option<SharedString>, buttons: Vec<gpui::AnyEle
                 .flex_1()
                 .min_w(px(0.0))
                 .truncate()
-                .ui(TextRole::Micro, cx)
+                .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(hint.unwrap_or_default()),
         )
@@ -423,12 +423,12 @@ fn state_content(
             buttons.push(act("open", "Open in browser", LoginIntent::OpenBrowser, true));
         }
         LoginState::ApiKey { can_submit, error } => {
-            blocks.push(div().w_full().ui(TextRole::Micro, cx).text_color(p.fg_muted).child("Meta API key").into_any_element());
+            blocks.push(div().w_full().ui(TextRole::Body, cx).text_color(p.fg_muted).child("Meta API key").into_any_element());
             blocks.push(api_key_slot(api_key_field));
             blocks.push(
                 div()
                     .w_full()
-                    .ui(TextRole::Micro, cx)
+                    .ui(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child("Saved by the muse CLI to ~/.config/muse/auth.json. Never logged.")
                     .into_any_element(),

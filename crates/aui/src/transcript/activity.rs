@@ -98,7 +98,7 @@ impl RenderOnce for ActivityGroup {
             ActivityState::Working => {
                 card = card
                     .header(spinner((id.clone(), "spinner")))
-                    .header(shimmer_text((id.clone(), "label"), self.summary.clone(), cx).role_size(TextRole::Caption, cx).font_weight(gpui::FontWeight::MEDIUM));
+                    .header(shimmer_text((id.clone(), "label"), self.summary.clone(), cx).role_size(TextRole::Body, cx).font_weight(gpui::FontWeight::MEDIUM));
             }
             ActivityState::Done => {
                 card = card.header(glyph_ok()).header(div().medium().child(self.summary.clone()));
