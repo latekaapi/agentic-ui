@@ -328,6 +328,11 @@ impl ProviderActionDef {
         ProviderActionDef { action, label: label.into(), style, external: false }
     }
 
+    /// What the button reports (a host drawing the action itself).
+    pub fn action(&self) -> ProviderAction {
+        self.action
+    }
+
     /// "Sign in", primary.
     pub fn sign_in() -> Self {
         Self::new(ProviderAction::SignIn, "Sign in", ActionStyle::Primary)
