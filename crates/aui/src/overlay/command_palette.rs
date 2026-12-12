@@ -201,6 +201,8 @@ impl PaletteSection {
 #[derive(IntoElement)]
 pub struct CommandPalette {
     id: ElementId,
+    /// The card's accessible name ([`CommandPalette::label`]).
+    label: SharedString,
     query: SharedString,
     /// A caller-owned editor drawn in the query row instead of the
     /// display-only query text, so typing happens inside the card.
@@ -222,6 +224,7 @@ pub struct CommandPalette {
 pub fn command_palette(id: impl Into<ElementId>, query: impl Into<SharedString>, sections: Vec<PaletteSection>, selected: usize) -> CommandPalette {
     CommandPalette {
         id: id.into(),
+        label: "Command palette".into(),
         query: query.into(),
         query_slot: None,
         placeholder: SharedString::default(),
@@ -237,6 +240,13 @@ pub fn command_palette(id: impl Into<ElementId>, query: impl Into<SharedString>,
 }
 
 impl CommandPalette {
+    /// The card's accessible name, what a screen reader announces for it
+    /// (default "Command palette").
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = label.into();
+        self
+    }
+
     /// A real editor for the query row: the caller's own field, drawn
     /// chromeless where the query text would be, so the palette is one
     /// surface with the field inside it rather than a field floating above.
@@ -363,6 +373,9 @@ impl RenderOnce for CommandPalette {
         let style = PresenceStyle::fade_rise_scale(sample, PAL_DROP, PAL_FROM_SCALE);
 
         let pal = v_flex()
+            .id((id.clone(), "card"))
+            .role(gpui::Role::Dialog)
+            .aria_label(self.label.clone())
             .flex_none()
             .relative()
             // The CSS enters from `translateY(-6px)`: the palette drops onto
