@@ -133,6 +133,7 @@ const IDLE_PUMP_SECONDS: f64 = 1.0;
 extern "C" fn pump_work() {
     do_message_loop_work();
     let max = if crate::backend::open_count() == 0 { IDLE_PUMP_SECONDS } else { 0.0 };
+    // SAFETY: the pump runs on the main run loop, where the shim keeps its timer.
     unsafe { aui_cef_pump_set_max(max) };
 }
 
@@ -213,7 +214,8 @@ wrap_browser_process_handler! {
 
     impl BrowserProcessHandler {
         fn on_schedule_message_pump_work(&self, delay_ms: i64) {
-            // Any thread; the shim hops to the main run loop.
+            // SAFETY: the shim takes a plain integer from any thread and hops to the
+            // main run loop itself.
             unsafe { aui_cef_pump_schedule(delay_ms) };
         }
     }
@@ -221,6 +223,8 @@ wrap_browser_process_handler! {
 
 /// Asks the pump to run CEF's work now (after posting a task).
 pub(crate) fn kick_pump() {
+    // SAFETY: the shim takes a plain integer from any thread and hops to the
+    // main run loop itself.
     unsafe { aui_cef_pump_schedule(0) };
 }
 
@@ -268,7 +272,11 @@ pub(crate) fn ensure_initialized() -> Result<(), String> {
         .with(|slot| slot.borrow().clone())
         .ok_or_else(|| String::from("aui-cef: configure() was not called"))?;
     let started = Instant::now();
+    // SAFETY: installs the NSApplication conformance once, on the main thread,
+    // before CEF starts; it takes no arguments.
     let conformance = unsafe { aui_cef_install_app_conformance() };
+    // SAFETY: `pump_work` is a plain `extern "C"` function that lives for the
+    // program; the shim calls it on the main run loop.
     unsafe { aui_cef_pump_start(pump_work) };
     discard_chromium_session(&config.cache_dir);
     let cache = real_path(&config.cache_dir).to_string_lossy().into_owned();
@@ -297,6 +305,7 @@ pub(crate) fn ensure_initialized() -> Result<(), String> {
         );
         Ok(())
     } else {
+        // SAFETY: stops the timer `aui_cef_pump_start` installed above, main thread.
         unsafe { aui_cef_pump_stop() };
         STATE.set(State::Failed);
         Err(String::from("CefInitialize returned false"))
@@ -357,6 +366,7 @@ pub fn shutdown(budget: Duration) -> bool {
         do_message_loop_work();
         std::thread::sleep(Duration::from_millis(10));
     }
+    // SAFETY: stops the pump timer before CEF shuts down, main thread.
     unsafe { aui_cef_pump_stop() };
     cef::shutdown();
     STATE.set(State::ShutDown);

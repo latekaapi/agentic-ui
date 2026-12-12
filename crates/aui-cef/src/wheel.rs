@@ -76,7 +76,7 @@ thread_local! {
 /// AppKit's event monitor: answer from plain state, never from UI entities.
 pub fn set_wheel_router(claims: impl Fn(&PageWheel) -> bool + 'static, deliver: impl Fn(PageWheel) + 'static) {
     ROUTER.with(|slot| *slot.borrow_mut() = Some(Rc::new(Router { claims: Box::new(claims), deliver: Box::new(deliver) })));
-    // Safety: a plain function pointer the shim calls on the main thread.
+    // SAFETY: a plain function pointer the shim calls on the main thread.
     unsafe { aui_cef_set_wheel_router(Some(route_wheel)) };
 }
 
