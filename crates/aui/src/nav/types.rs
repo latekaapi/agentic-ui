@@ -12,9 +12,10 @@ pub struct SessionSummary {
     pub id: SharedString,
     /// Name (worktree or task title).
     pub name: SharedString,
-    /// Colours the dot.
+    /// Its state: the warning dot when it needs you, the spinner while it
+    /// runs, nothing otherwise (docs/95 3.2).
     pub state: AgentState,
-    /// Live (running / waiting): the dot pulses.
+    /// Live: a needs-you dot pulses.
     pub pulse: bool,
     /// Elapsed / relative time at the right: `49m`, `3h`, `now`.
     pub elapsed: SharedString,
@@ -42,8 +43,8 @@ pub struct SessionSummary {
     /// hover card on its reply line — it is never a row line of its own.
     pub status: Option<RowStatus>,
     /// Unread: a turn finished that the person has not read. The sidebar
-    /// draws it as the `accent-ring` dot in the trailing slot when nothing
-    /// stronger stands there; the older `session_row` draws a 3 px bar.
+    /// does not mark it (dots for attention only, docs/95 3.2); the older
+    /// `session_row` draws a 3 px bar.
     pub unread: bool,
     /// Pinned: date groupings lift the row into the leading `Pinned` group
     /// instead of its date bucket (card 21's `Pinned 3`).

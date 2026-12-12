@@ -20,6 +20,7 @@
 //! returns false and the host keeps its WebKit backend.
 
 #![warn(unreachable_pub)]
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 pub(crate) mod backend;
 pub(crate) mod keys;

@@ -1,4 +1,9 @@
-//! `.dot`: the 7 px status dot, with the pulse ring for running / waiting.
+//! `.dot`: the 7 px status dot — for attention only (harness docs/95 3.2).
+//!
+//! A session that needs the person draws the warning dot (with the pulse
+//! ring when asked); a running one draws the spinner at the dot's size;
+//! idle, done and failed draw nothing, in a holder of the same size so
+//! rows keep their columns. Failure is said in words by the caller.
 
 use aui_motion::pulse_ring;
 use aui_tokens::{ActiveAui, AgentState};
@@ -48,11 +53,18 @@ impl StatusDot {
 
 impl RenderOnce for StatusDot {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let color = cx.aui().colors.agent_state(self.state);
-        let mut ring = pulse_ring(self.id, self.size, color, self.pulse);
-        if let Some(phase) = self.phase {
-            ring = ring.phase(phase);
+        let holder = div().flex_none().size(self.size).flex().items_center().justify_center();
+        match self.state {
+            AgentState::Waiting => {
+                let color = cx.aui().colors.agent_state(self.state);
+                let mut ring = pulse_ring(self.id, self.size, color, self.pulse);
+                if let Some(phase) = self.phase {
+                    ring = ring.phase(phase);
+                }
+                holder.child(ring)
+            }
+            AgentState::Running => holder.child(crate::data::spinner(self.id).size(self.size + px(3.0)).muted(cx)),
+            AgentState::Idle | AgentState::Done | AgentState::Failed => holder,
         }
-        div().flex_none().size(self.size).child(ring)
     }
 }

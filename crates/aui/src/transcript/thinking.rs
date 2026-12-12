@@ -6,7 +6,7 @@
 use aui_motion::shimmer_text;
 use aui_tokens::TextRole;
 use aui_protocol::ThinkingState;
-use aui_tokens::{ActiveAui, AuiStyled};
+use aui_tokens::{scale, ActiveAui, AuiStyled};
 use gpui::{div, linear_color_stop, linear_gradient, prelude::*, px, relative, App, ElementId, IntoElement, SharedString, Window};
 use gpui_kit::base::v_flex;
 
@@ -24,7 +24,7 @@ const VIEWPORT_MAX: f32 = 96.0;
 const TRACE_INDENT: f32 = 32.0;
 const TRACE_INDENT_RIGHT: f32 = 12.0;
 const VP_PAD_BOTTOM: f32 = 8.0;
-const TRACE_LH: f32 = 1.55;
+const TRACE_LH: f32 = scale::LH_RATIO_TRACE;
 /// A trace this short shows whole: the capped viewport would stand mostly
 /// empty above it, and its fade would dim the only words there are.
 const SHORT_TRACE: usize = 240;

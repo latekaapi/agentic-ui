@@ -256,7 +256,7 @@ impl QueuedPopup {
     /// tab owns it now.
     fn into_taken(self) -> (Page, String, String, bool) {
         let taken = std::mem::ManuallyDrop::new(self);
-        // Safety: each field is read out exactly once, and `taken` — which
+        // SAFETY: each field is read out exactly once, and `taken` — which
         // would run no `Drop` anyway — is never used again.
         unsafe {
             let page = std::ptr::read(&taken.page);
@@ -284,7 +284,7 @@ impl HostView {
         // Unit tests hand made-up addresses: nothing to retain.
         #[cfg(not(test))]
         if view != 0 {
-            // Safety: a live NSView address from a window handle, main thread.
+            // SAFETY: a live NSView address from a window handle, main thread.
             unsafe { aui_cef_retain_view(view as *mut c_void) };
         }
         Self(view)
@@ -299,7 +299,7 @@ impl Drop for HostView {
     fn drop(&mut self) {
         #[cfg(not(test))]
         if self.0 != 0 {
-            // Safety: balances the retain in `hold`.
+            // SAFETY: balances the retain in `hold`.
             unsafe { aui_cef_release_view(self.0 as *mut c_void) };
         }
     }
@@ -390,7 +390,7 @@ fn place(page: &Page) {
     if parent == 0 || child == 0 {
         return;
     }
-    // Safety: both addresses are live NSViews owned by their windows; main thread.
+    // SAFETY: both addresses are live NSViews owned by their windows; main thread.
     unsafe {
         aui_cef_place(parent as *mut c_void, child as *mut c_void, x as f64, y as f64, w as f64, h as f64);
         aui_cef_set_corner_radius(child as *mut c_void, radius as f64);
@@ -573,7 +573,7 @@ fn close(page: &Page) {
         (s.child_view, s.window.clone(), s.browser.clone())
     };
     if child != 0 {
-        // Safety: a live NSView address, main thread.
+        // SAFETY: a live NSView address, main thread.
         unsafe { aui_cef_detach(child as *mut c_void) };
     }
     if let Some(window) = window {
@@ -588,7 +588,7 @@ fn close(page: &Page) {
 // ------------------------------------------------------------------ deferral
 
 extern "C" fn run_deferred(ctx: *mut c_void) {
-    // Safety: `ctx` is the box `defer` leaked, run exactly once.
+    // SAFETY: `ctx` is the box `defer` leaked, run exactly once.
     let f = unsafe { Box::from_raw(ctx as *mut Box<dyn FnOnce()>) };
     f();
 }
@@ -596,7 +596,7 @@ extern "C" fn run_deferred(ctx: *mut c_void) {
 /// Runs `f` on the main queue's next turn, outside the caller's host update.
 pub(crate) fn defer(f: impl FnOnce() + 'static) {
     let boxed: Box<Box<dyn FnOnce()>> = Box::new(Box::new(f));
-    // Safety: `run_deferred` takes the box back and frees it.
+    // SAFETY: `run_deferred` takes the box back and frees it.
     unsafe { aui_cef_defer(run_deferred, Box::into_raw(boxed) as *mut c_void) };
 }
 
@@ -900,7 +900,7 @@ fn principal_names(principal: Option<X509CertPrincipal>) -> (String, Option<Stri
 /// `bytes`' SHA-256 as colon-separated upper-case hex, Chrome's spelling.
 fn sha256_hex(bytes: &[u8]) -> String {
     let mut digest = [0u8; 32];
-    // Safety: CC_SHA256 reads `len` bytes from `data` and writes 32 to `md`.
+    // SAFETY: CC_SHA256 reads `len` bytes from `data` and writes 32 to `md`.
     unsafe { CC_SHA256(bytes.as_ptr().cast(), bytes.len() as u32, digest.as_mut_ptr()) };
     digest.iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(":")
 }
@@ -2688,10 +2688,10 @@ wrap_window_delegate! {
                 (s.parent_view.addr(), s.child_view)
             };
             if child != 0 {
-                // Safety: the page's live root view, main thread, no lock held.
-                // Flag before `show` so the window can never become main, and
-                // flatten (no shadow, no corner rounding) every page and
-                // popup window we host — focus/key behaviour untouched.
+                // SAFETY: `child` is the page window's live root view, on the main
+                // thread with no lock held. Flag before `show` so the window can never become main, and
+                // flatten (no shadow, no corner rounding) every page and popup window we
+                // host — focus/key behaviour untouched.
                 unsafe {
                     aui_cef_never_main(child as *mut c_void);
                     aui_cef_flatten_window(child as *mut c_void);
@@ -2704,7 +2704,7 @@ wrap_window_delegate! {
             // a page never takes focus from the host.
             place(&self.shared);
             if parent != 0 {
-                // Safety: the host's live content view, main thread.
+                // SAFETY: the host's live content view, main thread.
                 unsafe { aui_cef_focus_parent(parent as *mut c_void) };
             }
         }
@@ -3072,14 +3072,14 @@ impl WebBackend for CefBackend {
             (s.browser.as_ref().and_then(|b| b.host()), s.parent_view.addr(), s.child_view)
         };
         if focused && child != 0 {
-            // Safety: the page window's live root view, main thread; lock released.
+            // SAFETY: the page window's live root view, main thread; lock released.
             unsafe { aui_cef_focus_child(child as *mut c_void) };
         }
         if let Some(host) = host {
             host.set_focus(if focused { 1 } else { 0 });
         }
         if !focused && parent != 0 {
-            // Safety: the host's live content view, main thread.
+            // SAFETY: the host's live content view, main thread.
             unsafe { aui_cef_focus_parent(parent as *mut c_void) };
         }
     }
@@ -3113,7 +3113,7 @@ impl WebBackend for CefBackend {
 
     fn holds_keyboard(&self) -> bool {
         let child = locked(&self.page).child_view;
-        // Safety: a live NSView address or 0, main thread.
+        // SAFETY: a live NSView address or 0, main thread.
         child != 0 && unsafe { aui_cef_is_key(child as *mut c_void) } == 1
     }
 

@@ -160,7 +160,10 @@ void aui_cef_set_corner_radius(void *child_root_view, double radius) {
   if (cv.layer.cornerRadius != radius) {
     cv.layer.cornerRadius = radius;
     cv.layer.masksToBounds = radius > 0;
-    if (@available(macOS 10.15, *)) cv.layer.cornerCurve = kCACornerCurveContinuous;
+    // Circular, as gpui draws the frame around the page: a continuous
+    // (squircle) curve left a sliver of page outside the frame's arc along
+    // each corner (harness docs/95 3.5).
+    if (@available(macOS 10.15, *)) cv.layer.cornerCurve = kCACornerCurveCircular;
   }
 }
 

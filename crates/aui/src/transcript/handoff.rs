@@ -474,7 +474,7 @@ impl RenderOnce for HandoffCard {
                     .flex_1()
                     .min_w(px(0.0))
                     .child(div().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(title))
-                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Micro, cx).text_color(p.fg_muted).child(source)),
+                    .child(div().min_w(px(0.0)).truncate().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(source)),
             )
             .child(div().flex_none().child(pill(pill_label).variant(pill_variant)));
 
@@ -520,11 +520,7 @@ impl RenderOnce for HandoffCard {
             body = body.child(pack_line(tokens));
         }
 
-        let mut card = crate::util::flat_block(v_flex()
-            .id(id.clone())
-            .w_full()
-            .rounded(px(scale::R_LG)), &p, p.surface_2)
-            .overflow_hidden()
+        let mut card = crate::transcript::card::card_frame(id.clone(), None, &p)
             .child(head)
             .child(div().w_full().border_t_1().border_color(p.line).child(body.into_any_element()));
 
@@ -603,7 +599,7 @@ pub fn handoff_confirm(
                             div()
                                 .flex_1()
                                 .min_w(px(0.0))
-                                .ui(TextRole::Caption, cx)
+                                .ui(TextRole::Body, cx)
                                 .semibold()
                                 .text_color(p.ink)
                                 .child(handoff_confirm_destination(to, &to_model)),

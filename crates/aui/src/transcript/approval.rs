@@ -1,8 +1,8 @@
 //! The approval card and its resolved rows.
 //!
-//! Pending is the only marked state: Raised, radius 8, its `line` border in
-//! the warning colour at 70 %. A 26 px tile with the terminal glyph, the
-//! title and its subtitle; the command on the Well; a footer of key hints,
+//! Pending is the only marked state: the one card shape (`card::card_frame`),
+//! its border in the warning colour at 70 %. A 16 px terminal glyph (no
+//! tile), the title and its subtitle; the command on the Well; a footer of key hints,
 //! a spacer, **Deny** and **Always allow** as text controls and **Allow** as
 //! the one primary. Once answered the card goes quiet: a surface-less row
 //! with the status glyph, the verdict, the command in mono and the result
@@ -46,22 +46,15 @@ use crate::transcript::quiet_row::{quiet_status_row, status_check, status_cross,
 const HEAD_PAD_Y: f32 = 10.0;
 const HEAD_PAD_X: f32 = 12.0;
 const HEAD_GAP: f32 = 10.0;
-/// `.ap .ic{width:26px;height:26px;border-radius:7px}`.
-const TILE: f32 = 26.0;
-const TILE_RADIUS: f32 = 7.0;
-/// The glyph inside the tile: `.i{width:14px;height:14px}`.
-const TILE_GLYPH: f32 = 14.0;
 /// `.ap .cmd{margin:0 12px 10px}` — the same inset as `.ap .det`.
 const BODY_INSET_X: f32 = 12.0;
 const BODY_INSET_BOTTOM: f32 = 10.0;
 /// The command on the Well: radius 6, 8 / 10.
 const CMD_PAD_Y: f32 = 8.0;
 const CMD_PAD_X: f32 = 10.0;
-const CMD_LINE_HEIGHT: f32 = 1.5;
+const CMD_LINE_HEIGHT: f32 = scale::LH_RATIO_COMMAND;
 const WELL_RADIUS: f32 = 6.0;
-/// The footer: 8 / 12, gap 8.
-const FOOT_PAD_Y: f32 = 8.0;
-const FOOT_PAD_X: f32 = 12.0;
+/// The gap between a footer's controls.
 const FOOT_GAP: f32 = 8.0;
 /// The mono rule on the `Always allow` button: `style="opacity:.7"`.
 const RULE_OPACITY: f32 = 0.7;
@@ -366,7 +359,7 @@ impl ApprovalCard {
                         .max_w_full()
                         .min_w(px(0.0))
                         .truncate()
-                        .mono(TextRole::Micro, cx)
+                        .mono(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child(SharedString::from(rule)),
                 )
@@ -375,9 +368,9 @@ impl ApprovalCard {
     }
 }
 
-/// A card footer: 8 / 12 over a 7 % rule.
+/// The card's footer row (`card::card_footer`).
 fn footer(p: &Palette) -> gpui::Div {
-    h_flex().w_full().items_center().gap(px(FOOT_GAP)).px(px(FOOT_PAD_X)).py(px(FOOT_PAD_Y)).border_t_1().border_color(p.line)
+    crate::transcript::card::card_footer(p)
 }
 
 /// The quiet headline a resolution nobody was asked for collapses to.
@@ -413,7 +406,7 @@ impl RenderOnce for ApprovalCard {
         let sample = presence((id.clone(), "presence"), self.present, self.timing, window, cx);
         let style = PresenceStyle::fade_rise(sample, CARD_RISE);
 
-        // Header: the tile, the title (with any badges) over its subtitle.
+        // Header: the glyph, the title (with any badges) over its subtitle.
         let mut title_line = h_flex()
             .w_full()
             .items_center()
@@ -440,19 +433,7 @@ impl RenderOnce for ApprovalCard {
             .gap(px(HEAD_GAP))
             .px(px(HEAD_PAD_X))
             .py(px(HEAD_PAD_Y))
-            .child(
-                div()
-                    .flex_none()
-                    .size(px(TILE))
-                    .rounded(px(TILE_RADIUS))
-                    .bg(crate::util::raised_lit(&p, p.surface_2))
-                    .border_1()
-                    .border_color(p.line)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(icon(IconName::Terminal).size(px(TILE_GLYPH)).color(p.fg_muted)),
-            )
+            .child(crate::transcript::card::card_icon(IconName::Terminal, p.fg_muted))
             .child(
                 v_flex()
                     .flex_1()
@@ -461,11 +442,7 @@ impl RenderOnce for ApprovalCard {
                     .when(!subtitle.is_empty(), |d| d.child(div().w_full().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(subtitle))),
             );
 
-        let mut card = crate::util::flat_block(v_flex().relative().top(style.offset_y).opacity(style.opacity).w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2)
-            .border_1()
-            .border_color(crate::transcript::card::attention_edge(p.warning))
-            .overflow_hidden()
-            .child(header);
+        let mut card = crate::transcript::card::card_frame((id.clone(), "card"), Some(p.warning), &p).relative().top(style.offset_y).opacity(style.opacity).child(header);
 
         // The subject on the Well: a command or a file path in mono, anything
         // else in the UI face.
@@ -516,7 +493,7 @@ impl RenderOnce for ApprovalCard {
                     .child(div().flex_none().size(px(STAGE_GLYPH)).children(stage.resolved.then(|| icon(IconName::Check).size(px(STAGE_GLYPH)).color(p.success))))
                     .child(div().flex_1().min_w(px(0.0)).child(stage.argv.join(" ")));
                 if !stage.argv_complete {
-                    row = row.child(div().flex_none().ui(TextRole::Micro, cx).text_color(p.warning).child("(partial parse)"));
+                    row = row.child(div().flex_none().ui(TextRole::Caption, cx).text_color(p.warning).child("(partial parse)"));
                 }
                 strip = strip.child(row);
             }
@@ -631,7 +608,7 @@ fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Win
         .rounded(px(WELL_RADIUS))
         .overflow_hidden()
         .bg(p.well)
-        .mono(TextRole::Micro, cx)
+        .mono(TextRole::Caption, cx)
         .line_height(relative(CMD_LINE_HEIGHT))
         .text_color(p.ink);
     for row in &rows[..rows.len() - hidden] {

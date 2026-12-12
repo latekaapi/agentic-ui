@@ -42,7 +42,7 @@ const COMMAND_W: f32 = 120.0;
 const ROW_PAD_X: f32 = 10.0;
 const ROW_GAP: f32 = 10.0;
 /// The `font:` shorthand of `.it .c` resets the line height to `normal`.
-const COMMAND_LH: f32 = 1.5;
+const COMMAND_LH: f32 = scale::LH_RATIO_COMMAND;
 /// `.i{width:14px}` — the file, folder and globe glyphs.
 const ROW_ICON: f32 = 14.0;
 
@@ -111,6 +111,8 @@ impl CommandSection {
 #[derive(IntoElement)]
 pub struct CommandMenu {
     id: ElementId,
+    /// The panel's accessible name ([`CommandMenu::label`]).
+    label: SharedString,
     query: SharedString,
     sections: Vec<CommandSection>,
     selected: usize,
@@ -128,6 +130,7 @@ pub struct CommandMenu {
 pub fn command_menu(id: impl Into<ElementId>, query: impl Into<SharedString>, sections: Vec<CommandSection>, selected: usize) -> CommandMenu {
     CommandMenu {
         id: id.into(),
+        label: "Commands".into(),
         query: query.into(),
         sections,
         selected,
@@ -140,6 +143,13 @@ pub fn command_menu(id: impl Into<ElementId>, query: impl Into<SharedString>, se
 }
 
 impl CommandMenu {
+    /// The panel's accessible name, what a screen reader announces for
+    /// the list (default "Commands").
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = label.into();
+        self
+    }
+
     /// The tallest the rows may grow before they scroll inside the panel
     /// (default 560). The host passes the room it has above the composer,
     /// so the panel — its footer and bottom corners included — always fits.
@@ -200,7 +210,7 @@ impl RenderOnce for CommandMenu {
                 index += 1;
             }
         }
-        finish(id, sample, pop, footer(&p, "run", cx), cx)
+        finish(id, self.label, sample, pop, footer(&p, "run", cx), cx)
     }
 }
 
@@ -211,7 +221,8 @@ pub enum MentionIcon {
     Glyph(IconName),
     /// The mono `ƒ` that marks a symbol.
     Symbol,
-    /// A 7 px status dot: another worktree, in its agent state's colour.
+    /// A 7 px status mark for another worktree: the warning dot (needs you),
+    /// the spinner (running), else an empty slot.
     Dot(AgentState),
 }
 
@@ -288,6 +299,8 @@ impl MentionSection {
 #[derive(IntoElement)]
 pub struct MentionPicker {
     id: ElementId,
+    /// The panel's accessible name ([`MentionPicker::label`]).
+    label: SharedString,
     query: SharedString,
     sections: Vec<MentionSection>,
     selected: usize,
@@ -305,6 +318,7 @@ pub struct MentionPicker {
 pub fn mention_picker(id: impl Into<ElementId>, query: impl Into<SharedString>, sections: Vec<MentionSection>, selected: usize) -> MentionPicker {
     MentionPicker {
         id: id.into(),
+        label: "Files".into(),
         query: query.into(),
         sections,
         selected,
@@ -317,6 +331,13 @@ pub fn mention_picker(id: impl Into<ElementId>, query: impl Into<SharedString>, 
 }
 
 impl MentionPicker {
+    /// The panel's accessible name, what a screen reader announces for
+    /// the list (default "Files").
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = label.into();
+        self
+    }
+
     /// The tallest the rows may grow before they scroll inside the panel
     /// (default 560). The host passes the room it has above the composer,
     /// so the panel — its footer and bottom corners included — always fits.
@@ -373,7 +394,7 @@ impl RenderOnce for MentionPicker {
                 index += 1;
             }
         }
-        finish(id, sample, pop, footer(&p, "insert", cx), cx)
+        finish(id, self.label, sample, pop, footer(&p, "insert", cx), cx)
     }
 }
 
@@ -391,7 +412,7 @@ fn popover_frame(id: ElementId, scroll: &ScrollHandle, max_h: f32) -> Stateful<D
 /// (fade + 4 px up out of the composer, 80 ms). It takes its container's
 /// width up to the 520 px ceiling, 8 px above the composer, and owns the
 /// wheel over it.
-fn finish(id: ElementId, sample: aui_motion::PresenceSample, rows: Stateful<Div>, footer: impl IntoElement, cx: &App) -> impl IntoElement {
+fn finish(id: ElementId, label: SharedString, sample: aui_motion::PresenceSample, rows: Stateful<Div>, footer: impl IntoElement, cx: &App) -> impl IntoElement {
     let style = PresenceStyle::fade_rise(sample, scale::SP_2);
     div()
         .id(id)
@@ -406,6 +427,7 @@ fn finish(id: ElementId, sample: aui_motion::PresenceSample, rows: Stateful<Div>
                 v_flex()
                     .id("caret-menu-panel")
                     .role(gpui::Role::Menu)
+                    .aria_label(label)
                     // The open menu owns the wheel over it: it occludes the
                     // transcript behind and stops the wheel after the rows'
                     // own scroll handler has run.
@@ -640,7 +662,7 @@ fn command_row(
                 .min_w(px(COMMAND_W))
                 .whitespace_nowrap()
                 .font_family(scale::FONT_MONO)
-                .role_size(TextRole::Caption, cx)
+                .role_size(TextRole::Body, cx)
                 .line_height(relative(COMMAND_LH))
                 .medium()
                 .text_color(if on { p.fg } else { p.fg_muted })
@@ -712,7 +734,7 @@ fn mention_row(
     // location.
     let detail = div().flex_1().min_w(px(0.0)).flex().justify_end().truncate().text_color(p.fg_muted);
     row = row.child(if item.detail_mono {
-        detail.mono(TextRole::Micro, cx).child(item.detail)
+        detail.mono(TextRole::Caption, cx).child(item.detail)
     } else {
         detail.ui(TextRole::Caption, cx).child(item.detail)
     });

@@ -176,7 +176,16 @@ fn parse_inline(s: &str) -> Vec<Span> {
                     }
                     bold.push(d);
                 }
-                out.push(Span::Bold(bold));
+                // `` `code` `` inside a bold run is still code: a plan step
+                // "**Create `src/greet.py`**" printed its backticks
+                // (checkpoint C, J14). Odd pieces sit between backticks.
+                for (i, piece) in bold.split('`').enumerate() {
+                    if i % 2 == 1 {
+                        out.push(Span::Code(piece.to_owned()));
+                    } else if !piece.is_empty() {
+                        out.push(Span::Bold(piece.to_owned()));
+                    }
+                }
             }
             _ => buf.push(c),
         }
@@ -317,6 +326,14 @@ mod tests {
     #[test]
     fn bold_in_the_middle_keeps_both_sides() {
         assert_eq!(parse_inline("a **b** c"), vec![Span::Text("a ".into()), Span::Bold("b".into()), Span::Text(" c".into())]);
+    }
+
+    #[test]
+    fn code_inside_bold_is_code() {
+        assert_eq!(
+            parse_inline("**Create `src/greet.py`** with one function"),
+            vec![Span::Bold("Create ".into()), Span::Code("src/greet.py".into()), Span::Text(" with one function".into())]
+        );
     }
 
     #[test]

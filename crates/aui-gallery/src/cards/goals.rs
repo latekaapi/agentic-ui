@@ -16,6 +16,7 @@ fn model(state: GoalPillState, check: Option<&str>, criteria: bool) -> GoalPillM
         turns: 6,
         tokens: "212k".into(),
         check: check.map(|c| c.to_owned().into()),
+        workers: None,
         criteria: if criteria { vec![line("cargo test passes", CriterionState::NotMet), line("no test is skipped", CriterionState::Met)] } else { Vec::new() },
     }
 }

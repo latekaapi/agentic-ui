@@ -12,11 +12,11 @@
 //! - every row pads `ROW_PAD_X` (10) inside its block: a glyph sits at 18
 //!   with its label one `gap` after it (42); a session title has no leading
 //!   glyph in any state and starts at 18;
-//! - a session row's trailing 20 px slot shows exactly one of: a spinner
-//!   (running), the amber dot (needs you), the `accent-ring` dot (finished,
-//!   unread), the danger dot (failed) — or, under the pointer, the `⋯` row
-//!   menu with the age left of it ("N running" / "N pages" in the age's
-//!   place when the session has them). Idle and read shows nothing, or
+//! - a session row's trailing slot shows exactly one of: a spinner
+//!   (running), the amber dot (needs you), the word "Failed" — dots for
+//!   attention only (harness docs/95 3.2) — or, under the pointer, the `⋯`
+//!   row menu with the age left of it ("N running" / "N pages" in the age's
+//!   place when the session has them). Idle or done shows nothing, or
 //!   "N running" / "N pages";
 //! - group labels (Pinned, Projects, each project, each date bucket) are
 //!   Caption, `fg-muted`, sentence case, 28 tall, label at 18; a project's
@@ -569,14 +569,14 @@ impl Ctx {
     }
 
     /// A session row's trailing slot at rest: exactly one of a
-    /// spinner (running), the amber dot (needs you), the `accent-ring` dot
-    /// (finished, unread), the danger dot (failed) — or "N running" /
-    /// "N pages" ([`slot_words`]). Idle and read shows nothing and keeps no
+    /// spinner (running), the amber dot (needs you), the word "Failed" — or
+    /// "N running" / "N pages" ([`slot_words`]). Idle or done shows nothing
+    /// and keeps no
     /// slot, so the title runs to the row's padding (the
     /// empty 20 px slot read as a gap at the sidebar's right edge).
     fn state_slot(&self, session: &SessionSummary, cx: &mut App) -> Option<AnyElement> {
-        // At rest a state mark wins the slot (running, needs you, failed,
-        // unread: each asks for the person); an empty slot says "N running"
+        // At rest a state mark wins the slot (running, needs you, failed:
+        // each asks for the person); an empty slot says "N running"
         // while the session's commands run, else "N pages" while it owns
         // pages.
         let words = slot_words(session, false);
@@ -590,7 +590,7 @@ impl Ctx {
                 return Some(pages);
             }
         }
-        self.state_mark(session.id.to_string(), session.state, session.unread, cx)
+        self.state_mark(session.id.to_string(), session.state, cx)
     }
 
     /// The row's hover tray: the `⋯` menu with the age (Micro, `ink-4`) left
@@ -675,7 +675,7 @@ impl Ctx {
                     .bg(rest)
                     .group_hover(HOVER_GROUP, move |s| s.bg(lit))
                     .rounded_r(px(R_ITEM))
-                    .when(quiet && !session.elapsed.is_empty(), |d| d.child(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(session.elapsed.clone())))
+                    .when(quiet && !session.elapsed.is_empty(), |d| d.child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(session.elapsed.clone())))
                     .children(tasks)
                     .children(pages)
                     .child(wrap),
@@ -705,7 +705,7 @@ impl Ctx {
                 .role(gpui::Role::Button)
                 .aria_label(label)
                 .cursor_pointer()
-                .text_role(TextRole::Micro, cx)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .hover(move |style| style.text_color(p.fg))
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -740,7 +740,7 @@ impl Ctx {
                 .role(gpui::Role::Button)
                 .aria_label(label)
                 .cursor_pointer()
-                .text_role(TextRole::Micro, cx)
+                .text_role(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .hover(move |style| style.text_color(p.fg))
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -753,11 +753,12 @@ impl Ctx {
         )
     }
 
-    /// The 20 px state mark for a session row or a closed project header:
-    /// the spinner (running), the amber dot (needs you), the danger dot
-    /// (failed), the `accent-ring` dot (idle and unread) — named for
-    /// assistive tech — or an empty holder of the same size.
-    fn state_mark(&self, key: String, state: AgentState, unread: bool, cx: &mut App) -> Option<AnyElement> {
+    /// The state mark for a session row or a closed project header — dots
+    /// for attention only (harness docs/95 3.2): the spinner (running) or
+    /// the amber dot (needs you) in a 20 px holder, the word "Failed" in
+    /// danger caption, each named for assistive tech; anything else, no
+    /// mark and no holder.
+    fn state_mark(&self, key: String, state: AgentState, cx: &mut App) -> Option<AnyElement> {
         let p = cx.aui().colors;
         let metrics = cx.aui().metrics;
         let slot = metrics.control_xs;
@@ -765,15 +766,18 @@ impl Ctx {
         let (mark, said): (Option<AnyElement>, &str) = match state {
             AgentState::Running => (Some(spinner(self.child(format!("spin-{key}"))).size(metrics.icon - px(scale::SP_2)).muted(cx).into_any_element()), "Running"),
             AgentState::Waiting => (Some(dot(p.warning)), "Needs you"),
-            AgentState::Failed => (Some(dot(p.danger)), "Failed"),
-            AgentState::Idle | AgentState::Done if unread => (Some(dot(p.accent_ring)), "Unread"),
+            AgentState::Failed => (Some(div().ui(TextRole::Caption, cx).text_color(p.danger).whitespace_nowrap().child("Failed").into_any_element()), "Failed"),
             AgentState::Idle | AgentState::Done => (None, ""),
         };
-        // Idle and read: no mark, and no slot either — the title runs to
+        // Idle or done: no mark, and no slot either — the title runs to
         // the row's padding.
         let mark = mark?;
         record_ax_label(said);
-        let holder = div().flex_none().size(slot).flex().items_center().justify_center();
+        let holder = if state == AgentState::Failed {
+            div().flex_none().h(slot).flex().items_center()
+        } else {
+            div().flex_none().size(slot).flex().items_center().justify_center()
+        };
         Some(holder.id(self.child(format!("state-{key}"))).role(gpui::Role::Status).aria_label(SharedString::from(said)).child(mark).into_any_element())
     }
 
@@ -896,7 +900,7 @@ impl Ctx {
                 .bg(p.surface(3))
                 .border_1()
                 .border_color(p.line)
-                .text_role(TextRole::Caption, cx)
+                .text_role(TextRole::Body, cx)
                 .text_color(p.fg)
                 .child(self.field_body(draft, cx)),
         );
@@ -1000,11 +1004,11 @@ impl Ctx {
                     .child(self.action(format!("{}-new", group.id), IconName::Plus, format!("New session in {}", group.name), SidebarIntent::GroupAction(group.id.clone(), GroupAction::New), cx))
                     .child(self.action(format!("{}-menu", group.id), IconName::Dots, format!("{} options", group.name), SidebarIntent::GroupAction(group.id.clone(), GroupAction::Menu), cx)),
             );
-        } else if !group.open && (group.state.is_some_and(|s| s != AgentState::Idle && s != AgentState::Done) || group.unread) {
+        } else if !group.open && group.state.is_some_and(|s| s != AgentState::Idle && s != AgentState::Done) {
             // A closed group shows its strongest session state in the same
             // 20 px slot, on the same x, as a session row's mark:
             // what is inside can need you even when it is out of sight.
-            head = head.children(self.state_mark(format!("project-{}", group.id), group.state.unwrap_or(AgentState::Idle), group.unread, cx));
+            head = head.children(self.state_mark(format!("project-{}", group.id), group.state.unwrap_or(AgentState::Idle), cx));
         }
         let label: SharedString = format!("Project {}", group.name).into();
         record_ax_label(&label);
@@ -1138,8 +1142,8 @@ pub(crate) fn second_line_for(session: &SessionSummary, bylines: Bylines) -> Opt
 /// trailing slot): "N running" and "N pages" (8.4). Hovered
 /// (or with its menu open) each shows beside the `⋯` in place of the age.
 /// At rest only an empty slot says one — "N running" first, then "N
-/// pages": running, needs you, failed and unread each ask for the person,
-/// so their mark wins.
+/// pages": running, needs you and failed each ask for the person, so their
+/// mark wins.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SlotWords {
     tasks: bool,
@@ -1167,7 +1171,7 @@ fn slot_words(session: &SessionSummary, hovered: bool) -> SlotWords {
     if hovered {
         return SlotWords { tasks, pages };
     }
-    let quiet = matches!(session.state, AgentState::Idle | AgentState::Done) && !session.unread;
+    let quiet = matches!(session.state, AgentState::Idle | AgentState::Done);
     SlotWords { tasks: quiet && tasks, pages: quiet && !tasks && pages }
 }
 
@@ -1209,7 +1213,10 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
     if model.mode == Mode::Browse {
         if let Some(browse) = model.browse.as_ref() {
             // Address: a quiet surface-2 field with the lock on the icon
-            // axis, host in fg, path muted; ⌘L only while hovered.
+            // axis, host in fg, path muted; ⌘L only while hovered. A blank
+            // page has no address: the search glyph and the placeholder,
+            // and no site button (docs/95 3.4).
+            let blank = browse.host.is_empty() && browse.path.is_empty();
             let address = h_flex()
                 .w_full()
                 .h(list_row_height(cx))
@@ -1217,7 +1224,8 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 .gap(metrics.gap)
                 .pl(px(ROW_PAD_X))
                 .pr(px(ROW_PAD_X))
-                .child({
+                .when(blank, |d| d.child(ctx.lead_icon(IconName::Search, cx)))
+                .when(!blank, |d| d.child({
                     // The site button: connection and certificate details.
                     let c = ctx.clone();
                     div()
@@ -1233,13 +1241,14 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                             c.emit(SidebarIntent::Browse(BrowseIntent::SiteInfo), w, cx);
                         })
                         .child(ctx.lead_icon(IconName::Shield, cx))
-                })
+                }))
                 .child(
                     h_flex()
                         .flex_1()
                         .min_w(px(0.0))
                         .overflow_hidden()
                         .text_role(TextRole::Body, cx)
+                        .when(blank, |d| d.child(div().truncate().text_color(p.fg_muted).child("Search or enter an address")))
                         .child(div().text_color(p.fg).child(browse.host.clone()))
                         .child(div().truncate().text_color(p.fg_muted).child(browse.path.clone())),
                 )
@@ -1786,7 +1795,7 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 .px(metrics.item_px + px(scale::SP_1))
                 .flex()
                 .items_center()
-                .text_role(TextRole::Caption, cx)
+                .text_role(TextRole::Body, cx)
                 .gap(px(scale::SP_1))
                 .text_color(if on { p.fg } else { p.fg_muted })
                 .child(space.name.clone())
@@ -1912,7 +1921,7 @@ fn browse_context(ctx: &Ctx, browse: &super::BrowseModel, cx: &mut App) -> Vec<A
         );
     }
     if let Some(last) = browse.last_session.as_ref() {
-        let mark = ctx.state_mark(format!("last-{}", last.id), last.state, last.unread, cx);
+        let mark = ctx.state_mark(format!("last-{}", last.id), last.state, cx);
         let row = ctx.row(Some(ctx.lead_icon(IconName::ArrowLeft, cx)), last.title.clone(), mark, false, cx);
         let label: SharedString = format!("Back to session {}", last.title).into();
         record_ax_label(&label);
@@ -2319,7 +2328,7 @@ mod tests {
         assert!(slot_words(&s, false).tasks, "an idle, read row says it at rest");
         assert!(slot_words(&s, true).tasks);
         s.unread = true;
-        assert!(!slot_words(&s, false).tasks, "the unread dot wins at rest");
+        assert!(slot_words(&s, false).tasks, "unread is not marked (docs/95 3.2): the words show at rest");
         assert!(slot_words(&s, true).tasks, "hovered, it shows beside the menu");
         s.unread = false;
         for state in [AgentState::Running, AgentState::Waiting, AgentState::Failed] {
@@ -2346,7 +2355,7 @@ mod tests {
         }
         s.state = AgentState::Idle;
         s.unread = true;
-        assert!(!slot_words(&s, false).pages, "the unread dot wins at rest");
+        assert!(slot_words(&s, false).pages, "unread is not marked (docs/95 3.2): the words show at rest");
     }
 
     #[test]

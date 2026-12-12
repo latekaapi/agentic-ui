@@ -38,13 +38,13 @@ const ACTIONS_GAP: f32 = 2.0;
 /// `.cb pre{padding:10px 12px;font:12px/1.6 mono}` with a 22 px gutter.
 const CODE_PAD_Y: f32 = 10.0;
 const CODE_PAD_X: f32 = 12.0;
-const CODE_LH: f32 = 1.6;
+const CODE_LH: f32 = scale::LH_RATIO_CODE;
 const GUTTER_W: f32 = 22.0;
 /// `.fold{height:24px;gap:6px;font-size:11px}` with an 11 px chevron.
 const FOLD_H: f32 = 24.0;
 const FOLD_GAP: f32 = 6.0;
 const FOLD_GLYPH: f32 = 11.0;
-const DIFF_LH: f32 = 1.65;
+const DIFF_LH: f32 = scale::LH_RATIO_DIFF;
 const HUNK_PAD_Y: f32 = 2.0;
 const HUNK_PAD_X: f32 = 12.0;
 const LINE_PAD_R: f32 = 8.0;
@@ -62,7 +62,7 @@ const NOTE_MB: f32 = 6.0;
 const NOTE_ML: f32 = 64.0;
 const NOTE_PAD_Y: f32 = 6.0;
 const NOTE_PAD_X: f32 = 8.0;
-const NOTE_LH: f32 = 1.4;
+const NOTE_LH: f32 = scale::LH_RATIO_NOTE;
 const NOTE_CAPS_GAP: f32 = 2.0;
 const NOTE_ACTIONS_TOP: f32 = 6.0;
 const NOTE_ACTIONS_GAP: f32 = 6.0;
@@ -448,7 +448,7 @@ fn block_header(p: &Palette, args: BlockHeaderArgs, cx: &App) -> impl IntoElemen
         .bg(crate::util::raised_lit(p, p.surface_2))
         .border_b_1()
         .border_color(p.line)
-        .mono(TextRole::Micro, cx)
+        .mono(TextRole::Caption, cx)
         .line_height(relative(1.0))
         .medium()
         .text_color(p.fg_muted)
@@ -736,7 +736,7 @@ impl RenderOnce for CodeBlock {
             .pl(px(HEADER_PAD_L))
             .pr(px(HEADER_PAD_R))
             .bg(p.surface_4)
-            .text_role(TextRole::Micro, cx)
+            .text_role(TextRole::Caption, cx)
             .font_weight(gpui::FontWeight::NORMAL)
             .text_color(p.fg_muted)
             .child(icon(IconName::File).size(px(HEADER_GLYPH)))
@@ -1008,9 +1008,9 @@ impl RenderOnce for DiffBlock {
         let after: Vec<gpui::AnyElement> = vec![pill(format!("+{} −{}", self.diff.added, self.diff.removed)).variant(PillVariant::Success).height(COUNT_PILL_H).into_any_element()];
         let header = block_header(&p, BlockHeaderArgs { glyph: IconName::Git, name: self.diff.path.clone().into(), after, actions }, cx);
 
-        let mut body = v_flex().w_full().mono(TextRole::Micro, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
+        let mut body = v_flex().w_full().mono(TextRole::Caption, cx).line_height(relative(DIFF_LH)).text_color(p.ink);
         for (h, hunk) in self.diff.hunks.iter().enumerate() {
-            body = body.child(div().w_full().py(px(HUNK_PAD_Y)).px(px(HUNK_PAD_X)).bg(p.surface_2).ui(TextRole::Micro, cx).font_family(scale::FONT_MONO).text_color(p.fg_muted).child(hunk.header.clone()));
+            body = body.child(div().w_full().py(px(HUNK_PAD_Y)).px(px(HUNK_PAD_X)).bg(p.surface_2).ui(TextRole::Caption, cx).font_family(scale::FONT_MONO).text_color(p.fg_muted).child(hunk.header.clone()));
             for (i, line) in hunk.lines.iter().enumerate() {
                 let line_id: ElementId = (id.clone(), SharedString::from(format!("h{h}-l{i}"))).into();
                 let (bg, sign) = match line.kind {

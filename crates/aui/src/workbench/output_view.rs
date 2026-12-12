@@ -17,7 +17,7 @@ use gpui_kit::base::{h_flex, v_flex};
 use crate::data::spinner;
 use crate::transcript::{parse_ansi, AnsiSpan};
 
-const OUT_LH: f32 = 20.0;
+const OUT_LH: f32 = scale::LH_LINE;
 /// The cap the footer names.
 pub(crate) const OUTPUT_LINE_CAP: usize = 10_000;
 

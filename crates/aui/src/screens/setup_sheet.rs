@@ -37,7 +37,7 @@ pub(crate) const SIGN_IN_W: f32 = 460.0;
 /// with its `line-region`, the title in `t-title`); the provider mark in it
 /// is 20 px.
 const HEAD_MARK: f32 = 20.0;
-const CAPTION_LH: f32 = 18.0;
+const CAPTION_LH: f32 = scale::LH_SNUG;
 /// The side padding every block shares; a host's own body blocks use it
 /// too, so their text lines up with the title.
 pub const SHEET_PAD_X: f32 = 16.0;

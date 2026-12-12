@@ -3,15 +3,16 @@
 //! tokens, the latest check line, Pause (or Resume) and Stop. When the
 //! session has acceptance criteria, they list under it with their states.
 //! It shares the Workers block's look (a transcript card, hairlines, colour
-//! only on the state word and dot).
+//! only on the state word; a dot only while it needs you, a spinner while
+//! it works — docs/95 3.2).
 
 use std::rc::Rc;
 
-use aui_tokens::{scale, ActiveAui, AuiStyled, Palette, TextRole};
+use aui_tokens::{scale, ActiveAui, AgentState, AuiStyled, Palette, TextRole};
 use gpui::{div, prelude::*, px, App, ElementId, Hsla, IntoElement, SharedString, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
-use crate::data::{button, icon_button, record_ax_label};
+use crate::data::{button, icon_button, record_ax_label, status_dot};
 use crate::icons::IconName;
 use crate::transcript::card::transcript_card;
 use crate::transcript::workers::{CriterionLine, CriterionState};
@@ -46,6 +47,14 @@ impl GoalPillState {
         }
     }
 
+    fn agent_state(self) -> AgentState {
+        match self {
+            Self::Blocked => AgentState::Waiting,
+            Self::Running | Self::UsageWait => AgentState::Running,
+            _ => AgentState::Idle,
+        }
+    }
+
     fn color(self, p: &Palette) -> Hsla {
         match self {
             Self::Running => p.accent,
@@ -71,6 +80,9 @@ pub struct GoalPillModel {
     pub tokens: SharedString,
     /// The latest check's line (`cargo test: 3 failing`), or why it paused.
     pub check: Option<SharedString>,
+    /// What the session's workers spent together, as words
+    /// (`1.2M tokens · $3.40`), when it has workers.
+    pub workers: Option<SharedString>,
     /// The session's acceptance criteria, when it has any.
     pub criteria: Vec<CriterionLine>,
 }
@@ -109,9 +121,14 @@ impl GoalPill {
     }
 }
 
-/// `12m · 4 turns · 48k tokens`.
+/// `12m · 4 turns · 48k tokens`, then the workers' share when there are
+/// workers: `· workers 1.2M tokens · $3.40`.
 pub(crate) fn goal_meta(model: &GoalPillModel) -> String {
-    format!("{} · {} turn{} · {} tokens", model.elapsed, model.turns, if model.turns == 1 { "" } else { "s" }, model.tokens)
+    let own = format!("{} · {} turn{} · {} tokens", model.elapsed, model.turns, if model.turns == 1 { "" } else { "s" }, model.tokens);
+    match &model.workers {
+        Some(workers) => format!("{own} · workers {workers}"),
+        None => own,
+    }
 }
 
 impl RenderOnce for GoalPill {
@@ -135,10 +152,12 @@ impl RenderOnce for GoalPill {
         let mut header = transcript_card(self.id.clone(), show_body)
             .chevron(false)
             .hover_tint(false)
-            .header(div().size(px(scale::SP_2)).flex_none().rounded_full().bg(m.state.color(&p)))
+            // Dots for attention only (docs/95 3.2): blocked needs you,
+            // running spins, the rest is said by the state word.
+            .header(status_dot((self.id.clone(), "mark"), m.state.agent_state()).size(px(scale::SP_2)))
             .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.ink).child(m.condition.clone()))
             .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(m.state.color(&p)).child(m.state.word()))
-            .header(div().flex_none().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(goal_meta(m)));
+            .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(goal_meta(m)));
         if running {
             header = header.header(act("pause", "Pause", GoalAction::Pause, format!("Pause the goal {}", m.condition)));
         }
@@ -152,7 +171,7 @@ impl RenderOnce for GoalPill {
         if let Some(check) = &m.check {
             body = body.child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(check.clone()));
         }
-        for line in &m.criteria {
+        for (l, line) in m.criteria.iter().enumerate() {
             let color = match line.state {
                 CriterionState::Met => p.success,
                 CriterionState::NotMet => p.danger,
@@ -163,7 +182,7 @@ impl RenderOnce for GoalPill {
                     .w_full()
                     .gap(px(scale::SP_2))
                     .items_center()
-                    .child(div().size(px(scale::SP_2)).flex_none().rounded_full().bg(color))
+                    .child(status_dot((self.id.clone(), SharedString::from(format!("mark-{l}"))), line.state.agent_state()).size(px(scale::SP_2)))
                     .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
                     .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(color).child(line.state.word())),
             );
@@ -258,8 +277,10 @@ mod tests {
 
     #[test]
     fn the_meta_line_counts() {
-        let m = GoalPillModel { condition: "tests pass".into(), state: GoalPillState::Running, elapsed: "12m".into(), turns: 1, tokens: "48k".into(), check: None, criteria: Vec::new() };
+        let m = GoalPillModel { condition: "tests pass".into(), state: GoalPillState::Running, elapsed: "12m".into(), turns: 1, tokens: "48k".into(), check: None, workers: None, criteria: Vec::new() };
         assert_eq!(goal_meta(&m), "12m · 1 turn · 48k tokens");
+        let m = GoalPillModel { workers: Some("1.2M tokens · $3.40".into()), ..m };
+        assert_eq!(goal_meta(&m), "12m · 1 turn · 48k tokens · workers 1.2M tokens · $3.40");
         assert_eq!(GoalPillState::UsageWait.word(), "Waiting for the usage limit");
     }
 }

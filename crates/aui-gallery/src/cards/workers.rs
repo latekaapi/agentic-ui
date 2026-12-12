@@ -39,7 +39,7 @@ pub fn build_block(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("While the work runs"))
         .child(workers_block("workers-open", rows(false), true))
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Every worker settled: folded"))
-        .child(workers_block("workers-folded", rows(true), false))
+        .child(workers_block("workers-folded", rows(true), false).cost("1.2M tokens · $3.40"))
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Finished with no criterion proven"))
         .child(workers_block("workers-unchecked", vec![WorkerRow { id: "w-count".into(), title: "Count README lines".into(), provider: "Codex".into(), state: WorkerState::Unchecked, elapsed: "2m".into(), tasks: Vec::new() }], true))
         .into_any_element()

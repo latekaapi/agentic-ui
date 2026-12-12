@@ -68,6 +68,7 @@ fn ns_view_of<W: HasWindowHandle>(w: &W) -> usize {
 /// The window's frame in screen coordinates, via the shim.
 fn frame_of(window: *mut c_void) -> (f64, f64, f64, f64) {
     let (mut x, mut y, mut w, mut h) = (0.0, 0.0, 0.0, 0.0);
+    // SAFETY: the shim null-checks `window` and writes through four live locals.
     unsafe {
         aui_overlay_frame(window, &mut x, &mut y, &mut w, &mut h);
     }
@@ -249,7 +250,9 @@ fn main() {
             };
             let host_v = host_view as *mut c_void;
             let overlay_v = overlay_view as *mut c_void;
+            // SAFETY: `host_v` is null or a live AppKit object, and the shim null-checks it.
             let host_w = unsafe { aui_overlay_window(host_v) };
+            // SAFETY: `overlay_v` is null or a live AppKit object, and the shim null-checks it.
             let overlay_w = unsafe { aui_overlay_window(overlay_v) };
             // Wait for the first real load to finish (also gives CEF time to
             // create the page child window).
@@ -275,21 +278,31 @@ fn main() {
             }
             p(format!("loaded={loaded}"));
             // (a) Both windows exist: is the overlay above the page?
+            // SAFETY: `host_v` is null or a live AppKit object, and the shim null-checks it.
             let page_w = unsafe { aui_overlay_first_child(host_v) };
             p(format!("windows host={host_w:p} overlay={overlay_w:p} page={page_w:p}"));
+            // SAFETY: `overlay_w` is null or a live AppKit object, and the shim null-checks it.
             let level = unsafe { aui_overlay_level(overlay_w) };
+            // SAFETY: both windows are null or live, and the shim null-checks them.
             let above = unsafe { aui_overlay_is_above(overlay_w, page_w) };
+            // SAFETY: `overlay_w` is null or a live AppKit object, and the shim null-checks it.
             let overlay_key = unsafe { aui_overlay_is_key(overlay_w) };
+            // SAFETY: `page_w` is null or a live AppKit object, and the shim null-checks it.
             let page_key = unsafe { aui_overlay_is_key(page_w) };
             p(format!("overlay_level={level} overlay_above_page={above} overlay_is_key={overlay_key} page_is_key={page_key}"));
             pass("overlay above page", above == 1);
             // (b) The page takes the keyboard; the overlay must stay above.
             backend.set_focused(true);
             ex.timer(Duration::from_millis(1000)).await;
+            // SAFETY: `host_v` is null or a live AppKit object, and the shim null-checks it.
             let page_w = unsafe { aui_overlay_first_child(host_v) };
+            // SAFETY: both windows are null or live, and the shim null-checks them.
             let above = unsafe { aui_overlay_is_above(overlay_w, page_w) };
+            // SAFETY: `overlay_w` is null or a live AppKit object, and the shim null-checks it.
             let overlay_key = unsafe { aui_overlay_is_key(overlay_w) };
+            // SAFETY: `page_w` is null or a live AppKit object, and the shim null-checks it.
             let page_key = unsafe { aui_overlay_is_key(page_w) };
+            // SAFETY: no arguments; it reads AppKit's window list on the main thread.
             let key = unsafe { aui_cef_key_window() };
             let key_after_page_focus =
                 key_name(key, overlay_w, page_w, host_w).to_string();
@@ -299,6 +312,7 @@ fn main() {
             // expected NOT to follow — a non-follow is the finding.
             let (hx0, hy0, _, _) = frame_of(host_w);
             let (ox0, oy0, _, _) = frame_of(overlay_w);
+            // SAFETY: `host_v` is the host's live content view; the shim null-checks it.
             unsafe {
                 aui_overlay_move_host(host_v, 40.0, 30.0);
             }
@@ -319,6 +333,7 @@ fn main() {
             pass("host moved by (40,30)", host_moved);
             pass("overlay follows host (anchored only; PopUp is not expected to)", follows_host);
             // (d) Whole-host screenshot for the operator's by-eye blur check.
+            // SAFETY: `host_w` is null or a live AppKit object, and the shim null-checks it.
             let host_num = unsafe { aui_overlay_number(host_w) };
             let shot = cache.join("overlay-host.png");
             match std::process::Command::new("screencapture")
@@ -336,12 +351,16 @@ fn main() {
             backend.set_visible(false);
             p("set_visible(false)");
             ex.timer(Duration::from_millis(600)).await;
+            // SAFETY: `host_v` is null or a live AppKit object, and the shim null-checks it.
             let page_w = unsafe { aui_overlay_first_child(host_v) };
+            // SAFETY: both windows are null or live, and the shim null-checks them.
             let above_hidden = unsafe { aui_overlay_is_above(overlay_w, page_w) };
             p(format!("hidden: overlay_above_page={above_hidden}"));
             backend.set_visible(true);
             ex.timer(Duration::from_millis(800)).await;
+            // SAFETY: `host_v` is null or a live AppKit object, and the shim null-checks it.
             let page_w = unsafe { aui_overlay_first_child(host_v) };
+            // SAFETY: both windows are null or live, and the shim null-checks them.
             let above_shown = unsafe { aui_overlay_is_above(overlay_w, page_w) };
             p(format!("reshown: overlay_above_page={above_shown}"));
             let overlay_above = above_shown == 1;
