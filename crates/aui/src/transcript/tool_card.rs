@@ -27,7 +27,7 @@ use crate::transcript::{markdown, transcript_card, ProseStyle};
 /// Output on the Well: padding 10 / 12, mono, line 20.
 const OUT_PAD_Y: f32 = 10.0;
 const OUT_PAD_X: f32 = 12.0;
-const OUT_LH: f32 = 1.65;
+const OUT_LH: f32 = scale::LH_RATIO_DIFF;
 /// Shell output folds after this many lines (the card shows six, then `14 more lines`).
 /// The six are always the LAST lines — the tail — whether the command is
 /// still running or settled, so a live card follows the fresh output instead
@@ -46,7 +46,7 @@ const MORE_GLYPH: f32 = 11.0;
 /// The unified diff: 6 / 0 padding; rows `36 / 20 / 1fr` with an 8 gap,
 /// padded 0 / 12 / 0 / 8.
 const DIFF_PAD_Y: f32 = 6.0;
-const DIFF_LH: f32 = 1.6;
+const DIFF_LH: f32 = scale::LH_RATIO_CODE;
 const DIFF_OLD_W: f32 = 36.0;
 const DIFF_NEW_W: f32 = 20.0;
 const DIFF_GAP: f32 = 8.0;
@@ -55,7 +55,7 @@ const DIFF_PAD_RIGHT: f32 = 12.0;
 /// Search hits and the MCP list.
 const HITS_PAD_Y: f32 = 8.0;
 const HITS_PAD_X: f32 = 12.0;
-const HITS_LH: f32 = 1.7;
+const HITS_LH: f32 = scale::LH_RATIO_HITS;
 /// Web rows: a 14 px favicon tile, radius 3.
 const WEB_PAD_Y: f32 = 8.0;
 const WEB_PAD_X: f32 = 12.0;

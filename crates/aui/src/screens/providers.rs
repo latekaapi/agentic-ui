@@ -53,7 +53,7 @@ const CONNECT_W: f32 = 480.0;
 const INTRO_W: f32 = 440.0;
 /// The column's gap between masthead, rows and footer.
 const COLUMN_GAP: f32 = 8.0;
-const CAPTION_LH: f32 = 18.0;
+const CAPTION_LH: f32 = scale::LH_SNUG;
 /// The rows container and the card: radius 10.
 const PANEL_R: f32 = 10.0;
 /// The gap between a connect row's mark, text and action; its y padding
@@ -79,7 +79,7 @@ const PICKER_R: f32 = 6.0;
 const PICKER_MARK: f32 = 16.0;
 /// The footer's "nothing ready" note wraps at this width.
 const NOTHING_W: f32 = 230.0;
-const NOTHING_LH: f32 = 17.0;
+const NOTHING_LH: f32 = scale::LH_NOTE;
 /// The card's top row padding and the Details block's.
 const CARD_PAD: f32 = 18.0;
 /// The Details row's padding, top and bottom alike.

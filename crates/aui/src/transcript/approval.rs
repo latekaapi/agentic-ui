@@ -52,7 +52,7 @@ const BODY_INSET_BOTTOM: f32 = 10.0;
 /// The command on the Well: radius 6, 8 / 10.
 const CMD_PAD_Y: f32 = 8.0;
 const CMD_PAD_X: f32 = 10.0;
-const CMD_LINE_HEIGHT: f32 = 1.5;
+const CMD_LINE_HEIGHT: f32 = scale::LH_RATIO_COMMAND;
 const WELL_RADIUS: f32 = 6.0;
 /// The gap between a footer's controls.
 const FOOT_GAP: f32 = 8.0;

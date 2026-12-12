@@ -53,6 +53,8 @@ const PALETTE_FIELDS: &[&str] = &[
     "term_dim", "term_fg", "warning", "warning_soft", "well",
 ];
 const SCALE_CONSTANTS: &[&str] = &[
+    // Line heights and row heights named in docs/95 6.2 (rule 16).
+    "LH_CHIP", "LH_NOTE", "LH_SNUG", "LH_LINE", "LH_LOGIN", "LH_QUOTE", "LH_RATIO_NOTE", "LH_RATIO_COMMAND", "LH_RATIO_TRACE", "LH_RATIO_CODE", "LH_RATIO_DIFF", "LH_RATIO_HITS", "ROW_POP", "ROW_FILE", "ROW_LINE", "ROW_SECTION_HEAD", "ROW_AGENT_LINE", "ROW_ESTIMATE",
     "BAR_DEFAULT", "BTN_H", "BTN_H_DENSE", "CARD_HEAD", "CHANGE_ROW", "CTL_COMPACT",
     "CTL_DEFAULT", "CTL_PX_DEFAULT", "D_SLOW", "FIELD_H", "FONT_MONO", "FONT_UI", "H_LG",
     "H_MD", "H_SM", "H_XL", "H_XS", "ICON_DEFAULT", "ICON_SM", "LIST_INSET", "MENU_PAD",

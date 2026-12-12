@@ -465,7 +465,7 @@ pub fn notes_panel_with(
             .items_start()
             .rounded(px(6.0))
             .role_size(TextRole::Body, cx)
-            .line_height(px(18.0))
+            .line_height(px(scale::LH_SNUG))
             .child(
                 div()
                     .size(px(18.0))

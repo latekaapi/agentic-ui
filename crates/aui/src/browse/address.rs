@@ -15,7 +15,7 @@ use crate::data::{record_ax_label, tag};
 use crate::util::ClickHandler;
 
 /// The row height: 28 px, quiet (tint on hover only, no border).
-const ROW_H: f32 = 28.0;
+const ROW_H: f32 = scale::ROW_LINE;
 /// The row's horizontal padding and inner gap.
 const ROW_PAD_X: f32 = 8.0;
 const ROW_GAP: f32 = 6.0;

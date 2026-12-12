@@ -43,7 +43,7 @@ const GUTTER_GAP: f32 = 12.0;
 /// Space at the right of the longest line; above the first.
 const PAD_RIGHT: f32 = 12.0;
 const PAD_TOP: f32 = 12.0;
-const LINE_H: f32 = 20.0;
+const LINE_H: f32 = scale::LH_LINE;
 /// A reveal lands with its band this many lines below the top.
 pub(crate) const REVEAL_LEAD_LINES: usize = 3;
 /// Frames a reveal keeps asking for before settling anyway.

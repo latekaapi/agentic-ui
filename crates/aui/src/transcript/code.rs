@@ -38,13 +38,13 @@ const ACTIONS_GAP: f32 = 2.0;
 /// `.cb pre{padding:10px 12px;font:12px/1.6 mono}` with a 22 px gutter.
 const CODE_PAD_Y: f32 = 10.0;
 const CODE_PAD_X: f32 = 12.0;
-const CODE_LH: f32 = 1.6;
+const CODE_LH: f32 = scale::LH_RATIO_CODE;
 const GUTTER_W: f32 = 22.0;
 /// `.fold{height:24px;gap:6px;font-size:11px}` with an 11 px chevron.
 const FOLD_H: f32 = 24.0;
 const FOLD_GAP: f32 = 6.0;
 const FOLD_GLYPH: f32 = 11.0;
-const DIFF_LH: f32 = 1.65;
+const DIFF_LH: f32 = scale::LH_RATIO_DIFF;
 const HUNK_PAD_Y: f32 = 2.0;
 const HUNK_PAD_X: f32 = 12.0;
 const LINE_PAD_R: f32 = 8.0;
@@ -62,7 +62,7 @@ const NOTE_MB: f32 = 6.0;
 const NOTE_ML: f32 = 64.0;
 const NOTE_PAD_Y: f32 = 6.0;
 const NOTE_PAD_X: f32 = 8.0;
-const NOTE_LH: f32 = 1.4;
+const NOTE_LH: f32 = scale::LH_RATIO_NOTE;
 const NOTE_CAPS_GAP: f32 = 2.0;
 const NOTE_ACTIONS_TOP: f32 = 6.0;
 const NOTE_ACTIONS_GAP: f32 = 6.0;

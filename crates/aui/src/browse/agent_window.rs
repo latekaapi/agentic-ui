@@ -29,7 +29,7 @@ use crate::keys::{APPROVAL_CONTEXT, ApproveAlways, ApproveOnce, Cancel, ChooseNt
 use crate::transcript::activity_group;
 
 /// The `⌘J` row height.
-const LINE_H: f32 = 48.0;
+const LINE_H: f32 = scale::ROW_AGENT_LINE;
 /// The `⌘J` row's widest measure. It has no floor: the host's window sets the
 /// width, down to a narrow side pane's (about 260 px), and the line fits it.
 const LINE_MAX_W: f32 = 640.0;
@@ -39,11 +39,11 @@ const LINE_MAX_W: f32 = 640.0;
 /// and size their window with [`approval_height`].
 pub const APPROVAL_COMPACT_BELOW: f32 = 480.0;
 /// The approval title's line height, fixed so a host can size the window.
-const TITLE_LH: f32 = 18.0;
+const TITLE_LH: f32 = scale::LH_SNUG;
 /// The detail and hint lines' height.
-const SMALL_LH: f32 = 16.0;
+const SMALL_LH: f32 = scale::LH_CHIP;
 /// The inline answer's line height.
-const ANSWER_LH: f32 = 20.0;
+const ANSWER_LH: f32 = scale::LH_LINE;
 /// The inline answer's cap: past this many lines the answer is cut and
 /// "Continue in a card" shows the rest.
 pub(crate) const ANSWER_MAX_LINES: usize = 8;

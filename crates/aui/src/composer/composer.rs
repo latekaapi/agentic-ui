@@ -637,7 +637,7 @@ fn composer_quote_block(id: &ElementId, q: &ComposerQuote, p: &aui_tokens::Palet
                 div()
                     .font_family(scale::FONT_MONO)
                     .role_size(TextRole::Caption, cx)
-                    .line_height(px(20.0))
+                    .line_height(px(scale::LH_LINE))
                     .text_color(code_ink)
                     .whitespace_nowrap()
                     .overflow_hidden()
@@ -650,12 +650,12 @@ fn composer_quote_block(id: &ElementId, q: &ComposerQuote, p: &aui_tokens::Palet
                     .mt(px(2.0))
                     .font_family(scale::FONT_UI)
                     .role_size(TextRole::Caption, cx)
-                    .line_height(px(16.0))
+                    .line_height(px(scale::LH_CHIP))
                     .text_color(p.ink_4)
                     .child(caption),
             ),
         None => v_flex().child(
-            div().font_family(scale::FONT_UI).role_size(TextRole::Body, cx).line_height(px(22.0)).text_color(p.fg_muted).line_clamp(2).max_h(px(44.0)).overflow_hidden().child(q.text.clone()),
+            div().font_family(scale::FONT_UI).role_size(TextRole::Body, cx).line_height(px(scale::LH_QUOTE)).text_color(p.fg_muted).line_clamp(2).max_h(px(44.0)).overflow_hidden().child(q.text.clone()),
         ),
     };
     let body = body.when_some(q.note.clone(), |body, note| {
