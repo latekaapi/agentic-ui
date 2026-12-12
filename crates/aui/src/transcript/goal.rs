@@ -80,6 +80,9 @@ pub struct GoalPillModel {
     pub tokens: SharedString,
     /// The latest check's line (`cargo test: 3 failing`), or why it paused.
     pub check: Option<SharedString>,
+    /// What the session's workers spent together, as words
+    /// (`1.2M tokens · $3.40`), when it has workers.
+    pub workers: Option<SharedString>,
     /// The session's acceptance criteria, when it has any.
     pub criteria: Vec<CriterionLine>,
 }
@@ -118,9 +121,14 @@ impl GoalPill {
     }
 }
 
-/// `12m · 4 turns · 48k tokens`.
+/// `12m · 4 turns · 48k tokens`, then the workers' share when there are
+/// workers: `· workers 1.2M tokens · $3.40`.
 pub(crate) fn goal_meta(model: &GoalPillModel) -> String {
-    format!("{} · {} turn{} · {} tokens", model.elapsed, model.turns, if model.turns == 1 { "" } else { "s" }, model.tokens)
+    let own = format!("{} · {} turn{} · {} tokens", model.elapsed, model.turns, if model.turns == 1 { "" } else { "s" }, model.tokens);
+    match &model.workers {
+        Some(workers) => format!("{own} · workers {workers}"),
+        None => own,
+    }
 }
 
 impl RenderOnce for GoalPill {
@@ -269,8 +277,10 @@ mod tests {
 
     #[test]
     fn the_meta_line_counts() {
-        let m = GoalPillModel { condition: "tests pass".into(), state: GoalPillState::Running, elapsed: "12m".into(), turns: 1, tokens: "48k".into(), check: None, criteria: Vec::new() };
+        let m = GoalPillModel { condition: "tests pass".into(), state: GoalPillState::Running, elapsed: "12m".into(), turns: 1, tokens: "48k".into(), check: None, workers: None, criteria: Vec::new() };
         assert_eq!(goal_meta(&m), "12m · 1 turn · 48k tokens");
+        let m = GoalPillModel { workers: Some("1.2M tokens · $3.40".into()), ..m };
+        assert_eq!(goal_meta(&m), "12m · 1 turn · 48k tokens · workers 1.2M tokens · $3.40");
         assert_eq!(GoalPillState::UsageWait.word(), "Waiting for the usage limit");
     }
 }
