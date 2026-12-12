@@ -42,7 +42,7 @@ const COMMAND_W: f32 = 120.0;
 const ROW_PAD_X: f32 = 10.0;
 const ROW_GAP: f32 = 10.0;
 /// The `font:` shorthand of `.it .c` resets the line height to `normal`.
-const COMMAND_LH: f32 = 1.5;
+const COMMAND_LH: f32 = scale::LH_RATIO_COMMAND;
 /// `.i{width:14px}` — the file, folder and globe glyphs.
 const ROW_ICON: f32 = 14.0;
 

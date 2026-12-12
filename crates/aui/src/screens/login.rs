@@ -387,7 +387,7 @@ fn state_content(
                     div()
                         .w_full()
                         .role_size(TextRole::Body, cx)
-                        .line_height(px(21.0))
+                        .line_height(px(scale::LH_LOGIN))
                         .text_color(p.ink)
                         .child(gpui::StyledText::new(text.clone()).with_highlights(vec![(first.len()..text.len(), muted)]))
                         .into_any_element(),

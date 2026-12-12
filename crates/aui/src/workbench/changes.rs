@@ -45,7 +45,7 @@ pub fn changes_caption(id: impl Into<ElementId>, label: impl Into<SharedString>,
         .pb(px(6.0))
         .font_family(scale::FONT_UI)
         .role_size(TextRole::Body, cx)
-        .line_height(px(18.0))
+        .line_height(px(scale::LH_SNUG))
         .text_color(p.fg_muted)
         .child(label)
         .when_some(count, |d, n| d.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(p.ink_4).child(n.to_string())))
@@ -487,7 +487,7 @@ impl RenderOnce for DiffBody {
             .overflow_hidden()
             .font_family(scale::FONT_MONO)
             .role_size(TextRole::Caption, cx)
-            .line_height(px(20.0));
+            .line_height(px(scale::LH_LINE));
         // One gutter, 36 wide (8 of it before the sign); wider when the
         // numbers need it (Geist Mono 12.1 runs ~8 px a digit).
         let widest = self.diff.hunks.iter().flat_map(|h| h.lines.iter()).filter_map(|l| l.new_no.max(l.old_no)).max().unwrap_or(0);
@@ -707,7 +707,7 @@ pub fn commit_message_view(id: impl Into<ElementId>, message: &str, cx: &App) ->
         .py(px(2.0))
         .font_family(scale::FONT_UI)
         .role_size(TextRole::Body, cx)
-        .line_height(px(22.0))
+        .line_height(px(scale::LH_QUOTE))
         .map(|d| {
             if first.is_empty() && rest.is_none() {
                 d.child(div().text_color(p.fg_muted).child("Describe the change"))
@@ -750,7 +750,7 @@ pub fn hook_failed_note(id: impl Into<ElementId>, title: impl Into<SharedString>
             v_flex()
                 .font_family(scale::FONT_MONO)
                 .role_size(TextRole::Caption, cx)
-                .line_height(px(18.0))
+                .line_height(px(scale::LH_SNUG))
                 .text_color(p.fg_muted)
                 .children(lines.iter().take(4).map(|l| div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(l.clone()))),
         )
@@ -918,7 +918,7 @@ pub fn well_input(child: impl IntoElement, min_h: f32, focused: bool, cx: &App) 
         .border_color(super::pane::field_border(focused, cx))
         .font_family(scale::FONT_UI)
         .role_size(TextRole::Body, cx)
-        .line_height(px(22.0))
+        .line_height(px(scale::LH_QUOTE))
         .text_color(p.fg)
         .child(child)
 }

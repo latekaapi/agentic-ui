@@ -45,7 +45,7 @@ const POP_PAD: f32 = 10.0;
 /// `@keyframes in{from{opacity:0;transform:translateY(4px)}}`.
 const POP_RISE: f32 = 4.0;
 /// `.ctx .pop .r{height:20px}` — one name/value row of the breakdown.
-const POP_ROW_H: f32 = 20.0;
+const POP_ROW_H: f32 = scale::ROW_POP;
 /// `.ctx .pop .hd{padding-bottom:6px}`.
 const POP_HEAD_GAP: f32 = 6.0;
 
