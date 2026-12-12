@@ -117,16 +117,24 @@ pub struct WorkersBlock {
     id: ElementId,
     rows: Vec<WorkerRow>,
     open: bool,
+    cost: Option<SharedString>,
     on_action: Option<Handler>,
 }
 
 /// The block over `rows`; `open` false folds it to its one header line
 /// (what it does by itself once every worker has settled).
 pub fn workers_block(id: impl Into<ElementId>, rows: Vec<WorkerRow>, open: bool) -> WorkersBlock {
-    WorkersBlock { id: id.into(), rows, open, on_action: None }
+    WorkersBlock { id: id.into(), rows, open, cost: None, on_action: None }
 }
 
 impl WorkersBlock {
+    /// What the workers spent together, as words (`1.2M tokens · $3.40`):
+    /// after the header's count of states, folded or open.
+    pub fn cost(mut self, words: impl Into<SharedString>) -> Self {
+        self.cost = Some(words.into());
+        self
+    }
+
     /// What a control asks for.
     pub fn on_action(mut self, f: impl Fn(WorkersAction, &mut Window, &mut App) + 'static) -> Self {
         self.on_action = Some(Rc::new(f));
@@ -215,7 +223,10 @@ impl RenderOnce for WorkersBlock {
         let handler = self.on_action.clone();
         transcript_card(self.id.clone(), self.open)
             .header(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child(if count == 1 { "1 worker".to_string() } else { format!("{count} workers") }))
-            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(headline))
+            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(match self.cost {
+                Some(cost) => format!("{headline} \u{b7} {cost}"),
+                None => headline,
+            }))
             .body(body)
             .on_toggle(move |_, w, cx| {
                 if let Some(h) = handler.as_ref() {
