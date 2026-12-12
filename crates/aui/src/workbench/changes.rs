@@ -45,7 +45,7 @@ pub fn changes_caption(id: impl Into<ElementId>, label: impl Into<SharedString>,
         .pb(px(6.0))
         .font_family(scale::FONT_UI)
         .role_size(TextRole::Body, cx)
-        .line_height(px(18.0))
+        .line_height(px(scale::LH_SNUG))
         .text_color(p.fg_muted)
         .child(label)
         .when_some(count, |d, n| d.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(p.ink_4).child(n.to_string())))
@@ -487,7 +487,7 @@ impl RenderOnce for DiffBody {
             .overflow_hidden()
             .font_family(scale::FONT_MONO)
             .role_size(TextRole::Caption, cx)
-            .line_height(px(20.0));
+            .line_height(px(scale::LH_LINE));
         // One gutter, 36 wide (8 of it before the sign); wider when the
         // numbers need it (Geist Mono 12.1 runs ~8 px a digit).
         let widest = self.diff.hunks.iter().flat_map(|h| h.lines.iter()).filter_map(|l| l.new_no.max(l.old_no)).max().unwrap_or(0);
@@ -707,7 +707,7 @@ pub fn commit_message_view(id: impl Into<ElementId>, message: &str, cx: &App) ->
         .py(px(2.0))
         .font_family(scale::FONT_UI)
         .role_size(TextRole::Body, cx)
-        .line_height(px(22.0))
+        .line_height(px(scale::LH_QUOTE))
         .map(|d| {
             if first.is_empty() && rest.is_none() {
                 d.child(div().text_color(p.fg_muted).child("Describe the change"))
@@ -750,7 +750,7 @@ pub fn hook_failed_note(id: impl Into<ElementId>, title: impl Into<SharedString>
             v_flex()
                 .font_family(scale::FONT_MONO)
                 .role_size(TextRole::Caption, cx)
-                .line_height(px(18.0))
+                .line_height(px(scale::LH_SNUG))
                 .text_color(p.fg_muted)
                 .children(lines.iter().take(4).map(|l| div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(l.clone()))),
         )
@@ -766,7 +766,7 @@ pub enum PrState {
     Draft,
     /// Merged (muted dot).
     Merged,
-    /// Closed (danger dot).
+    /// Closed.
     Closed,
 }
 
@@ -779,19 +779,12 @@ impl PrState {
             PrState::Closed => "Closed",
         }
     }
-    fn dot(self, p: &Palette) -> Hsla {
-        match self {
-            PrState::Open => p.success,
-            PrState::Draft => p.ink_4,
-            PrState::Merged => p.fg_muted,
-            PrState::Closed => p.danger,
-        }
-    }
 }
 
 /// The PR card: Raised r 10, padding 10 / 12 — the PR glyph
 /// in success, the title 600 (ellipsis), `#128` faint mono; under it 13.2
-/// muted: the status dot · state · checks (a spinner while they run), and
+/// muted: the state · checks (a spinner while they run; no dot, docs/95
+/// 3.2), and
 /// the View text control.
 pub fn pr_card(
     id: impl Into<ElementId>,
@@ -810,7 +803,6 @@ pub fn pr_card(
         .whitespace_nowrap()
         .role_size(TextRole::Body, cx)
         .text_color(p.fg_muted)
-        .child(div().size(px(8.0)).flex_none().rounded_full().bg(state.dot(&p)))
         .child(state.label());
     if let Some((passed, total, running)) = checks {
         meta = meta
@@ -926,7 +918,7 @@ pub fn well_input(child: impl IntoElement, min_h: f32, focused: bool, cx: &App) 
         .border_color(super::pane::field_border(focused, cx))
         .font_family(scale::FONT_UI)
         .role_size(TextRole::Body, cx)
-        .line_height(px(22.0))
+        .line_height(px(scale::LH_QUOTE))
         .text_color(p.fg)
         .child(child)
 }
@@ -946,13 +938,7 @@ pub fn draft_checkbox(id: impl Into<ElementId>, checked: bool, cx: &App) -> gpui
             if checked {
                 d.bg(p.accent).child(icon(IconName::CheckBold).size(px(11.0)).color(p.bg))
             } else {
-                d.shadow(vec![gpui::BoxShadow {
-                    color: p.fg_muted,
-                    offset: gpui::point(px(0.0), px(0.0)),
-                    blur_radius: px(0.0),
-                    spread_radius: px(1.5),
-                    inset: true,
-                }])
+                d.border(px(1.5)).border_color(p.fg_muted)
             }
         });
     h_flex()

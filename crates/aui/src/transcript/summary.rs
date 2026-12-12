@@ -6,7 +6,7 @@ use std::rc::Rc;
 use aui_tokens::TextRole;
 
 use aui_protocol::{Check, ChangeKind, FileChange};
-use aui_tokens::{ActiveAui, AuiStyled, Palette};
+use aui_tokens::{scale, ActiveAui, AuiStyled, Palette};
 use gpui::{div, prelude::*, px, App, ElementId, IntoElement, SharedString, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
@@ -23,7 +23,7 @@ const FILES_GAP: f32 = 2.0;
 const FILES_PAD_BOTTOM: f32 = 8.0;
 /// `.sm .f{gap:8px;height:24px;font-family:mono}` with `.st{width:14px;font:600 10px}`
 /// and `.d{font-size:11px}`.
-const FILE_ROW_H: f32 = 24.0;
+const FILE_ROW_H: f32 = scale::ROW_FILE;
 const FILE_ROW_GAP: f32 = 8.0;
 const FILE_STATUS_W: f32 = 14.0;
 /// The space between the `+8` and the `−3` of a file's delta.
@@ -113,7 +113,7 @@ impl RenderOnce for SummaryCard {
             .child(status_check(p.success))
             .child(div().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.title.clone()))
             .child(div().flex_1())
-            .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).child(self.meta.clone()));
+            .child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.ink_4).child(self.meta.clone()));
 
         // Files 2 apart in 24 px rows: the status letter (mono 11, 14 wide,
         // success for an addition, else muted), the path in mono, `+N −M`.

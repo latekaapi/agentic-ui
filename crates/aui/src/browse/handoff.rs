@@ -24,7 +24,7 @@ const PAD_X: f32 = 12.0;
 const CAPS_H: f32 = 26.0;
 const ITEM_H: f32 = 34.0;
 const ITEM_INSET: f32 = 4.0;
-const FOOT_LH: f32 = 17.0;
+const FOOT_LH: f32 = scale::LH_NOTE;
 
 /// One row of the picker.
 #[derive(Debug, Clone, PartialEq)]

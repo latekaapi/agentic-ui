@@ -25,8 +25,6 @@ const MARK: f32 = 15.0;
 const MARK_BORDER: f32 = 1.5;
 /// `.ti.done .m svg{width:9px;height:9px}`.
 const CHECK: f32 = 9.0;
-/// The running mark's dot.
-const RUN_DOT: f32 = 6.0;
 /// The strikethrough on a finished label.
 const STRIKE_THICKNESS: f32 = 1.0;
 
@@ -72,11 +70,11 @@ fn elapsed_label(ms: u64) -> String {
     format!("{}:{:02}", total / 60, total % 60)
 }
 
-/// The 15 px mark: pending a 1.5 muted ring; running a
-/// 1.5 foreground ring with a 6 px foreground dot; done the success fill with
-/// a frame-coloured tick, cross-fading in on the fast spring. Nothing pulses.
+/// The 15 px mark: pending a 1.5 muted ring; running the spinner in its
+/// place (no dot, docs/95 3.2); done the success fill with a frame-coloured
+/// tick, cross-fading in on the fast spring. Nothing pulses.
 fn todo_mark(id: ElementId, state: TodoState, p: &Palette, window: &mut Window, cx: &mut App) -> impl IntoElement {
-    let done = spring_phase((id, "done"), state == TodoState::Done, SpringKind::Fast, window, cx).clamp(0.0, 1.0);
+    let done = spring_phase((id.clone(), "done"), state == TodoState::Done, SpringKind::Fast, window, cx).clamp(0.0, 1.0);
     let running = state == TodoState::Running;
     div()
         .relative()
@@ -88,7 +86,7 @@ fn todo_mark(id: ElementId, state: TodoState, p: &Palette, window: &mut Window, 
         .flex()
         .items_center()
         .justify_center()
-        .when(running, |d| d.child(div().size(px(RUN_DOT)).rounded_full().bg(p.ink)))
+        .when(running, |d| d.border_color(gpui::transparent_black()).child(crate::data::spinner((id.clone(), "run")).size(px(MARK)).muted(cx)))
         .when(done > 0.0, |d| {
             d.child(
                 div()
@@ -152,7 +150,7 @@ impl RenderOnce for TodoList {
                     .px(px(ROW_PAD_X))
                     .border_t_1()
                     .border_color(p.line)
-                    .ui(TextRole::Caption, cx)
+                    .ui(TextRole::Body, cx)
                     .child(todo_mark((id.clone(), SharedString::from(format!("mark-{index}"))).into(), item.state, &p, window, cx))
                     .child(
                         div()

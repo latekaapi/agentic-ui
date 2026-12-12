@@ -199,9 +199,9 @@ pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
             for (g, group) in groups.iter().enumerate() {
                 rows.push(SidebarRow::ProjectHead { group: g });
                 if group.open {
-                    for s in 0..group.sessions.len() {
+                    for (s, session) in group.sessions.iter().enumerate() {
                         rows.push(SidebarRow::Session { scope: SessionScope::Project, group: g, session: s });
-                        nest(&mut rows, g, s, &group.sessions[s]);
+                        nest(&mut rows, g, s, session);
                     }
                     if group.fold.map(|(hidden, _)| hidden > 0).unwrap_or(false) {
                         rows.push(SidebarRow::Fold { group: g });

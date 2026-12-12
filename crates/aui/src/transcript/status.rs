@@ -102,10 +102,10 @@ impl RenderOnce for ErrorCard {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        // Raised, radius 8; the danger ring only while a retry is on offer —
+        // The one card shape; the danger edge only while a retry is on offer —
         // a failure in the past needs nothing from the person.
         let mut lines = v_flex().flex_1().min_w(px(0.0)).ui(TextRole::Caption, cx).text_color(p.fg_muted);
-        lines = lines.child(div().w_full().ui(TextRole::Caption, cx).semibold().text_color(p.ink).child(self.title.clone()));
+        lines = lines.child(div().w_full().ui(TextRole::Body, cx).semibold().text_color(p.ink).child(self.title.clone()));
         for line in self.detail.lines().filter(|l| !l.trim().is_empty()) {
             lines = lines.child(div().w_full().child(line.to_owned()));
         }
@@ -116,16 +116,14 @@ impl RenderOnce for ErrorCard {
             lines = lines.child(link((id.clone(), "link"), label, LinkStyle::Underlined, &p, on_click).flex_none());
         }
         let ringed = self.on_retry.is_some();
-        let mut row = crate::util::flat_block(h_flex().id(id.clone()).w_full().items_center().gap(px(ERR_COL_GAP)).rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2)
-            .py(px(ERR_PAD_Y))
-            .px(px(ERR_PAD_X))
-            .when(ringed, |d| d.border_1().border_color(crate::transcript::card::attention_edge(p.danger)))
+        // The one card shape: the frame, then a row inside it.
+        let mut row = h_flex().w_full().items_center().gap(px(ERR_COL_GAP)).py(px(ERR_PAD_Y)).px(px(ERR_PAD_X))
             .child(icon(IconName::X).size(px(ERR_GLYPH)).color(p.danger).lit(true))
             .child(lines);
         if let Some(on_retry) = self.on_retry {
-            row = row.child(control((id, "retry"), self.retry, ControlKind::Secondary, &p, cx).on_click(move |e, window, cx| on_retry(e, window, cx)));
+            row = row.child(control((id.clone(), "retry"), self.retry, ControlKind::Secondary, &p, cx).on_click(move |e, window, cx| on_retry(e, window, cx)));
         }
-        row
+        crate::transcript::card::card_frame(id, ringed.then_some(p.danger), &p).child(row)
     }
 }
 
@@ -336,7 +334,7 @@ impl RenderOnce for NeedsYouBanner {
             .bg(crate::util::raised_lit(&p, p.surface_2))
             .border_1()
             .border_color(p.line)
-            .ui(TextRole::Caption, cx)
+            .ui(TextRole::Body, cx)
             .text_color(p.ink)
             .child(icon(IconName::Alert).size(px(NEED_GLYPH)).color(p.warning))
             .child(

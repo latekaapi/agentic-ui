@@ -74,7 +74,7 @@ pub(crate) const USER_CLAMP_AT: usize = 16;
 /// How many lines a clamped message shows.
 pub(crate) const USER_CLAMP_LINES: usize = 12;
 /// The clamp's toggle row: its height, gap and glyph.
-const CLAMP_ROW_H: f32 = 28.0;
+const CLAMP_ROW_H: f32 = scale::ROW_LINE;
 const CLAMP_ROW_GAP: f32 = 4.0;
 const CLAMP_GLYPH: f32 = 12.0;
 /// Under an answer, on hover: one copy button 8 below, the footer 10 below it.
@@ -603,8 +603,8 @@ fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, loca
     // Between FG and muted: the `code-ink` token.
     let code_ink = p.code_ink;
     let text = match code {
-        Some(_) => div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).line_height(px(20.0)).text_color(code_ink).whitespace_nowrap().overflow_hidden().line_clamp(4).max_h(px(80.0)),
-        None => div().font_family(scale::FONT_UI).role_size(TextRole::Body, cx).line_height(px(22.0)).text_color(p.fg_muted).line_clamp(3).max_h(px(66.0)).overflow_hidden(),
+        Some(_) => div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).line_height(px(scale::LH_LINE)).text_color(code_ink).whitespace_nowrap().overflow_hidden().line_clamp(4).max_h(px(80.0)),
+        None => div().font_family(scale::FONT_UI).role_size(TextRole::Body, cx).line_height(px(scale::LH_QUOTE)).text_color(p.fg_muted).line_clamp(3).max_h(px(66.0)).overflow_hidden(),
     };
     let source_line = quote_source_line(code, location);
     // The canvas: the quote 1 / 0 / 1 / 12 with 8 below it; the source line
@@ -622,7 +622,7 @@ fn quote_block(p: &Palette, id: ElementId, words: &str, code: Option<&str>, loca
                 .pl(px(QUOTE_PAD_L))
                 .child(text.child(words.to_owned())),
         )
-        .child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).font_family(scale::FONT_UI).role_size(TextRole::Caption, cx).line_height(px(16.0)).text_color(p.ink_4).child(source_line))
+        .child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).font_family(scale::FONT_UI).role_size(TextRole::Caption, cx).line_height(px(scale::LH_CHIP)).text_color(p.ink_4).child(source_line))
         // A comment on the quote: the person's note, in their ink.
         .when_some(note, |block, note| block.child(div().pl(px(QUOTE_PAD_L + QUOTE_RULE)).mt(px(4.0)).ui(TextRole::Body, cx).text_color(p.ink).child(note.to_owned())));
     if let (Some(source), Some(on_quote)) = (source, on_quote) {
@@ -712,7 +712,7 @@ fn annotation_body(p: &Palette, id: &ElementId, batch: &AnnotationBatch, strip_w
                     v_flex()
                         .flex_1()
                         .min_w(px(0.0))
-                        .child(div().mono(TextRole::Micro, cx).text_color(p.fg_muted).child(note.selector.clone()))
+                        .child(div().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(note.selector.clone()))
                         .child(div().ui(TextRole::Caption, cx).text_color(p.ink).child(note.note.clone())),
                 ),
         );
@@ -889,7 +889,7 @@ impl RenderOnce for UserTurn {
         }
         rail = rail.child(buttons);
         if let Some(age) = self.age {
-            rail = rail.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx).line_height(relative(1.0)).text_color(p.ink_4).child(age));
+            rail = rail.child(div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).line_height(relative(1.0)).text_color(p.ink_4).child(age));
         }
         col.child(rail)
     }
@@ -1295,7 +1295,7 @@ impl RenderOnce for AssistantTurn {
                     div()
                         .mt(px(FOOTER_TOP))
                         .font_family(scale::FONT_MONO)
-                        .role_size(TextRole::Micro, cx)
+                        .role_size(TextRole::Caption, cx)
                         .line_height(relative(1.0))
                         .text_color(p.ink_4)
                         .child(self.footer.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(" · ")),

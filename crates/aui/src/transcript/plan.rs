@@ -8,14 +8,11 @@ use aui_tokens::{ActiveAui, AuiStyled};
 use gpui::{div, prelude::*, px, App, ElementId, IntoElement, SharedString, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
+use crate::transcript::card::{card_footer, card_shell};
 use crate::transcript::controls::{control, key_hints, ControlKind};
 use crate::transcript::{prose, ProseStyle};
 use crate::util::ClickHandler;
 
-/// `.plan .hd{padding:10px 12px;gap:8px;font-weight:600}` with a 14 px glyph.
-const HEAD_PAD_Y: f32 = 10.0;
-const HEAD_PAD_X: f32 = 12.0;
-const HEAD_GAP: f32 = 8.0;
 /// `.plan ol{padding:0 12px 10px 30px;font-size:12.5px;line-height:1.6}` —
 /// the 30 px left padding is the 12 px inset plus the marker column.
 const LIST_PAD_X: f32 = 12.0;
@@ -25,10 +22,6 @@ const MARKER_COL: f32 = 18.0;
 const MARKER_GAP: f32 = 7.0;
 const SECTION_GAP_TOP: f32 = 10.0;
 const SECTION_GAP_BOTTOM: f32 = 2.0;
-/// `.actions{gap:8px;padding:10px 12px}` and `.actions .hint{gap:5px;font-size:11px}`.
-const ACTIONS_PAD_Y: f32 = 8.0;
-const ACTIONS_PAD_X: f32 = 12.0;
-const ACTIONS_GAP: f32 = 8.0;
 
 /// The plan card. Build with [`plan_card`].
 #[derive(IntoElement)]
@@ -153,18 +146,13 @@ impl RenderOnce for PlanCard {
             );
         }
 
-        let mut card = crate::util::flat_block(v_flex().id(id.clone()).w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), &p, p.surface_2)
-            .overflow_hidden()
-            .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap(px(HEAD_GAP))
-                    .py(px(HEAD_PAD_Y))
-                    .px(px(HEAD_PAD_X))
-                    .child(div().flex_1().min_w(px(0.0)).truncate().ui(TextRole::Body, cx).semibold().text_color(p.ink).child("Proposed plan"))
-                    .child(div().flex_none().px(px(8.0)).py(px(2.0)).rounded(px(6.0)).bg(p.line).ui(TextRole::Caption, cx).text_color(p.fg_muted).child(state_tag(self.state))),
-            )
+        // The one card shape; a plan that waits on the person wears the
+        // warning edge until it is decided.
+        let waiting = self.state == PlanState::Proposed;
+        let mut card = card_shell(id.clone())
+            .attention(waiting.then_some(p.warning))
+            .title(div().w_full().truncate().semibold().child("Proposed plan"))
+            .meta(div().px(px(8.0)).py(px(2.0)).rounded(px(crate::transcript::card::CARD_WELL_RADIUS)).bg(p.line).child(state_tag(self.state)))
             .child(list);
 
         if self.state == PlanState::Proposed {
@@ -180,15 +168,8 @@ impl RenderOnce for PlanCard {
             if let Some(on_accept) = self.on_accept {
                 accept = accept.on_click(move |e, w, cx| on_accept(e, w, cx));
             }
-            card = card.child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap(px(ACTIONS_GAP))
-                    .py(px(ACTIONS_PAD_Y))
-                    .px(px(ACTIONS_PAD_X))
-                    .border_t_1()
-                    .border_color(p.line)
+            card = card.footer(
+                card_footer(&p)
                     .child(key_hints("⏎ accept · e edit · ⎋ reject", &p, cx))
                     .child(div().flex_1())
                     .child(reject)

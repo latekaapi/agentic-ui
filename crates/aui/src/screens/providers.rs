@@ -53,7 +53,7 @@ const CONNECT_W: f32 = 480.0;
 const INTRO_W: f32 = 440.0;
 /// The column's gap between masthead, rows and footer.
 const COLUMN_GAP: f32 = 8.0;
-const CAPTION_LH: f32 = 18.0;
+const CAPTION_LH: f32 = scale::LH_SNUG;
 /// The rows container and the card: radius 10.
 const PANEL_R: f32 = 10.0;
 /// The gap between a connect row's mark, text and action; its y padding
@@ -61,8 +61,7 @@ const PANEL_R: f32 = 10.0;
 const ROW_GAP: f32 = 12.0;
 /// The provider mark in rows and cards.
 const MARK: f32 = 24.0;
-/// The status dot and the gap after it.
-const DOT: f32 = 6.0;
+/// The gap after a status line's spinner.
 const DOT_GAP: f32 = 6.0;
 /// The checking spinner.
 const SPIN: f32 = 12.0;
@@ -80,7 +79,7 @@ const PICKER_R: f32 = 6.0;
 const PICKER_MARK: f32 = 16.0;
 /// The footer's "nothing ready" note wraps at this width.
 const NOTHING_W: f32 = 230.0;
-const NOTHING_LH: f32 = 17.0;
+const NOTHING_LH: f32 = scale::LH_NOTE;
 /// The card's top row padding and the Details block's.
 const CARD_PAD: f32 = 18.0;
 /// The Details row's padding, top and bottom alike.
@@ -145,9 +144,9 @@ impl ProviderHeadline {
         }
     }
 
-    /// The dot this state wears: ok when Connected, needs-action for Signed
-    /// out / Unverified, can't-check for Can't run, a spinner while
-    /// Checking, absent otherwise.
+    /// The tone this state's line takes: ok when Connected, needs-action
+    /// for Signed out / Unverified, can't-check for Can't run, the spinner
+    /// while Checking, absent otherwise.
     #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn tone(self) -> StatusTone {
         match self {
@@ -160,8 +159,9 @@ impl ProviderHeadline {
     }
 }
 
-/// The mark before a status line: a 6 px dot in one of four inks, or the
-/// 12 px spinner while something is in flight.
+/// A status line's tone. No dots (docs/95 3.2): a line that needs an action
+/// or failed is written in warning or danger; the 12 px spinner leads one
+/// while something is in flight; the rest is muted text alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatusTone {
     /// Connected: the success ink.
@@ -172,7 +172,7 @@ pub enum StatusTone {
     Off,
     /// Couldn't check: danger.
     Bad,
-    /// Checking, or waiting on a flow: the spinner instead of a dot.
+    /// Checking, or waiting on a flow: the spinner before the words.
     Busy,
 }
 
@@ -180,7 +180,7 @@ pub enum StatusTone {
 /// `"Not installed"`, `"Checking…"`). It never wraps; a long line ellipsizes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusLine {
-    /// The dot or spinner.
+    /// Its tone: the words' ink, or the spinner.
     pub tone: StatusTone,
     /// The line.
     pub text: SharedString,
@@ -224,29 +224,26 @@ impl StatusLine {
     }
 }
 
-/// The dot colour for a tone (the spinner draws its own).
+/// The words' ink for a tone: warning and danger say so in colour.
 fn tone_ink(tone: StatusTone, p: &Palette) -> gpui::Hsla {
     match tone {
-        StatusTone::Ok => p.success,
         StatusTone::Warn => p.warning,
         StatusTone::Bad => p.danger,
-        StatusTone::Off | StatusTone::Busy => p.ink_4,
+        StatusTone::Ok | StatusTone::Off | StatusTone::Busy => p.fg_muted,
     }
 }
 
-/// The status line: dot (or spinner) + 13.2/18 muted text, one line,
-/// ellipsized — never wrapped (the live check found "· Claude Max" wrapping).
+/// The status line: (the spinner while busy, then) 13.2/18 text in its
+/// tone's ink, one line, ellipsized — never wrapped (the live check found
+/// "· Claude Max" wrapping).
 fn status_line(id: ElementId, line: &StatusLine, p: &Palette, cx: &App) -> AnyElement {
-    let lead: AnyElement = match line.tone {
-        StatusTone::Busy => spinner(id).size(px(SPIN)).into_any_element(),
-        tone => div().flex_none().size(px(DOT)).rounded_full().bg(tone_ink(tone, p)).into_any_element(),
-    };
+    let lead = (line.tone == StatusTone::Busy).then(|| spinner(id).size(px(SPIN)));
     h_flex()
         .w_full()
         .min_w(px(0.0))
         .items_center()
         .gap(px(DOT_GAP))
-        .child(lead)
+        .children(lead)
         .child(
             div()
                 .flex_1()
@@ -254,7 +251,7 @@ fn status_line(id: ElementId, line: &StatusLine, p: &Palette, cx: &App) -> AnyEl
                 .truncate()
                 .role_size(TextRole::Caption, cx)
                 .line_height(px(CAPTION_LH))
-                .text_color(p.fg_muted)
+                .text_color(tone_ink(line.tone, p))
                 .child(line.text.clone()),
         )
         .into_any_element()
@@ -329,6 +326,11 @@ impl ProviderActionDef {
     /// An action in `style`.
     pub fn new(action: ProviderAction, label: impl Into<SharedString>, style: ActionStyle) -> Self {
         ProviderActionDef { action, label: label.into(), style, external: false }
+    }
+
+    /// What the button reports (a host drawing the action itself).
+    pub fn action(&self) -> ProviderAction {
+        self.action
     }
 
     /// "Sign in", primary.
@@ -461,7 +463,7 @@ fn assist_line(
         line = match run {
             AssistRun::Text(text) => line.child(div().child(text.clone())),
             AssistRun::Code(code) => line.child(
-                div().font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx).text_color(p.ink).child(code.clone()),
+                div().font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx).text_color(p.ink).child(code.clone()),
             ),
             AssistRun::Link(key, label) => {
                 let handler = on_link.clone();
@@ -552,7 +554,7 @@ pub struct ConnectRowData {
     pub action: Option<ProviderActionDef>,
     /// Whether the provider is Connected: it enables Continue, and with no
     /// action the row shows `✓ Connected`. Separate from the tone, because
-    /// an API-key login is Connected with a warning dot.
+    /// an API-key login is Connected with a warning line.
     pub connected: bool,
     /// The installed CLI's version, muted after the name; `None` when none
     /// is known.
@@ -865,7 +867,7 @@ fn default_picker(id: &ElementId, picker: DefaultPicker, p: &Palette, on_intent:
         .items_center()
         .gap(px(6.0))
         .whitespace_nowrap()
-        .role_size(TextRole::Caption, cx)
+        .role_size(TextRole::Body, cx)
         .line_height(px(CAPTION_LH))
         .text_color(p.fg_muted)
         .child("New sessions start in")
@@ -1203,7 +1205,7 @@ fn details_block(
             .truncate()
             .text_color(p.ink);
         let value = if row.mono {
-            value.font_family(scale::FONT_MONO).role_size(TextRole::Micro, cx)
+            value.font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx)
         } else {
             value
         };
@@ -1211,7 +1213,7 @@ fn details_block(
             h_flex()
                 .w_full()
                 .gap(px(KV_GAP_X))
-                .role_size(TextRole::Caption, cx)
+                .role_size(TextRole::Body, cx)
                 .line_height(px(CAPTION_LH))
                 .child(div().flex_none().w(px(KEY_W)).text_color(p.ink_4).child(row.key.clone()))
                 .child(value.child(row.value.clone())),
@@ -1275,7 +1277,7 @@ fn notice_text(runs: &[AssistRun], p: &Palette, cx: &App) -> AnyElement {
 // ------------------------------------------------------------ signed-out banner
 
 /// The one quiet banner above the composer when the session's provider is
-/// signed out (D5 B5): a warning dot, the line, and Sign in. Build with
+/// signed out (D5 B5): the line and Sign in (no dot, docs/95 3.2). Build with
 /// [`signed_out_banner`].
 #[derive(IntoElement)]
 pub struct SignedOutBanner {
@@ -1317,7 +1319,8 @@ impl RenderOnce for SignedOutBanner {
             btn = btn.on_click(move |_, w, cx| handler(w, cx));
         }
         // a banner above the composer — `surface-2`, radius 10,
-        // no border, 36 px, `t-body`; the warning dot says why it is there.
+        // no border, 36 px, `t-body`; the line and its action say why it is
+        // there.
         crate::util::flat_block(
             h_flex()
                 .id(self.id)
@@ -1332,7 +1335,6 @@ impl RenderOnce for SignedOutBanner {
             p.surface_2,
         )
             .role(gpui::Role::Status)
-            .child(div().flex_none().size(px(DOT)).rounded_full().bg(p.warning))
             .child(
                 div()
                     .flex_1()
@@ -1489,7 +1491,7 @@ impl RenderOnce for UsageCard {
         if let Some(plan) = self.plan {
             head = head.child(
                 div()
-                    .role_size(TextRole::Micro, cx)
+                    .role_size(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(plan),
             );
@@ -1510,7 +1512,7 @@ impl RenderOnce for UsageCard {
             let empty = self.note.unwrap_or_else(|| SharedString::from("Not reported yet"));
             card = card.child(
                 div()
-                    .role_size(TextRole::Micro, cx)
+                    .role_size(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(empty),
             );
@@ -1522,7 +1524,7 @@ impl RenderOnce for UsageCard {
                 v_flex().gap(px(2.0)).w_full().child(
                     h_flex().w_full().items_baseline().justify_between().gap(px(USAGE_GAP)).child(
                         div()
-                            .role_size(TextRole::Micro, cx)
+                            .role_size(TextRole::Caption, cx)
                             .text_color(p.fg_muted)
                             .child(window.label.clone()),
                     ).child(
@@ -1548,7 +1550,7 @@ impl RenderOnce for UsageCard {
                         ),
                 ).child(
                     div()
-                        .role_size(TextRole::Micro, cx)
+                        .role_size(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
                         .child(format!("resets in {}", window.resets_at_text)),
                 ),
@@ -1557,7 +1559,7 @@ impl RenderOnce for UsageCard {
         if let Some(as_of) = self.as_of {
             card = card.child(
                 div()
-                    .role_size(TextRole::Micro, cx)
+                    .role_size(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
                     .child(format!("as of {as_of}")),
             );

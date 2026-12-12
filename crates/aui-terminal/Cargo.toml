@@ -2,6 +2,7 @@
 name = "aui-terminal"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -16,14 +17,15 @@ default = []
 # blocks off the grid, so it brings `tui` with it.
 pty = ["dep:portable-pty", "dep:getrandom", "tui"]
 # The alacritty grid, its key encoder and its OSC 133 marks.
-tui = ["dep:alacritty_terminal"]
+tui = ["dep:alacritty_terminal", "dep:aui", "dep:aui-motion", "dep:aui-tokens", "dep:gpui-kit"]
 
 [dependencies]
 gpui.workspace = true
-gpui-kit.workspace = true
-aui.workspace = true
-aui-tokens.workspace = true
-aui-motion.workspace = true
+gpui-kit = { workspace = true, optional = true }
+# Only the grid draws aui controls (the jump button, block actions).
+aui = { workspace = true, optional = true }
+aui-tokens = { workspace = true, optional = true }
+aui-motion = { workspace = true, optional = true }
 
 # Only `channel::mpsc`: the reader thread wakes the UI-side notifier.
 futures = { version = "0.3", default-features = false, features = ["std"] }

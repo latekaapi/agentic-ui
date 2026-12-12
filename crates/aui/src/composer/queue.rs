@@ -112,7 +112,7 @@ impl RenderOnce for QueueRow {
             .bg(crate::util::raised_lit(&p, p.surface_2))
             .border_1()
             .border_color(p.line)
-            .ui(TextRole::Caption, cx)
+            .ui(TextRole::Body, cx)
             .text_color(p.ink)
             .child(
                 div()

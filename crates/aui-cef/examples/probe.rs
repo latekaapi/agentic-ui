@@ -103,25 +103,34 @@ fn main() {
                 },
             );
             let _ = aui_cef::take_blocked_commands();
+            // SAFETY: no arguments; it reads AppKit's window list on the main thread.
             let host_main = unsafe { aui_cef_main_window() };
             // ⌘K reaches the router.
+            // SAFETY: plain integers; the shim builds, posts and releases the event itself.
             unsafe { aui_cef_post_cmd_key(40, 1) };
             ex.timer(Duration::from_millis(120)).await;
+            // SAFETY: plain integers; the shim builds, posts and releases the event itself.
             unsafe { aui_cef_post_cmd_key(40, 0) };
             ex.timer(Duration::from_millis(1500)).await;
             pass("cmd-k delivered to the router", CMD_K_SEEN.load(Ordering::SeqCst));
             // ⌘C is not claimed: nothing delivered.
+            // SAFETY: plain integers; the shim builds, posts and releases the event itself.
             unsafe { aui_cef_post_cmd_key(8, 1) };
             ex.timer(Duration::from_millis(120)).await;
+            // SAFETY: plain integers; the shim builds, posts and releases the event itself.
             unsafe { aui_cef_post_cmd_key(8, 0) };
             ex.timer(Duration::from_millis(1500)).await;
             pass("cmd-c not delivered", !OTHER_SEEN.load(Ordering::SeqCst));
             // ⌘T opens no new top-level window and is recorded as blocked.
+            // SAFETY: no arguments; it reads AppKit's window list on the main thread.
             let before = unsafe { aui_cef_window_count() };
+            // SAFETY: plain integers; the shim builds, posts and releases the event itself.
             unsafe { aui_cef_post_cmd_key(17, 1) };
             ex.timer(Duration::from_millis(120)).await;
+            // SAFETY: plain integers; the shim builds, posts and releases the event itself.
             unsafe { aui_cef_post_cmd_key(17, 0) };
             ex.timer(Duration::from_millis(2000)).await;
+            // SAFETY: no arguments; it reads AppKit's window list on the main thread.
             let after = unsafe { aui_cef_window_count() };
             let blocked = aui_cef::take_blocked_commands();
             p(format!("window_count before={before} after={after}"));
@@ -132,12 +141,16 @@ fn main() {
             // that matters is the window count above.
             p(format!("cmd-t reached the command filter: {}", blocked.contains(&34014)));
             // The host window is still main while the page window is key.
+            // SAFETY: no arguments; it reads AppKit's window list on the main thread.
             let main_now = unsafe { aui_cef_main_window() };
+            // SAFETY: no arguments; it reads AppKit's window list on the main thread.
             let key_now = unsafe { aui_cef_key_window() };
             pass("main window still host", !host_main.is_null() && main_now == host_main);
             pass("page window key, host not main", !key_now.is_null() && key_now != host_main);
             // B1b-L2: the page window's `[cw class]` name and flagship behaviour.
             if !key_now.is_null() {
+                // SAFETY: `key_now` is a live window (checked non-null); the shim returns a
+                // static C string, never null.
                 let name = unsafe { std::ffi::CStr::from_ptr(aui_cef_window_class_name(key_now)) }
                     .to_string_lossy()
                     .into_owned();
@@ -145,25 +158,31 @@ fn main() {
             }
             pass(
                 "page canBecomeMainWindow NO",
+                // SAFETY: `key_now` is null or a live AppKit object, and the shim null-checks it.
                 !key_now.is_null() && unsafe { aui_cef_window_can_become_main(key_now) } == 0,
             );
             pass(
                 "host canBecomeMainWindow YES",
+                // SAFETY: `host_main` is null or a live AppKit object, and the shim null-checks it.
                 !host_main.is_null() && unsafe { aui_cef_window_can_become_main(host_main) } == 1,
             );
             // R1: the page window after placement is flat — no shadow, no
             // system corner rounding, in every focus state.
             if !key_now.is_null() {
+                // SAFETY: `key_now` is null or a live AppKit object, and the shim null-checks it.
                 let shadow = unsafe { aui_cef_window_has_shadow(key_now) };
+                // SAFETY: `key_now` is null or a live AppKit object, and the shim null-checks it.
                 let radius = unsafe { aui_cef_window_corner_radius(key_now) };
                 p(format!("page hasShadow={shadow} cornerRadius={radius}"));
             }
             pass(
                 "page hasShadow NO",
+                // SAFETY: `key_now` is null or a live AppKit object, and the shim null-checks it.
                 !key_now.is_null() && unsafe { aui_cef_window_has_shadow(key_now) } == 0,
             );
             pass(
                 "page _cornerRadius 0",
+                // SAFETY: `key_now` is null or a live AppKit object, and the shim null-checks it.
                 !key_now.is_null() && unsafe { aui_cef_window_corner_radius(key_now) } == 0.0,
             );
             backend.eval_with_result(1, "return document.title;");

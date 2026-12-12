@@ -8,7 +8,7 @@
 //! second frame, and the old element needed one before it drew any rows.
 
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels,
+    AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Pixels,
     Style, Window, px, relative, size,
 };
 
@@ -94,14 +94,6 @@ impl Reveal {
             progress: progress.clamp(0.0, 1.0),
             child,
         }
-    }
-}
-
-impl IntoElement for Reveal {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
     }
 }
 

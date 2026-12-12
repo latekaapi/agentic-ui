@@ -45,7 +45,7 @@ const POP_PAD: f32 = 10.0;
 /// `@keyframes in{from{opacity:0;transform:translateY(4px)}}`.
 const POP_RISE: f32 = 4.0;
 /// `.ctx .pop .r{height:20px}` — one name/value row of the breakdown.
-const POP_ROW_H: f32 = 20.0;
+const POP_ROW_H: f32 = scale::ROW_POP;
 /// `.ctx .pop .hd{padding-bottom:6px}`.
 const POP_HEAD_GAP: f32 = 6.0;
 
@@ -319,7 +319,7 @@ fn breakdown(
                 .ui(TextRole::Caption, cx)
                 .text_color(p.fg_muted)
                 .child(div().flex_1().child(name))
-                .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.fg_muted).child(value)),
+                .child(div().flex_none().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(value)),
         );
     }
     if let Some(handler) = on_compact {

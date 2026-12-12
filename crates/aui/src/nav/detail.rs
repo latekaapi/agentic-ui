@@ -423,7 +423,7 @@ impl RenderOnce for SessionDetail {
                         .w_full()
                         .min_w(px(0.0))
                         .truncate()
-                        .text_role(TextRole::Caption, cx)
+                        .text_role(TextRole::Body, cx)
                         .medium()
                         .text_color(reply_ink(data.status.as_ref(), p))
                         .child(SharedString::from(reply)),
@@ -455,7 +455,7 @@ impl RenderOnce for SessionDetail {
                     .px(px(scale::SP_3))
                     .child(div().flex_none().child(icon(glyph).color(p.warning)))
                     .child(
-                        div().flex_1().min_w(px(0.0)).text_role(TextRole::Caption, cx).text_color(p.ink).child(
+                        div().flex_1().min_w(px(0.0)).text_role(TextRole::Body, cx).text_color(p.ink).child(
                             StyledText::new(text).with_highlights([(0..label.len(), highlight)]),
                         ),
                     )),

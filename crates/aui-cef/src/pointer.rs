@@ -23,7 +23,7 @@ thread_local! {
 /// inside AppKit's event monitor: queue the point, touch no UI there.
 pub fn set_pointer_router(deliver: impl Fn(f64, f64) + 'static) {
     ROUTER.with(|slot| *slot.borrow_mut() = Some(Rc::new(deliver)));
-    // Safety: a plain function pointer the shim calls on the main thread.
+    // SAFETY: a plain function pointer the shim calls on the main thread.
     unsafe { aui_cef_set_pointer_router(Some(route_pointer)) };
 }
 

@@ -78,8 +78,9 @@ pub(crate) enum ButtonVariant {
     Danger,
 }
 
-/// The heights: md 32 labelled / 28 square (padding 12, `t-body`), sm 24
-/// (9, 12 px), xs 20 (7, 11 px), row 28 (9, 12 px).
+/// The heights: md 32 labelled / 28 square (padding 12), sm 24 (padding 9),
+/// xs 20 (7), row 28 (9). Labels are `t-body` in md, sm and row, and
+/// `t-caption` in xs (harness docs/95 2.2: a label is read, not glanced at).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ButtonSize {
     /// 32 px labelled (`btn-h`), 28 px square (`btn-h-dense`).
@@ -89,7 +90,7 @@ pub enum ButtonSize {
     Sm,
     /// 20 px.
     Xs,
-    /// 28 px with Caption text: the one action at the end of a list row or
+    /// 28 px with Body text: the one action at the end of a list row or
     /// card (D5 providers).
     Row,
 }
@@ -118,8 +119,8 @@ impl ButtonSize {
     fn text_role(self) -> TextRole {
         match self {
             ButtonSize::Md => TextRole::Body,
-            ButtonSize::Sm | ButtonSize::Row => TextRole::Caption,
-            ButtonSize::Xs => TextRole::Micro,
+            ButtonSize::Sm | ButtonSize::Row => TextRole::Body,
+            ButtonSize::Xs => TextRole::Caption,
         }
     }
 

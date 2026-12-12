@@ -173,7 +173,7 @@ impl RenderOnce for CatalogRow {
                 .aria_label(label)
                 .flex_none()
                 .cursor_pointer()
-                .text_role(TextRole::Micro, cx)
+                .text_role(TextRole::Caption, cx)
                 .underline()
                 .paint_states(StatePaint::new().tint(false).ink(p.ink_4, p.ink), &p)
                 .on_click(move |_, w, cx| handler(skill.clone(), w, cx))
@@ -193,7 +193,7 @@ impl RenderOnce for CatalogRow {
                     .gap(px(scale::SP_1))
                     .child(h_flex().gap(px(scale::SP_2)).items_center().child(div().text_role(TextRole::Body, cx).text_color(p.ink).child(m.name.clone())).child(div().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(m.place.clone())).children(remove))
                     .when(!m.description.is_empty(), |d| d.child(div().truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(m.description.clone())))
-                    .children(not_seen_reasons(&m.providers).into_iter().map(|reason| div().text_role(TextRole::Micro, cx).text_color(p.ink_4).child(reason))),
+                    .children(not_seen_reasons(&m.providers).into_iter().map(|reason| div().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(reason))),
             )
             .child(reach)
     }

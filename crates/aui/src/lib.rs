@@ -13,6 +13,7 @@
 //! | [`nav`] | 20–23 sidebar rows, groupings and the list model |
 //! | [`transcript`] | 30–38 turns, thinking, activity, tool cards, approval, question/plan/todo, code/diff, summary/error/status |
 //! | [`composer`] | 40–42 composer, slash/mention menus, attachments |
+//! | [`picker`] | the one stateful picker every list-to-pick-from runs on |
 //! | [`workbench`] | the right pane: terminal dock, changes, files, pages, notes |
 //! | [`screens`] | full-window screens: sign-in |
 //! | [`skills`] | skills page: rows, sections, cost meter, detail, import |
@@ -44,6 +45,7 @@ pub mod interact;
 pub mod keys;
 pub mod nav;
 pub mod overlay;
+pub mod picker;
 pub mod screens;
 pub mod shell;
 pub mod skills;

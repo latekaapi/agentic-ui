@@ -381,7 +381,7 @@ impl RenderOnce for PushedRow {
             .whitespace_nowrap()
             .text_ellipsis()
             .when(!has_back, |d| d.pl(px(TAB_PAD_X - PUSHED_PAD)))
-            .text_role(TextRole::Caption, cx)
+            .text_role(TextRole::Body, cx)
             .text_color(p.fg_muted)
             .child(self.title);
         pane_subheader(cx)
@@ -461,7 +461,7 @@ impl RenderOnce for StateBlock {
             .child(tile)
             .child(div().role_size(TextRole::Body, cx).font_weight(FontWeight::SEMIBOLD).text_color(p.fg).text_center().child(self.title));
         if let Some(line) = self.line {
-            col = col.child(div().max_w(px(260.0)).role_size(TextRole::Body, cx).line_height(px(18.0)).text_color(p.fg_muted).text_center().child(line));
+            col = col.child(div().max_w(px(260.0)).role_size(TextRole::Body, cx).line_height(px(scale::LH_SNUG)).text_color(p.fg_muted).text_center().child(line));
         }
         if let Some(action) = self.action {
             col = col.child(div().mt(px(8.0)).child(action));
