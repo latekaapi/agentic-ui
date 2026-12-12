@@ -1,6 +1,6 @@
 //! `aui-terminal` — the backends behind the app's terminal panes.
 //!
-//! [`aui::workbench`] draws the terminal dock's chrome but does no I/O. This
+//! `aui::workbench` draws the terminal dock's chrome but does no I/O. This
 //! crate supplies the bytes and the grid that draws them:
 //!
 //! | module | what it does |
