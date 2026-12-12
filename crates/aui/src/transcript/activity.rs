@@ -156,7 +156,14 @@ impl RenderOnce for ActivityGroup {
                     h_flex()
                         .flex_1()
                         .min_w(px(0.0))
-                        .child(div().medium().mr(px(VERB_GAP)).whitespace_nowrap().child(step.verb.clone()))
+                        // A narrated step is all verb and no target: then the
+                        // verb is the line that truncates, never cut at the
+                        // card edge (Browse Ask card, checkpoint C review).
+                        .child(if step.target.is_empty() {
+                            div().medium().min_w(px(0.0)).truncate().child(step.verb.clone())
+                        } else {
+                            div().medium().mr(px(VERB_GAP)).whitespace_nowrap().child(step.verb.clone())
+                        })
                         .child(div().min_w(px(0.0)).truncate().mono(TextRole::Caption, cx).text_color(p.fg_muted).child(one_line(&step.target))),
                 );
             if let Some(result) = &step.result {
