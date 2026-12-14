@@ -187,7 +187,7 @@ impl RenderOnce for GoalPill {
                         .w_full()
                         .items_center()
                         .gap(px(scale::SP_2))
-                        .child(line.flex_1().min_w(px(0.0)))
+                        .child(line.flex_1().min_w_0())
                         .child(preview()),
                 )
             } else {
