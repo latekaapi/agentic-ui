@@ -354,3 +354,26 @@ fn pending_approval_names_the_command_and_working_folder_once(cx: &mut TestAppCo
         assert!(labels.iter().any(|label| label == action), "missing {action} in {labels:?}");
     }
 }
+
+#[gpui::test]
+fn preview_status_is_named_for_each_feature_only_when_requested(cx: &mut TestAppContext) {
+    use aui::transcript::{goal_offer, goal_pill, workers_block, GoalPillModel, GoalPillState};
+    init(cx);
+    let labels = drawn_labels(cx, |_, _| {
+        let model = GoalPillModel {
+            condition: "Check the parser".into(), state: GoalPillState::Running,
+            elapsed: "1m".into(), turns: 1, tokens: "200".into(),
+            check: None, workers: None, criteria: Vec::new(),
+        };
+        div()
+            .child(workers_block("released", Vec::new(), false))
+            .child(workers_block("early", Vec::new(), false).preview())
+            .child(goal_pill("goal", model).preview())
+            .child(goal_offer("offer", "the tests pass").preview())
+            .child(aui::data::preview_tag("agents", "Add agent"))
+            .into_any_element()
+    });
+    for name in ["Workers, Preview", "Goal, Preview", "Goal offer, Preview", "Add agent, Preview"] {
+        assert_eq!(labels.iter().filter(|label| *label == name).count(), 1, "{labels:?}");
+    }
+}

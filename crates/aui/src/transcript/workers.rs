@@ -116,6 +116,7 @@ type Handler = Rc<dyn Fn(WorkersAction, &mut Window, &mut App)>;
 pub struct WorkersBlock {
     id: ElementId,
     rows: Vec<WorkerRow>,
+    preview: bool,
     open: bool,
     cost: Option<SharedString>,
     on_action: Option<Handler>,
@@ -124,10 +125,16 @@ pub struct WorkersBlock {
 /// The block over `rows`; `open` false folds it to its one header line
 /// (what it does by itself once every worker has settled).
 pub fn workers_block(id: impl Into<ElementId>, rows: Vec<WorkerRow>, open: bool) -> WorkersBlock {
-    WorkersBlock { id: id.into(), rows, open, cost: None, on_action: None }
+    WorkersBlock { id: id.into(), preview: false, rows, open, cost: None, on_action: None }
 }
 
 impl WorkersBlock {
+    /// Mark the feature as a preview when the host offers it on that basis.
+    pub fn preview(mut self) -> Self {
+        self.preview = true;
+        self
+    }
+
     /// What the workers spent together, as words (`1.2M tokens · $3.40`):
     /// after the header's count of states, folded or open.
     pub fn cost(mut self, words: impl Into<SharedString>) -> Self {
@@ -223,6 +230,7 @@ impl RenderOnce for WorkersBlock {
         let handler = self.on_action.clone();
         transcript_card(self.id.clone(), self.open)
             .header(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child(if count == 1 { "1 worker".to_string() } else { format!("{count} workers") }))
+            .children_header(self.preview.then(|| crate::data::preview_tag((self.id.clone(), "preview"), "Workers")))
             .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(match self.cost {
                 Some(cost) => format!("{headline} \u{b7} {cost}"),
                 None => headline,
