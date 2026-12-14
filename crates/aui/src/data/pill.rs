@@ -60,6 +60,13 @@ pub(crate) fn pill(label: impl Into<SharedString>) -> Pill {
     Pill { label: label.into(), variant: PillVariant::Quiet, leading: None, height: None, padding_x: None }
 }
 
+/// A quiet Preview tag named for the feature it describes.
+pub fn preview_tag(id: impl Into<gpui::ElementId>, feature: &'static str) -> impl IntoElement {
+    let label = format!("{feature}, Preview");
+    super::record_ax_label(&label);
+    div().id(id).flex_none().role(gpui::Role::Label).aria_label(label).child(pill("Preview"))
+}
+
 impl Pill {
     /// Sets the status variant.
     pub(crate) fn variant(mut self, variant: PillVariant) -> Self {

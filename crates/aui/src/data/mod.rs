@@ -48,7 +48,7 @@ pub use glyph::{spinner, Glyph, Spinner};
 pub(crate) use glyph::{glyph_err, glyph_ok};
 pub use kbd::{kbd, Kbd};
 pub use link::{link, LinkStyle};
-pub use pill::Pill;
+pub use pill::{preview_tag, Pill};
 pub(crate) use pill::{pill, PillVariant};
 pub use secret_field::{secret_field, SecretField};
 pub use tag::Tag;
