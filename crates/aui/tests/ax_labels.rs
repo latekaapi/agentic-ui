@@ -337,3 +337,20 @@ fn every_transcript_control_has_an_accessibility_label(cx: &mut TestAppContext) 
         assert!(labels.iter().any(|l| l == want), "missing label {want:?}; got {labels:?}");
     }
 }
+
+#[gpui::test]
+fn pending_approval_names_the_command_and_working_folder_once(cx: &mut TestAppContext) {
+    init(cx);
+    let labels = drawn_labels(cx, |_, _| {
+        approval_card("run-tests", "shell", "cargo test --workspace", ApprovalState::Pending)
+            .title("Run this command?")
+            .cwd("/work/acme-web/")
+            .on_decide(|_, _, _| {})
+            .into_any_element()
+    });
+    let name = "Run this command?: cargo test --workspace in acme-web";
+    assert_eq!(labels.iter().filter(|label| *label == name).count(), 1, "expected {name:?} in {labels:?}");
+    for action in ["Allow once", "Deny"] {
+        assert!(labels.iter().any(|label| label == action), "missing {action} in {labels:?}");
+    }
+}
