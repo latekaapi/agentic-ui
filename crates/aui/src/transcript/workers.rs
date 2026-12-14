@@ -323,9 +323,12 @@ pub fn criteria_card(id: impl Into<ElementId>, tasks: Vec<CriteriaTask>) -> Crit
     CriteriaCard { id: id.into(), tasks }
 }
 
-/// `4 of 5 criteria met`.
+/// Show how many were met once there is a verdict. An unchecked set has no score.
 pub(crate) fn criteria_headline(tasks: &[CriteriaTask]) -> String {
     let all: Vec<&CriterionLine> = tasks.iter().flat_map(|t| t.lines.iter()).collect();
+    if !all.is_empty() && all.iter().all(|line| matches!(line.state, CriterionState::NotProven | CriterionState::YourCall)) {
+        return format!("{} not checked", all.len());
+    }
     let met = all.iter().filter(|l| l.state == CriterionState::Met).count();
     format!("{met} of {} criteria met", all.len())
 }
@@ -373,6 +376,22 @@ mod tests {
 
     fn row(state: WorkerState) -> WorkerRow {
         WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, elapsed: "1m".into(), tasks: Vec::new() }
+    }
+
+    #[test]
+    fn unchecked_criteria_are_not_four_failed_checks() {
+        let line = |state| CriterionLine { text: "Test coverage".into(), state, by: "no check ran".into() };
+        let mut tasks = [CriteriaTask {
+            title: "Review".into(), provider: "Local".into(),
+            lines: (0..4).map(|_| line(CriterionState::NotProven)).collect(),
+        }];
+        assert_eq!(criteria_headline(&tasks), "4 not checked");
+        tasks[0].lines[1] = line(CriterionState::YourCall);
+        assert_eq!(criteria_headline(&tasks), "4 not checked");
+        tasks[0].lines[0] = line(CriterionState::NotMet);
+        assert_eq!(criteria_headline(&tasks), "0 of 4 criteria met");
+        tasks[0].lines[2] = line(CriterionState::Met);
+        assert_eq!(criteria_headline(&tasks), "1 of 4 criteria met");
     }
 
     #[test]
