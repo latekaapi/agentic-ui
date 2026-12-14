@@ -62,6 +62,12 @@ pub struct ElementInfo {
 /// on every click without a copy anyone notices.
 pub const OUTER_HTML_LIMIT: usize = 2048;
 
+/// The longest complete UTF-8 prefix within the byte budget. The annotator's
+/// JavaScript limit counts UTF-16 code units, so check bytes again on receipt.
+pub fn clip_utf8(text: &str, max_bytes: usize) -> &str {
+    &text[..text.floor_char_boundary(max_bytes)]
+}
+
 impl ElementInfo {
     /// The outline's label: `p · 392 × 34`.
     #[expect(dead_code)]

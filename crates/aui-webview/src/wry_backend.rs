@@ -51,7 +51,7 @@ use serde::Deserialize;
 use wry::dpi::{LogicalPosition, LogicalSize};
 use wry::{PageLoadEvent, Rect, WebView, WebViewBuilder, WebViewExtMacOS};
 
-use crate::backend::{ElementInfo, WebBackend, WebEvent, OUTER_HTML_LIMIT};
+use crate::backend::{clip_utf8, ElementInfo, WebBackend, WebEvent, OUTER_HTML_LIMIT};
 
 /// The annotator bridge, injected into every document before it runs.
 ///
@@ -393,7 +393,7 @@ fn on_ipc(shared: &Arc<Shared>, body: &str) {
     let mut elements = locked(&shared.elements);
     let index = elements.len() + 1;
     let mut outer_html = hit.outer_html;
-    outer_html.truncate(OUTER_HTML_LIMIT.min(outer_html.len()));
+    outer_html.truncate(clip_utf8(&outer_html, OUTER_HTML_LIMIT).len());
     elements.insert(
         index,
         ElementInfo {
@@ -681,6 +681,30 @@ mod tests {
         let indices: Vec<usize> = locked(&shared.elements).keys().copied().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
         assert_eq!(indices, vec![1, 2]);
         assert_eq!(locked(&shared.elements)[&2].selector, "p");
+    }
+
+    fn check_excerpt(html: String, bytes: usize) {
+        let shared = Arc::new(Shared::default());
+        on_ipc(&shared, &message("div", &html));
+        let elements = locked(&shared.elements);
+        let clipped = &elements[&1].outer_html;
+        assert!(clipped.len() <= OUTER_HTML_LIMIT);
+        assert_eq!(clipped.as_str(), &html[..bytes]);
+    }
+
+    #[test]
+    fn annotation_utf8_lands_on_a_boundary() {
+        check_excerpt("é".repeat(1500), 2048);
+    }
+
+    #[test]
+    fn annotation_utf8_rounds_down_inside_a_han_character() {
+        check_excerpt("漢".repeat(1000), 2046);
+    }
+
+    #[test]
+    fn annotation_utf8_omits_a_partial_emoji() {
+        check_excerpt(format!("{}🦀", "a".repeat(2047)), 2047);
     }
 
     #[test]
