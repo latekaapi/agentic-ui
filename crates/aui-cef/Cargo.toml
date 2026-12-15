@@ -16,8 +16,8 @@ categories = ["gui"]
 
 [dependencies]
 # Pinned exactly: the bundled framework, the C API headers and these
-# bindings must be the same CEF build (154.0.33, Chromium 154.0.8037.94).
-cef = { version = "=154.4.0", default-features = false, features = ["sandbox"] }
+# bindings must be the same CEF build (158.0.7, Chromium 158.0.8127.108).
+cef = { version = "=158.1.1", default-features = false, features = ["sandbox"] }
 aui-webview = { path = "../aui-webview", features = ["wry"] }
 aui = { path = "../aui" }
 gpui = { package = "gpui-pre", version = "=0.3.15" }

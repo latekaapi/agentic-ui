@@ -403,7 +403,7 @@ fn code_link_target(code: &str) -> Option<LinkTarget> {
     (rooted || is_path_token(code)).then(|| LinkTarget::Path(code.to_string()))
 }
 
-/// Whether a code span that is not a link by itself ([`code_link_target`])
+/// Whether a code span without an explicit link target
 /// names a file the host may own: a bare `name.ext` with a known extension,
 /// or a path with spaces in it (`docs/My Notes.md`). The library never
 /// decides that such a file exists — a host's [`CodeLinkProbe`] does, and

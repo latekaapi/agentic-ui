@@ -442,7 +442,21 @@ impl RenderOnce for ApprovalCard {
                     .when(!subtitle.is_empty(), |d| d.child(div().w_full().ui(TextRole::Caption, cx).text_color(p.fg_muted).child(subtitle))),
             );
 
-        let mut card = crate::transcript::card::card_frame((id.clone(), "card"), Some(p.warning), &p).relative().top(style.offset_y).opacity(style.opacity).child(header);
+        // Give the decision its subject before the screen reader reaches the individual choices.
+        let mut label = format!("{}: {}", self.title, self.command);
+        if !self.cwd.is_empty() {
+            let folder = std::path::Path::new(self.cwd.as_ref()).file_name().and_then(|name| name.to_str()).unwrap_or(&self.cwd);
+            label.push_str(" in ");
+            label.push_str(folder);
+        }
+        crate::data::record_ax_label(&label);
+        let mut card = crate::transcript::card::card_frame((id.clone(), "card"), Some(p.warning), &p)
+            .role(gpui::Role::Group)
+            .aria_label(label)
+            .relative()
+            .top(style.offset_y)
+            .opacity(style.opacity)
+            .child(header);
 
         // The subject on the Well: a command or a file path in mono, anything
         // else in the UI face.

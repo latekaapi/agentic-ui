@@ -127,8 +127,8 @@ pub(crate) type SelectionHandler = Rc<dyn Fn(Option<TextSelection>, &mut Window,
 /// mapping drags use, so they sit on char boundaries of the text the cell
 /// painted; but a span can be shown over another text than the one that
 /// produced it (the source edited mid-drag, or a sibling view whose cells
-/// share the keys), so render and copy both snap it to whole chars through
-/// [`clamp_range`] instead of trusting it.
+/// share the keys), so render and copy both clamp offsets to whole
+/// characters in the current text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelectionEndpoint {
     /// The cell holding this end of the span.
