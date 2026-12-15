@@ -605,7 +605,7 @@ impl PtyConfig {
         Self { shell: shell.into(), cwd: cwd.into(), env: Vec::new(), nonce: generate_nonce(), user_rc: true }
     }
 
-    /// A config for the user's login shell (see [`login_shell`]) in `cwd`.
+    /// A config that starts the user's login shell in `cwd`.
     pub fn login(cwd: impl Into<PathBuf>) -> Self {
         Self::new(Self::default_shell(), cwd)
     }
@@ -725,8 +725,7 @@ impl Pty {
     /// session, so a host can ask which process group holds the terminal's
     /// foreground (the command running at the prompt) and end that group
     /// alone. Read it before handing the `Pty` to a `TerminalSession`, which
-    /// owns it from then on. `None` before a spawn and after
-    /// [`shutdown`](Self::shutdown).
+    /// owns it from then on. Returns `None` before spawn and after shutdown.
     pub fn child_pid(&self) -> Option<u32> {
         self.child.as_ref().and_then(|child| child.process_id())
     }
