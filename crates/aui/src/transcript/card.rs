@@ -149,6 +149,7 @@ pub(crate) struct TranscriptCard {
     open: bool,
     header: Vec<AnyElement>,
     body: Option<AnyElement>,
+    unmount_when_closed: bool,
     chevron: bool,
     hover_tint: bool,
     header_height: Option<gpui::Pixels>,
@@ -161,7 +162,7 @@ pub(crate) struct TranscriptCard {
 /// An empty card; add header parts with [`TranscriptCard::header`] and a body
 /// with [`TranscriptCard::body`].
 pub(crate) fn transcript_card(id: impl Into<ElementId>, open: bool) -> TranscriptCard {
-    TranscriptCard { id: id.into(), open, header: Vec::new(), body: None, chevron: true, hover_tint: true, header_height: None, body_border: true, attention: None, flat: false, on_toggle: None }
+    TranscriptCard { id: id.into(), open, header: Vec::new(), body: None, unmount_when_closed: false, chevron: true, hover_tint: true, header_height: None, body_border: true, attention: None, flat: false, on_toggle: None }
 }
 
 impl TranscriptCard {
@@ -182,6 +183,13 @@ impl TranscriptCard {
     /// The body, drawn behind a 1 px top border and collapsed when closed.
     pub(crate) fn body(mut self, el: impl IntoElement) -> Self {
         self.body = Some(el.into_any_element());
+        self
+    }
+
+    /// Drop the body after the exit animation so its actions also leave
+    /// the accessibility tree. Other cards keep their child state by default.
+    pub(crate) fn unmount_when_closed(mut self) -> Self {
+        self.unmount_when_closed = true;
         self
     }
 
@@ -249,7 +257,8 @@ impl RenderOnce for TranscriptCard {
             Some(body) => {
                 let body = div().w_full().opacity(fade).when(self.body_border, |d| d.border_t_1().border_color(p.line)).child(body).into_any_element();
                 let (reveal, progress) = collapse_fluid((id.clone(), "body"), self.open, body, window, cx);
-                (Some(reveal), progress)
+                let mounted = !self.unmount_when_closed || self.open || progress > 0.0;
+                (mounted.then_some(reveal), progress)
             }
             None => (None, if self.open { 1.0 } else { 0.0 }),
         };
