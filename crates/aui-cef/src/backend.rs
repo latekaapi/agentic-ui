@@ -543,7 +543,7 @@ fn release_first_navigation(page: &Page) {
 }
 
 thread_local! {
-    /// Every page this process opened, for [`close_all`] at quit.
+    /// Pages to close at quit. The pump drops expired and closed entries.
     static OPEN: RefCell<Vec<Weak<Mutex<Shared>>>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -555,9 +555,13 @@ pub(crate) fn close_all() {
     }
 }
 
-/// Pages not yet reported closed.
+/// Count and keep only pages not yet reported closed. The pump already
+/// visits every page here, including after the last tab goes away.
 pub(crate) fn open_count() -> usize {
-    OPEN.with(|open| open.borrow().iter().filter_map(Weak::upgrade).filter(|s| !locked(s).closed).count())
+    OPEN.with_borrow_mut(|pages| {
+        pages.retain(|entry| entry.upgrade().is_some_and(|page| !locked(&page).closed));
+        pages.len()
+    })
 }
 
 fn close(page: &Page) {
@@ -3275,6 +3279,32 @@ impl WebBackend for CefBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pumping_keeps_only_live_pages_after_a_thousand_closes() {
+        let open = || {
+            let page = Arc::new(Mutex::new(Shared::default()));
+            OPEN.with_borrow_mut(|pages| pages.push(Arc::downgrade(&page)));
+            page
+        };
+        let first = open();
+        for _ in 0..999 {
+            let page = open();
+            locked(&page).closed = true;
+        }
+        // A tab can keep a page handle past the close callback.
+        let closed = open();
+        locked(&closed).closed = true;
+        let last = open();
+        let live = open_count();
+        assert_eq!(live, 2);
+        assert_eq!(OPEN.with_borrow(Vec::len), live, "the pump must forget closed and expired pages");
+        drop(first);
+        assert_eq!(open_count(), 1);
+        drop(last);
+        assert_eq!(open_count(), 0);
+        assert_eq!(OPEN.with_borrow(Vec::len), 0);
+    }
 
     #[test]
     fn a_page_no_pane_laid_out_has_room_and_stays_hidden() {
