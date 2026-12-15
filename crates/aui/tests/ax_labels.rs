@@ -377,3 +377,27 @@ fn preview_status_is_named_for_each_feature_only_when_requested(cx: &mut TestApp
         assert_eq!(labels.iter().filter(|label| *label == name).count(), 1, "{labels:?}");
     }
 }
+
+#[gpui::test]
+fn folded_workers_expose_only_their_toggle_until_open(cx: &mut TestAppContext) {
+    use aui::transcript::{workers_block, WorkerRow, WorkerState};
+    init(cx);
+    let mut labels = |open| drawn_labels(cx, move |_, _| {
+        let row = WorkerRow {
+            id: "worker-1".into(),
+            title: "Review coverage".into(),
+            provider: "Echo".into(),
+            state: WorkerState::Passed,
+            elapsed: "1m".into(),
+            tasks: Vec::new(),
+        };
+        workers_block("jobs", vec![row], open).on_action(|_, _, _| {}).into_any_element()
+    });
+    let action = "Open Review coverage beside this session";
+    let closed = labels(false);
+    assert!(closed.iter().any(|s| s == "Expand section"), "{closed:?}");
+    assert!(!closed.iter().any(|s| s == action), "hidden action in folded block: {closed:?}");
+    let open = labels(true);
+    assert!(open.iter().any(|s| s == "Collapse section"), "{open:?}");
+    assert_eq!(open.iter().filter(|s| *s == action).count(), 1, "{open:?}");
+}

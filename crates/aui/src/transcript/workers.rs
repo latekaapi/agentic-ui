@@ -199,7 +199,6 @@ impl RenderOnce for WorkersBlock {
         let mut body = v_flex().w_full();
         for (i, row) in self.rows.iter().enumerate() {
             let open_label: SharedString = format!("Open {} beside this session", row.title).into();
-            record_ax_label(&open_label);
             let handler = self.on_action.clone();
             let id = row.id.clone();
             let open = icon_button(ElementId::from((self.id.clone(), SharedString::from(format!("open-{i}")))), IconName::External)
@@ -236,6 +235,7 @@ impl RenderOnce for WorkersBlock {
                 None => headline,
             }))
             .body(body)
+            .unmount_when_closed()
             .on_toggle(move |_, w, cx| {
                 if let Some(h) = handler.as_ref() {
                     h(WorkersAction::Toggle, w, cx);
