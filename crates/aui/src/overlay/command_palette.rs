@@ -99,7 +99,7 @@ pub enum PaletteIcon {
     /// A line icon from the sprite (fg-muted, ink when the row is highlighted).
     Glyph(IconName),
     /// A 7 px status mark: the warning dot (needs you), the spinner
-    /// (running), else an empty slot ([`status_dot`]).
+    /// (running), or an empty slot for all other states.
     Dot(AgentState),
     /// A 14 px project mark in the project's label colour.
     Mark {

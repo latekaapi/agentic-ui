@@ -69,8 +69,8 @@ pub enum MarkKind {
     PromptEnd,
     /// `OSC 133 ; C` — pre-exec: the command is running, its output follows.
     OutputStart,
-    /// `OSC 133 ; D ; <exit>` — the command finished; [`Mark::exit`]
-    /// carries the status.
+    /// `OSC 133 ; D ; <exit>` marks the end of a command. [`Block::exit`]
+    /// holds the exit status.
     CommandDone,
 }
 
@@ -148,13 +148,11 @@ pub struct Block {
     /// Exit status; `None` while the block is still running.
     pub exit: Option<i32>,
     /// The block's command text. Our own shell integration carries it as a
-    /// payload on the `C` marker (see [`Mark::command`]), which is exact:
-    /// the shell hands us the command line, so no screen geometry is
-    /// involved. Only when the payload is absent (an OSC 133 emitter that is
-    /// not ours) is the text read off the grid between `B` and `C` instead —
-    /// and that scrape includes the prompt's own text, because the grid does
-    /// not record where the prompt ends and the echo begins, so the split is
-    /// approximate.
+    /// payload on the `C` marker. This gives us the exact command line from
+    /// the shell without relying on screen geometry. If the payload is
+    /// absent, we read the grid between `B` and `C`. That text can include
+    /// the prompt because the grid doesn't mark where the prompt ends
+    /// and the echoed command begins.
     pub command: String,
     /// When the command started (the `C` mark). Not when its prompt appeared:
     /// the time a prompt stood waiting is not the command's.

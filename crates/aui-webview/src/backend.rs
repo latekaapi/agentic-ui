@@ -433,7 +433,7 @@ pub enum BackendFeature {
     Find,
     /// [`WebBackend::set_zoom`].
     Zoom,
-    /// [`WebBackend::show_devtools`].
+    /// [`WebBackend::toggle_devtools`].
     DevTools,
     /// [`WebBackend::stop`].
     Stop,
