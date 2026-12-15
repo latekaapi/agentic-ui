@@ -308,12 +308,9 @@ struct MarkState {
 
 /// A terminal session: one emulator fed by one backend.
 ///
-/// The host holds this in a `gpui::Entity`. Output arrives on a reader
-/// thread ([`start`](Self::start)); the entity's poll timer
-/// ([`ensure_polling`](Self::ensure_polling)) turns however much arrived
-/// between frames into exactly one coalesced `cx.notify()` per frame. Tests
-/// drive the same path synchronously with [`pump`](Self::pump) and never
-/// start the thread.
+/// The host holds this in a `gpui::Entity`. A reader thread collects output
+/// and a timer coalesces it into one `cx.notify()` per frame. Tests use
+/// [`pump`](Self::pump) to read synchronously without the thread.
 ///
 /// Every method takes `&self`: the locks inside make sharing cheap, and the
 /// element's event closures only ever hold a cloneable reference.
@@ -369,9 +366,9 @@ struct CellMetrics {
 }
 
 impl TerminalSession {
-    /// A session on `backend` at `cols` × `rows` cells. The backend is not
-    /// spawned: call [`spawn_shell`](Self::spawn_shell) or hand it a backend
-    /// that is already running (like [`FakePty`](crate::fake::FakePty)).
+    /// Creates a session with `cols` × `rows` cells. This constructor does
+    /// not start a shell. Supply a running backend when using the session
+    /// outside the library.
     pub fn new(backend: Box<dyn TerminalBackend + Send>, cols: u16, rows: u16) -> Self {
         let (tx, rx) = mpsc::channel();
         let shared = Arc::new(Shared::default());
@@ -410,10 +407,9 @@ impl TerminalSession {
         }
     }
 
-    /// Pins the session nonce, as a builder: every OSC 133 marker the shell
-    /// emits must carry `k=<nonce>` (see [`MarkScanner`]). Prefer this over
-    /// [`set_nonce`](Self::set_nonce) when the nonce is known up front —
-    /// for example `Pty::nonce` right after spawning.
+    /// Sets the nonce required on each OSC 133 marker from the shell.
+    /// Use `PtyConfig::nonce` from the spawn configuration before the session
+    /// starts reading markers. The scanner checks each marker for `k=<nonce>`.
     pub fn with_nonce(self, nonce: &str) -> Self {
         self.set_nonce(nonce);
         self
@@ -500,8 +496,7 @@ impl TerminalSession {
 
     /// Drives one backend poll synchronously: the same cycle the reader
     /// thread runs. Returns `true` when output arrived. Tests use this
-    /// instead of [`start`](Self::start); hosts with a running thread must
-    /// not call it.
+    /// instead of a reader thread. Hosts with a running reader must never call it.
     pub fn pump(&self) -> bool {
         let had_output =
             cycle(&self.inner, &self.backend, &self.side_rx, &self.shared, &self.mark_state);
@@ -2237,10 +2232,9 @@ type IntentHandler = Rc<dyn Fn(TerminalGridIntent, &mut gpui::Window, &mut gpui:
 /// hollow when unfocused, blinking unless the program asked for steady), and
 /// the overlay:
 /// per-block chrome (status glyph, exit code and duration, author mark) plus
-/// the jump-to-latest affordance while detached. The text area is inset by
-/// [`GRID_PAD_X`] on both sides, and the chrome strip starts clear of the
-/// row's own text. The overlay hides entirely while the program owns the
-/// alternate screen (decision D44).
+/// the jump-to-latest affordance while detached. Horizontal padding separates
+/// the text from both edges. The chrome strip starts clear of the row's own
+/// text. The overlay hides while the program owns the alternate screen.
 #[derive(gpui::IntoElement)]
 pub struct TerminalGrid {
     session: gpui::Entity<TerminalSession>,

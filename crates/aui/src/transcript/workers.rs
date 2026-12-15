@@ -116,6 +116,7 @@ type Handler = Rc<dyn Fn(WorkersAction, &mut Window, &mut App)>;
 pub struct WorkersBlock {
     id: ElementId,
     rows: Vec<WorkerRow>,
+    preview: bool,
     open: bool,
     cost: Option<SharedString>,
     on_action: Option<Handler>,
@@ -124,10 +125,16 @@ pub struct WorkersBlock {
 /// The block over `rows`; `open` false folds it to its one header line
 /// (what it does by itself once every worker has settled).
 pub fn workers_block(id: impl Into<ElementId>, rows: Vec<WorkerRow>, open: bool) -> WorkersBlock {
-    WorkersBlock { id: id.into(), rows, open, cost: None, on_action: None }
+    WorkersBlock { id: id.into(), preview: false, rows, open, cost: None, on_action: None }
 }
 
 impl WorkersBlock {
+    /// Mark the feature as a preview when the host offers it on that basis.
+    pub fn preview(mut self) -> Self {
+        self.preview = true;
+        self
+    }
+
     /// What the workers spent together, as words (`1.2M tokens · $3.40`):
     /// after the header's count of states, folded or open.
     pub fn cost(mut self, words: impl Into<SharedString>) -> Self {
@@ -192,7 +199,6 @@ impl RenderOnce for WorkersBlock {
         let mut body = v_flex().w_full();
         for (i, row) in self.rows.iter().enumerate() {
             let open_label: SharedString = format!("Open {} beside this session", row.title).into();
-            record_ax_label(&open_label);
             let handler = self.on_action.clone();
             let id = row.id.clone();
             let open = icon_button(ElementId::from((self.id.clone(), SharedString::from(format!("open-{i}")))), IconName::External)
@@ -223,11 +229,13 @@ impl RenderOnce for WorkersBlock {
         let handler = self.on_action.clone();
         transcript_card(self.id.clone(), self.open)
             .header(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child(if count == 1 { "1 worker".to_string() } else { format!("{count} workers") }))
+            .children_header(self.preview.then(|| crate::data::preview_tag((self.id.clone(), "preview"), "Workers")))
             .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(match self.cost {
                 Some(cost) => format!("{headline} \u{b7} {cost}"),
                 None => headline,
             }))
             .body(body)
+            .unmount_when_closed()
             .on_toggle(move |_, w, cx| {
                 if let Some(h) = handler.as_ref() {
                     h(WorkersAction::Toggle, w, cx);
@@ -315,9 +323,12 @@ pub fn criteria_card(id: impl Into<ElementId>, tasks: Vec<CriteriaTask>) -> Crit
     CriteriaCard { id: id.into(), tasks }
 }
 
-/// `4 of 5 criteria met`.
+/// Show how many were met once there is a verdict. An unchecked set has no score.
 pub(crate) fn criteria_headline(tasks: &[CriteriaTask]) -> String {
     let all: Vec<&CriterionLine> = tasks.iter().flat_map(|t| t.lines.iter()).collect();
+    if !all.is_empty() && all.iter().all(|line| matches!(line.state, CriterionState::NotProven | CriterionState::YourCall)) {
+        return format!("{} not checked", all.len());
+    }
     let met = all.iter().filter(|l| l.state == CriterionState::Met).count();
     format!("{met} of {} criteria met", all.len())
 }
@@ -365,6 +376,22 @@ mod tests {
 
     fn row(state: WorkerState) -> WorkerRow {
         WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, elapsed: "1m".into(), tasks: Vec::new() }
+    }
+
+    #[test]
+    fn unchecked_criteria_are_not_four_failed_checks() {
+        let line = |state| CriterionLine { text: "Test coverage".into(), state, by: "no check ran".into() };
+        let mut tasks = [CriteriaTask {
+            title: "Review".into(), provider: "Local".into(),
+            lines: (0..4).map(|_| line(CriterionState::NotProven)).collect(),
+        }];
+        assert_eq!(criteria_headline(&tasks), "4 not checked");
+        tasks[0].lines[1] = line(CriterionState::YourCall);
+        assert_eq!(criteria_headline(&tasks), "4 not checked");
+        tasks[0].lines[0] = line(CriterionState::NotMet);
+        assert_eq!(criteria_headline(&tasks), "0 of 4 criteria met");
+        tasks[0].lines[2] = line(CriterionState::Met);
+        assert_eq!(criteria_headline(&tasks), "1 of 4 criteria met");
     }
 
     #[test]

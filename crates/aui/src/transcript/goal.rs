@@ -105,15 +105,22 @@ type Handler = Rc<dyn Fn(GoalAction, &mut Window, &mut App)>;
 pub struct GoalPill {
     id: ElementId,
     model: GoalPillModel,
+    preview: bool,
     on_action: Option<Handler>,
 }
 
 /// The pill for `model`.
 pub fn goal_pill(id: impl Into<ElementId>, model: GoalPillModel) -> GoalPill {
-    GoalPill { id: id.into(), model, on_action: None }
+    GoalPill { id: id.into(), preview: false, model, on_action: None }
 }
 
 impl GoalPill {
+    /// Mark the feature as a preview when the host offers it on that basis.
+    pub fn preview(mut self) -> Self {
+        self.preview = true;
+        self
+    }
+
     /// What a button asks for.
     pub fn on_action(mut self, f: impl Fn(GoalAction, &mut Window, &mut App) + 'static) -> Self {
         self.on_action = Some(Rc::new(f));
@@ -146,6 +153,9 @@ impl RenderOnce for GoalPill {
                 }
             })
         };
+        // Keep the condition readable beside the worker totals when the
+        // check line already provides room for the tag.
+        let preview = || crate::data::preview_tag((self.id.clone(), "preview"), "Goal");
         let show_body = m.check.is_some() || !m.criteria.is_empty();
         let running = matches!(m.state, GoalPillState::Running | GoalPillState::UsageWait);
         let paused = matches!(m.state, GoalPillState::Paused | GoalPillState::BudgetReached | GoalPillState::Blocked);
@@ -156,6 +166,7 @@ impl RenderOnce for GoalPill {
             // running spins, the rest is said by the state word.
             .header(status_dot((self.id.clone(), "mark"), m.state.agent_state()).size(px(scale::SP_2)))
             .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.ink).child(m.condition.clone()))
+            .children_header((self.preview && m.check.is_none()).then(preview))
             .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(m.state.color(&p)).child(m.state.word()))
             .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(goal_meta(m)));
         if running {
@@ -169,7 +180,19 @@ impl RenderOnce for GoalPill {
         }
         let mut body = v_flex().w_full().px(px(scale::SP_3)).py(px(scale::SP_2)).gap(px(scale::SP_1));
         if let Some(check) = &m.check {
-            body = body.child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(check.clone()));
+            let line = div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(check.clone());
+            body = if self.preview {
+                body.child(
+                    h_flex()
+                        .w_full()
+                        .items_center()
+                        .gap(px(scale::SP_2))
+                        .child(line.flex_1().min_w_0())
+                        .child(preview()),
+                )
+            } else {
+                body.child(line)
+            };
         }
         for (l, line) in m.criteria.iter().enumerate() {
             let color = match line.state {
@@ -212,15 +235,22 @@ type OfferHandler = Rc<dyn Fn(GoalOfferAction, &mut Window, &mut App)>;
 pub struct GoalOffer {
     id: ElementId,
     condition: SharedString,
+    preview: bool,
     on_action: Option<OfferHandler>,
 }
 
 /// The chip offering `condition` as a goal.
 pub fn goal_offer(id: impl Into<ElementId>, condition: impl Into<SharedString>) -> GoalOffer {
-    GoalOffer { id: id.into(), condition: condition.into(), on_action: None }
+    GoalOffer { id: id.into(), preview: false, condition: condition.into(), on_action: None }
 }
 
 impl GoalOffer {
+    /// Mark the feature as a preview when the host offers it on that basis.
+    pub fn preview(mut self) -> Self {
+        self.preview = true;
+        self
+    }
+
     /// What a control asks for.
     pub fn on_action(mut self, f: impl Fn(GoalOfferAction, &mut Window, &mut App) + 'static) -> Self {
         self.on_action = Some(Rc::new(f));
@@ -256,6 +286,7 @@ impl RenderOnce for GoalOffer {
             .border_1()
             .border_color(p.line)
             .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(question))
+            .children(self.preview.then(|| crate::data::preview_tag((self.id.clone(), "preview"), "Goal offer")))
             .child(
                 button(ElementId::from((self.id.clone(), SharedString::from("accept"))), "Keep going")
                     .sm()

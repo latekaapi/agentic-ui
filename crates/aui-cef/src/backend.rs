@@ -54,7 +54,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
 
 use aui::workbench::Annotation;
-use aui_webview::backend::{PageAutomation, PageEvent, OUTER_HTML_LIMIT, PAGE_EVENT_LIMIT};
+use aui_webview::backend::{clip_utf8, PageAutomation, PageEvent, OUTER_HTML_LIMIT, PAGE_EVENT_LIMIT};
 use aui_webview::wry_backend::navigation_allowed;
 use aui_webview::{
     BackendFeature, CertificateInfo, DownloadState, DownloadStatus, ElementInfo, FindState, PageSecurity, PermissionDecision, PermissionKind, PermissionRequest, WebBackend, WebEvent,
@@ -543,7 +543,7 @@ fn release_first_navigation(page: &Page) {
 }
 
 thread_local! {
-    /// Every page this process opened, for [`close_all`] at quit.
+    /// Pages to close at quit. The pump drops expired and closed entries.
     static OPEN: RefCell<Vec<Weak<Mutex<Shared>>>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -555,9 +555,13 @@ pub(crate) fn close_all() {
     }
 }
 
-/// Pages not yet reported closed.
+/// Count and keep only pages not yet reported closed. The pump already
+/// visits every page here, including after the last tab goes away.
 pub(crate) fn open_count() -> usize {
-    OPEN.with(|open| open.borrow().iter().filter_map(Weak::upgrade).filter(|s| !locked(s).closed).count())
+    OPEN.with_borrow_mut(|pages| {
+        pages.retain(|entry| entry.upgrade().is_some_and(|page| !locked(&page).closed));
+        pages.len()
+    })
 }
 
 fn close(page: &Page) {
@@ -669,7 +673,7 @@ fn on_annotator_message(shared: &mut Shared, body: &str) {
     let Ok(hit) = serde_json::from_str::<Hit>(body) else { return };
     let index = shared.elements.len() + 1;
     let mut outer_html = hit.outer_html;
-    outer_html.truncate(OUTER_HTML_LIMIT.min(outer_html.len()));
+    outer_html.truncate(clip_utf8(&outer_html, OUTER_HTML_LIMIT).len());
     shared.elements.insert(
         index,
         ElementInfo {
@@ -3277,6 +3281,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pumping_keeps_only_live_pages_after_a_thousand_closes() {
+        let open = || {
+            let page = Arc::new(Mutex::new(Shared::default()));
+            OPEN.with_borrow_mut(|pages| pages.push(Arc::downgrade(&page)));
+            page
+        };
+        let first = open();
+        for _ in 0..999 {
+            let page = open();
+            locked(&page).closed = true;
+        }
+        // A tab can keep a page handle past the close callback.
+        let closed = open();
+        locked(&closed).closed = true;
+        let last = open();
+        let live = open_count();
+        assert_eq!(live, 2);
+        assert_eq!(OPEN.with_borrow(Vec::len), live, "the pump must forget closed and expired pages");
+        drop(first);
+        assert_eq!(open_count(), 1);
+        drop(last);
+        assert_eq!(open_count(), 0);
+        assert_eq!(OPEN.with_borrow(Vec::len), 0);
+    }
+
+    #[test]
     fn a_page_no_pane_laid_out_has_room_and_stays_hidden() {
         let pane = ((878.0, 90.0), (462.0, 800.0));
         let last = std::cell::Cell::new((1024.0, 768.0));
@@ -3327,6 +3357,30 @@ mod tests {
         assert_eq!(eval_answer(&json!({ "result": { "type": "undefined" } })), Ok(String::from("null")));
         let thrown = json!({ "result": { "type": "object" }, "exceptionDetails": { "text": "Uncaught", "exception": { "description": "Error: element not found: x\n    at <anonymous>:3:9" } } });
         assert_eq!(eval_answer(&thrown), Err(String::from("element not found: x")));
+    }
+
+    fn check_excerpt(html: String, bytes: usize) {
+        let mut shared = Shared::default();
+        let message = json!({"selector": "div", "label": "div", "rect": {"x": 1, "y": 2, "w": 3, "h": 4}, "outerHTML": html});
+        on_annotator_message(&mut shared, &message.to_string());
+        let clipped = &shared.elements[&1].outer_html;
+        assert!(clipped.len() <= OUTER_HTML_LIMIT);
+        assert_eq!(clipped.as_str(), &html[..bytes]);
+    }
+
+    #[test]
+    fn annotation_utf8_lands_on_a_boundary() {
+        check_excerpt("é".repeat(1500), 2048);
+    }
+
+    #[test]
+    fn annotation_utf8_rounds_down_inside_a_han_character() {
+        check_excerpt("漢".repeat(1000), 2046);
+    }
+
+    #[test]
+    fn annotation_utf8_omits_a_partial_emoji() {
+        check_excerpt(format!("{}🦀", "a".repeat(2047)), 2047);
     }
 
     #[test]

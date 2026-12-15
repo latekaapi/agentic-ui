@@ -337,3 +337,67 @@ fn every_transcript_control_has_an_accessibility_label(cx: &mut TestAppContext) 
         assert!(labels.iter().any(|l| l == want), "missing label {want:?}; got {labels:?}");
     }
 }
+
+#[gpui::test]
+fn pending_approval_names_the_command_and_working_folder_once(cx: &mut TestAppContext) {
+    init(cx);
+    let labels = drawn_labels(cx, |_, _| {
+        approval_card("run-tests", "shell", "cargo test --workspace", ApprovalState::Pending)
+            .title("Run this command?")
+            .cwd("/work/acme-web/")
+            .on_decide(|_, _, _| {})
+            .into_any_element()
+    });
+    let name = "Run this command?: cargo test --workspace in acme-web";
+    assert_eq!(labels.iter().filter(|label| *label == name).count(), 1, "expected {name:?} in {labels:?}");
+    for action in ["Allow once", "Deny"] {
+        assert!(labels.iter().any(|label| label == action), "missing {action} in {labels:?}");
+    }
+}
+
+#[gpui::test]
+fn preview_status_is_named_for_each_feature_only_when_requested(cx: &mut TestAppContext) {
+    use aui::transcript::{goal_offer, goal_pill, workers_block, GoalPillModel, GoalPillState};
+    init(cx);
+    let labels = drawn_labels(cx, |_, _| {
+        let model = GoalPillModel {
+            condition: "Check the parser".into(), state: GoalPillState::Running,
+            elapsed: "1m".into(), turns: 1, tokens: "200".into(),
+            check: None, workers: None, criteria: Vec::new(),
+        };
+        div()
+            .child(workers_block("released", Vec::new(), false))
+            .child(workers_block("early", Vec::new(), false).preview())
+            .child(goal_pill("goal", model).preview())
+            .child(goal_offer("offer", "the tests pass").preview())
+            .child(aui::data::preview_tag("agents", "Add agent"))
+            .into_any_element()
+    });
+    for name in ["Workers, Preview", "Goal, Preview", "Goal offer, Preview", "Add agent, Preview"] {
+        assert_eq!(labels.iter().filter(|label| *label == name).count(), 1, "{labels:?}");
+    }
+}
+
+#[gpui::test]
+fn folded_workers_expose_only_their_toggle_until_open(cx: &mut TestAppContext) {
+    use aui::transcript::{workers_block, WorkerRow, WorkerState};
+    init(cx);
+    let mut labels = |open| drawn_labels(cx, move |_, _| {
+        let row = WorkerRow {
+            id: "worker-1".into(),
+            title: "Review coverage".into(),
+            provider: "Echo".into(),
+            state: WorkerState::Passed,
+            elapsed: "1m".into(),
+            tasks: Vec::new(),
+        };
+        workers_block("jobs", vec![row], open).on_action(|_, _, _| {}).into_any_element()
+    });
+    let action = "Open Review coverage beside this session";
+    let closed = labels(false);
+    assert!(closed.iter().any(|s| s == "Expand section"), "{closed:?}");
+    assert!(!closed.iter().any(|s| s == action), "hidden action in folded block: {closed:?}");
+    let open = labels(true);
+    assert!(open.iter().any(|s| s == "Collapse section"), "{open:?}");
+    assert_eq!(open.iter().filter(|s| *s == action).count(), 1, "{open:?}");
+}
