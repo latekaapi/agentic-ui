@@ -596,13 +596,16 @@ pub struct PtyConfig {
     /// terminal the host owns, where the user's prompt theme and rc noise
     /// would only get in the way. `PATH` then comes from [`env`](Self::env).
     pub(crate) user_rc: bool,
+    /// The program actually started, when it is not the shell itself: see
+    /// [`with_launcher`](Self::with_launcher).
+    pub(crate) launcher: Option<PathBuf>,
 }
 
 impl PtyConfig {
     /// A config for `shell` in `cwd`, with a fresh [`generate_nonce`] nonce
     /// and no extra environment.
     pub fn new(shell: impl Into<String>, cwd: impl Into<PathBuf>) -> Self {
-        Self { shell: shell.into(), cwd: cwd.into(), env: Vec::new(), nonce: generate_nonce(), user_rc: true }
+        Self { shell: shell.into(), cwd: cwd.into(), env: Vec::new(), nonce: generate_nonce(), user_rc: true, launcher: None }
     }
 
     /// A config that starts the user's login shell in `cwd`.
@@ -638,6 +641,19 @@ impl PtyConfig {
     /// [`with_env`](Self::with_env): nothing else will set it.
     pub fn without_user_rc(mut self) -> Self {
         self.user_rc = false;
+        self
+    }
+
+    /// Starts `launcher` (an absolute path) in place of the shell, with the
+    /// arguments and environment the shell would get: the shell's name still
+    /// picks the integration (`ZDOTDIR` for zsh, `--rcfile` for bash). The
+    /// launcher is expected to start the shell itself, say a host's helper
+    /// that runs it in a process of its own; the host tells it which shell
+    /// through [`with_env`](Self::with_env). Nothing is looked up by name
+    /// and no link is made, so nothing sits between the host and the program
+    /// it means to start.
+    pub fn with_launcher(mut self, launcher: impl Into<PathBuf>) -> Self {
+        self.launcher = Some(launcher.into());
         self
     }
 
@@ -679,6 +695,8 @@ pub struct Pty {
     extra_env: Vec<(String, String)>,
     /// [`PtyConfig::user_rc`] for the next spawn.
     user_rc: bool,
+    /// [`PtyConfig::launcher`] for the next spawn.
+    launcher: Option<PathBuf>,
     exited: bool,
     /// Rung by the reader thread on every chunk and at end of output.
     ready: std::sync::Arc<Readiness>,
@@ -710,6 +728,7 @@ impl Pty {
             nonce,
             extra_env: Vec::new(),
             user_rc: true,
+            launcher: None,
             exited: false,
             ready: std::sync::Arc::new(Readiness::default()),
         }
@@ -755,6 +774,7 @@ impl Pty {
         self.nonce = config.nonce.clone();
         self.extra_env = config.env.clone();
         self.user_rc = config.user_rc;
+        self.launcher = config.launcher.clone();
         self.spawn_inner(&config.shell.clone(), &config.cwd.clone())
     }
 
@@ -800,7 +820,10 @@ impl Pty {
         // first, or the previous reader thread keeps feeding this pty.
         self.shutdown();
         let pair = native_pty_system().openpty(self.size).map_err(io_err)?;
-        let mut cmd = CommandBuilder::new(shell);
+        let mut cmd = match &self.launcher {
+            Some(launcher) => CommandBuilder::new(launcher),
+            None => CommandBuilder::new(shell),
+        };
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
         for (key, value) in &self.extra_env {
@@ -2552,6 +2575,31 @@ mod tests {
         let mut child = cmd.spawn().expect("bash runs");
         child.stdin.as_mut().expect("piped stdin").write_all(script.as_bytes()).expect("stdin write");
         child.wait_with_output().expect("bash finishes").stdout
+    }
+
+    /// A launcher starts in the shell's place, absolute and by its own path,
+    /// with the shell's arguments and integration: zsh's are `-l -i` and a
+    /// `ZDOTDIR`. Nothing named like the shell is made anywhere.
+    #[test]
+    fn a_launcher_starts_with_the_shells_arguments_and_integration() {
+        let dir = std::env::temp_dir().join(format!("aui-launcher-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let seen = dir.join("seen");
+        let launcher = dir.join("launcher");
+        std::fs::write(&launcher, format!("#!/bin/sh\nprintf '%s|%s|%s|%s\\n' \"$0\" \"$*\" \"${{ZDOTDIR:+zdotdir}}\" \"$WHICH\" > '{}'\n", seen.display())).unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let config = PtyConfig::new("/bin/zsh", &dir).with_launcher(&launcher).with_env("WHICH", "/bin/zsh");
+        let mut pty = Pty::new();
+        pty.spawn_config(&config).expect("the launcher starts");
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while !seen.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let line = std::fs::read_to_string(&seen).expect("the launcher ran");
+        assert_eq!(line.trim(), format!("{}|-l -i|zdotdir|/bin/zsh", launcher.display()));
+        pty.shutdown();
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// `without_user_rc`: the user's rc files never run (their output never
