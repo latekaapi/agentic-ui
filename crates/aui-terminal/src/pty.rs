@@ -20,6 +20,7 @@
 //! Dropping a [`Pty`] kills the shell, closes the pty and joins the reader
 //! thread, so a window that goes away leaves no orphan behind.
 
+use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -576,7 +577,7 @@ pub fn generate_nonce() -> String {
 /// alongside `TERM` and `COLORTERM`. The `nonce` is always present — mint one
 /// with [`generate_nonce`] ([`PtyConfig::new`] does it for you) — so a
 /// session cannot be spawned without marked boundaries.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PtyConfig {
     /// The shell binary to spawn, e.g. `/bin/zsh`.
     pub(crate) shell: String,
@@ -596,16 +597,56 @@ pub struct PtyConfig {
     /// terminal the host owns, where the user's prompt theme and rc noise
     /// would only get in the way. `PATH` then comes from [`env`](Self::env).
     pub(crate) user_rc: bool,
-    /// The program actually started, when it is not the shell itself: see
-    /// [`with_launcher`](Self::with_launcher).
-    pub(crate) launcher: Option<PathBuf>,
+    /// The host's own way to start the shell: see
+    /// [`with_spawner`](Self::with_spawner).
+    pub(crate) spawner: Option<PtySpawner>,
+}
+
+/// What a host's [`PtySpawner`] starts: the shell, as the pty would have
+/// started it.
+#[derive(Debug, Clone)]
+pub struct PtySpawn {
+    /// The shell's path.
+    pub program: OsString,
+    /// Its arguments, not including `argv[0]` (the integration's among them).
+    pub args: Vec<OsString>,
+    /// Its whole environment: Baaz's own, the terminal's variables, the
+    /// integration's (`ZDOTDIR`) and the config's.
+    pub env: Vec<(OsString, OsString)>,
+    /// Its working directory.
+    pub cwd: PathBuf,
+    /// The pty's master side, so the host can find the terminal device's
+    /// name (`TIOCPTYGNAME`): the child must open it by name as a session
+    /// leader for it to become its controlling terminal.
+    pub master_fd: std::os::fd::RawFd,
+}
+
+/// A host's own way to start the shell on the pty, in place of
+/// `portable-pty`'s fork: say, one that spawns it with attributes the host
+/// needs. It returns the started child, which the pty then owns as it owns
+/// its own (polls, kills and reaps it).
+pub type PtySpawner = std::sync::Arc<dyn Fn(&PtySpawn) -> std::io::Result<Box<dyn PtyChild + Send + Sync>> + Send + Sync>;
+
+pub use portable_pty::{Child as PtyChild, ChildKiller as PtyChildKiller, ExitStatus as PtyExitStatus};
+
+impl std::fmt::Debug for PtyConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PtyConfig")
+            .field("shell", &self.shell)
+            .field("cwd", &self.cwd)
+            .field("env", &self.env)
+            .field("nonce", &self.nonce)
+            .field("user_rc", &self.user_rc)
+            .field("spawner", &self.spawner.is_some())
+            .finish()
+    }
 }
 
 impl PtyConfig {
     /// A config for `shell` in `cwd`, with a fresh [`generate_nonce`] nonce
     /// and no extra environment.
     pub fn new(shell: impl Into<String>, cwd: impl Into<PathBuf>) -> Self {
-        Self { shell: shell.into(), cwd: cwd.into(), env: Vec::new(), nonce: generate_nonce(), user_rc: true, launcher: None }
+        Self { shell: shell.into(), cwd: cwd.into(), env: Vec::new(), nonce: generate_nonce(), user_rc: true, spawner: None }
     }
 
     /// A config that starts the user's login shell in `cwd`.
@@ -644,16 +685,11 @@ impl PtyConfig {
         self
     }
 
-    /// Starts `launcher` (an absolute path) in place of the shell, with the
-    /// arguments and environment the shell would get: the shell's name still
-    /// picks the integration (`ZDOTDIR` for zsh, `--rcfile` for bash). The
-    /// launcher is expected to start the shell itself, say a host's helper
-    /// that runs it in a process of its own; the host tells it which shell
-    /// through [`with_env`](Self::with_env). Nothing is looked up by name
-    /// and no link is made, so nothing sits between the host and the program
-    /// it means to start.
-    pub fn with_launcher(mut self, launcher: impl Into<PathBuf>) -> Self {
-        self.launcher = Some(launcher.into());
+    /// Starts the shell through `spawner` rather than `portable-pty`'s own
+    /// fork, with the arguments, environment and integration it would get
+    /// there (see [`PtySpawn`]).
+    pub fn with_spawner(mut self, spawner: PtySpawner) -> Self {
+        self.spawner = Some(spawner);
         self
     }
 
@@ -695,8 +731,8 @@ pub struct Pty {
     extra_env: Vec<(String, String)>,
     /// [`PtyConfig::user_rc`] for the next spawn.
     user_rc: bool,
-    /// [`PtyConfig::launcher`] for the next spawn.
-    launcher: Option<PathBuf>,
+    /// [`PtyConfig::spawner`] for the next spawn.
+    spawner: Option<PtySpawner>,
     exited: bool,
     /// Rung by the reader thread on every chunk and at end of output.
     ready: std::sync::Arc<Readiness>,
@@ -728,7 +764,7 @@ impl Pty {
             nonce,
             extra_env: Vec::new(),
             user_rc: true,
-            launcher: None,
+            spawner: None,
             exited: false,
             ready: std::sync::Arc::new(Readiness::default()),
         }
@@ -774,7 +810,7 @@ impl Pty {
         self.nonce = config.nonce.clone();
         self.extra_env = config.env.clone();
         self.user_rc = config.user_rc;
-        self.launcher = config.launcher.clone();
+        self.spawner = config.spawner.clone();
         self.spawn_inner(&config.shell.clone(), &config.cwd.clone())
     }
 
@@ -820,10 +856,7 @@ impl Pty {
         // first, or the previous reader thread keeps feeding this pty.
         self.shutdown();
         let pair = native_pty_system().openpty(self.size).map_err(io_err)?;
-        let mut cmd = match &self.launcher {
-            Some(launcher) => CommandBuilder::new(launcher),
-            None => CommandBuilder::new(shell),
-        };
+        let mut cmd = CommandBuilder::new(shell);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
         for (key, value) in &self.extra_env {
@@ -862,7 +895,17 @@ impl Pty {
             cmd.arg("-i");
         }
         cmd.cwd(cwd);
-        let child = pair.slave.spawn_command(cmd).map_err(io_err)?;
+        let child = match &self.spawner {
+            Some(spawner) => {
+                let master_fd = pair.master.as_raw_fd().ok_or_else(|| std::io::Error::other("the pty has no master fd"))?;
+                let argv = cmd.get_argv();
+                let mut env: Vec<(OsString, OsString)> = cmd.iter_full_env_as_str().map(|(k, v)| (k.into(), v.into())).collect();
+                env.retain(|(key, _)| key != "SHELL");
+                env.push(("SHELL".into(), shell.into()));
+                spawner(&PtySpawn { program: shell.into(), args: argv[1..].to_vec(), env, cwd: cwd.to_path_buf(), master_fd })?
+            }
+            None => pair.slave.spawn_command(cmd).map_err(io_err)?,
+        };
         drop(pair.slave);
 
         let mut reader = pair.master.try_clone_reader().map_err(io_err)?;
@@ -2577,29 +2620,61 @@ mod tests {
         child.wait_with_output().expect("bash finishes").stdout
     }
 
-    /// A launcher starts in the shell's place, absolute and by its own path,
-    /// with the shell's arguments and integration: zsh's are `-l -i` and a
-    /// `ZDOTDIR`. Nothing named like the shell is made anywhere.
+    /// A spawner starts the shell in the pty's place with the arguments,
+    /// environment and integration the pty would give it: zsh's `-l -i` and a
+    /// `ZDOTDIR`, the terminal's `TERM`, the config's own variables and the
+    /// master fd. The pty then owns the child it returned.
     #[test]
-    fn a_launcher_starts_with_the_shells_arguments_and_integration() {
-        let dir = std::env::temp_dir().join(format!("aui-launcher-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let seen = dir.join("seen");
-        let launcher = dir.join("launcher");
-        std::fs::write(&launcher, format!("#!/bin/sh\nprintf '%s|%s|%s|%s\\n' \"$0\" \"$*\" \"${{ZDOTDIR:+zdotdir}}\" \"$WHICH\" > '{}'\n", seen.display())).unwrap();
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let config = PtyConfig::new("/bin/zsh", &dir).with_launcher(&launcher).with_env("WHICH", "/bin/zsh");
+    fn a_spawner_starts_the_shell_with_its_arguments_and_integration() {
+        use std::sync::{Arc, Mutex};
+        let seen: Arc<Mutex<Option<PtySpawn>>> = Arc::default();
+        let kept = seen.clone();
+        let spawner: PtySpawner = Arc::new(move |spawn: &PtySpawn| {
+            *kept.lock().unwrap() = Some(spawn.clone());
+            let child = std::process::Command::new("/bin/sleep").arg("30").spawn()?;
+            Ok(Box::new(Spawned(child)) as Box<dyn PtyChild + Send + Sync>)
+        });
+        let dir = std::env::temp_dir();
+        let config = PtyConfig::new("/bin/zsh", &dir).with_spawner(spawner).with_env("WHICH", "host");
         let mut pty = Pty::new();
-        pty.spawn_config(&config).expect("the launcher starts");
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
-        while !seen.exists() && std::time::Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let line = std::fs::read_to_string(&seen).expect("the launcher ran");
-        assert_eq!(line.trim(), format!("{}|-l -i|zdotdir|/bin/zsh", launcher.display()));
+        pty.spawn_config(&config).expect("the spawner starts");
+        let spawn = seen.lock().unwrap().clone().expect("the spawner was called");
+        assert_eq!(spawn.program, OsString::from("/bin/zsh"));
+        assert_eq!(spawn.args, vec![OsString::from("-l"), OsString::from("-i")]);
+        assert_eq!(spawn.cwd, dir);
+        assert!(spawn.master_fd >= 0);
+        let var = |name: &str| spawn.env.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
+        assert_eq!(var("TERM"), Some("xterm-256color".into()));
+        assert_eq!(var("WHICH"), Some("host".into()));
+        assert_eq!(var("SHELL"), Some("/bin/zsh".into()));
+        assert!(var("ZDOTDIR").is_some());
+        assert!(pty.child_pid().is_some());
         pty.shutdown();
-        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A std child as a [`PtyChild`], for the spawner test.
+    #[derive(Debug)]
+    struct Spawned(std::process::Child);
+
+    impl PtyChildKiller for Spawned {
+        fn kill(&mut self) -> std::io::Result<()> {
+            self.0.kill()
+        }
+        fn clone_killer(&self) -> Box<dyn PtyChildKiller + Send + Sync> {
+            unimplemented!("not needed by the pty")
+        }
+    }
+
+    impl PtyChild for Spawned {
+        fn try_wait(&mut self) -> std::io::Result<Option<PtyExitStatus>> {
+            Ok(self.0.try_wait()?.map(|s| PtyExitStatus::with_exit_code(s.code().unwrap_or(1) as u32)))
+        }
+        fn wait(&mut self) -> std::io::Result<PtyExitStatus> {
+            Ok(PtyExitStatus::with_exit_code(self.0.wait()?.code().unwrap_or(1) as u32))
+        }
+        fn process_id(&self) -> Option<u32> {
+            Some(self.0.id())
+        }
     }
 
     /// `without_user_rc`: the user's rc files never run (their output never
