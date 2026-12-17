@@ -1021,15 +1021,17 @@ pub(crate) fn permission_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
     kinds
 }
 
-/// Maps media-access permission bits to [`PermissionKind`]s: device and
-/// desktop video capture read as camera, device and desktop audio capture as
-/// microphone, anything else as [`PermissionKind::Other`]. Pure, so the
-/// mapping is unit-testable without a browser.
+/// Maps media-access permission bits to [`PermissionKind`]s: device video
+/// capture reads as camera, device audio capture as microphone, desktop
+/// video or audio capture (the screen, a window, the system's sound) as
+/// [`PermissionKind::ScreenCapture`], anything else as
+/// [`PermissionKind::Other`]. Pure, so the mapping is unit-testable without a
+/// browser.
 pub(crate) fn media_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
-    let audio =
-        MediaAccessPermissionTypes::DEVICE_AUDIO_CAPTURE.get_raw() | MediaAccessPermissionTypes::DESKTOP_AUDIO_CAPTURE.get_raw();
-    let video =
-        MediaAccessPermissionTypes::DEVICE_VIDEO_CAPTURE.get_raw() | MediaAccessPermissionTypes::DESKTOP_VIDEO_CAPTURE.get_raw();
+    let audio = MediaAccessPermissionTypes::DEVICE_AUDIO_CAPTURE.get_raw();
+    let video = MediaAccessPermissionTypes::DEVICE_VIDEO_CAPTURE.get_raw();
+    let desktop =
+        MediaAccessPermissionTypes::DESKTOP_AUDIO_CAPTURE.get_raw() | MediaAccessPermissionTypes::DESKTOP_VIDEO_CAPTURE.get_raw();
     let mut kinds = Vec::new();
     if bits & video != 0 {
         kinds.push(PermissionKind::Camera);
@@ -1037,7 +1039,10 @@ pub(crate) fn media_kinds_from_bits(bits: u32) -> Vec<PermissionKind> {
     if bits & audio != 0 {
         kinds.push(PermissionKind::Microphone);
     }
-    let rest = bits & !(audio | video);
+    if bits & desktop != 0 {
+        kinds.push(PermissionKind::ScreenCapture);
+    }
+    let rest = bits & !(audio | video | desktop);
     for i in 0..32 {
         if rest & (1u32 << i) != 0 {
             kinds.push(PermissionKind::Other(1u32 << i));
@@ -3612,7 +3617,7 @@ mod tests {
     }
 
     #[test]
-    fn media_bits_map_to_camera_and_microphone() {
+    fn media_bits_map_to_camera_microphone_and_screen() {
         use aui_webview::PermissionKind;
         let device_audio = MediaAccessPermissionTypes::DEVICE_AUDIO_CAPTURE.get_raw();
         let device_video = MediaAccessPermissionTypes::DEVICE_VIDEO_CAPTURE.get_raw();
@@ -3621,8 +3626,11 @@ mod tests {
         assert!(media_kinds_from_bits(0).is_empty());
         assert_eq!(media_kinds_from_bits(device_audio), vec![PermissionKind::Microphone]);
         assert_eq!(media_kinds_from_bits(device_video), vec![PermissionKind::Camera]);
-        assert_eq!(media_kinds_from_bits(desktop_audio), vec![PermissionKind::Microphone]);
-        assert_eq!(media_kinds_from_bits(desktop_video), vec![PermissionKind::Camera]);
+        // Sharing the screen is not the camera: it shows what is on the display.
+        assert_eq!(media_kinds_from_bits(desktop_audio), vec![PermissionKind::ScreenCapture]);
+        assert_eq!(media_kinds_from_bits(desktop_video), vec![PermissionKind::ScreenCapture]);
+        assert_eq!(media_kinds_from_bits(desktop_video | desktop_audio), vec![PermissionKind::ScreenCapture]);
+        assert_eq!(media_kinds_from_bits(device_video | desktop_video), vec![PermissionKind::Camera, PermissionKind::ScreenCapture]);
         assert_eq!(
             media_kinds_from_bits(device_audio | device_video),
             vec![PermissionKind::Camera, PermissionKind::Microphone]

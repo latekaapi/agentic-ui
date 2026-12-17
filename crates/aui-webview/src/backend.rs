@@ -193,6 +193,9 @@ pub enum PermissionKind {
     Camera,
     /// Microphone access (audio capture).
     Microphone,
+    /// Capturing the screen, a window or the system's audio
+    /// (`getDisplayMedia`): what is on the person's display, not a camera.
+    ScreenCapture,
     /// The page's geolocation.
     Geolocation,
     /// Showing notifications.
