@@ -44,4 +44,4 @@ pub use marks::{
     Block, BlockAuthor, Mark, MarkKind, TextCursor,
 };
 #[cfg(feature = "pty")]
-pub use pty::{generate_nonce, Pty, PtyConfig};
+pub use pty::{generate_nonce, Pty, PtyChild, PtyChildKiller, PtyConfig, PtyExitStatus, PtySpawn, PtySpawner};
