@@ -1003,13 +1003,23 @@ impl WebviewState {
     }
 
     /// A picture landed while a cover waits for one: it stands in from now,
-    /// and the native view goes after [`COVER_HANDOFF`]. A picture with no
-    /// cover waiting is only kept (a later cover asks for its own).
-    fn land_stand_in(&mut self, image: Image) {
+    /// and the native view goes after [`COVER_HANDOFF`]. A cover's own
+    /// picture that lands after the deadline, while the page is still
+    /// covered, stands in too: it is still the page as it is, and without it
+    /// the pane stays blank for as long as the cover lasts (annotate's open
+    /// note, owner 18 Dec 2026, where the full capture annotate takes queued
+    /// ahead of it). Any other picture with no cover waiting is only kept (a
+    /// later cover asks for its own).
+    fn land_stand_in(&mut self, image: Image, for_cover: bool) {
         self.screenshot_image = Some(Arc::new(image));
-        if self.cover_capture_until.is_some() && !self.stand_in_fresh {
+        if self.stand_in_fresh {
+            return;
+        }
+        if self.cover_capture_until.is_some() {
             self.stand_in_fresh = true;
             self.cover_capture_until = Some(std::time::Instant::now() + COVER_HANDOFF);
+        } else if for_cover && self.obscured {
+            self.stand_in_fresh = true;
         }
     }
 
@@ -1182,13 +1192,13 @@ impl WebviewState {
                 }
                 WebEvent::Annotation(annotation) => self.push_annotation(annotation),
                 WebEvent::Screenshot(bytes) => {
-                    self.land_stand_in(Image::from_bytes(ImageFormat::Png, bytes.clone()));
+                    self.land_stand_in(Image::from_bytes(ImageFormat::Png, bytes.clone()), false);
                     self.screenshot = Some(bytes);
                     screenshot = true;
                 }
                 WebEvent::StandIn(bytes) => {
                     let format = if bytes.starts_with(&[0xFF, 0xD8]) { ImageFormat::Jpeg } else { ImageFormat::Png };
-                    self.land_stand_in(Image::from_bytes(format, bytes));
+                    self.land_stand_in(Image::from_bytes(format, bytes), true);
                     screenshot = true;
                 }
                 WebEvent::Favicon(url) => self.favicon = url.map(SharedString::from),
@@ -3847,6 +3857,24 @@ mod tests {
         tick(&state, cx);
         assert_eq!(visible.borrow().last(), Some(&false), "hidden at the deadline");
         assert!(state.update(cx, |state, _| !state.stand_in_fresh), "the load-time picture never stands in");
+    }
+
+    /// Owner 18 Dec 2026 (annotate blanked the page): a cover's own picture
+    /// that lands after the deadline, while still covered, stands in.
+    #[gpui::test]
+    fn a_late_cover_picture_still_stands_in(cx: &mut TestAppContext) {
+        let (state, _, visible, events) = native_state(cx);
+        events.borrow_mut().push(WebEvent::Url("https://a.example/".to_owned()));
+        tick(&state, cx);
+        lay_out(&state, cx, frame_at(0., 400.));
+        state.update(cx, |state, cx| state.set_obscured(true, cx));
+        std::thread::sleep(super::COVER_CAPTURE_WAIT + std::time::Duration::from_millis(10));
+        tick(&state, cx);
+        assert_eq!(visible.borrow().last(), Some(&false), "hidden at the deadline");
+        assert!(state.update(cx, |state, _| !state.stand_in_fresh), "no picture yet");
+        events.borrow_mut().push(WebEvent::StandIn(vec![0xFF, 0xD8, 1]));
+        tick(&state, cx);
+        assert!(state.update(cx, |state, _| state.stand_in_fresh), "the late picture stands in");
     }
 
     /// Owner recording 2026-10-11 (sidebar resize lag): resizing the page asks
