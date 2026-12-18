@@ -1352,6 +1352,16 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
         targets.borrow_mut().insert(next, Target::Intent(SidebarIntent::NewSession));
         next += 1;
         for item in &model.nav {
+            // A disabled row keeps its place, muted, with nothing to hover or
+            // click.
+            if item.disabled {
+                let row = ctx.row(Some(ctx.lead_icon_lit(item.icon, false, cx)), item.label.clone(), None, false, cx).text_color(cx.aui().colors.fg_muted);
+                let spoken: SharedString = format!("{}, nothing now", item.label).into();
+                record_ax_label(&spoken);
+                list = list.item_static(next, row.id(ctx.child(format!("nav-{}", item.id))).role(gpui::Role::Button).aria_label(spoken));
+                next += 1;
+                continue;
+            }
             // No trailing count unless non-zero.
             let trailing = item.count.filter(|count| *count > 0).map(|count| ctx.trailing(count.to_string(), cx));
             let lit = ctx.lit(&format!("nav-{}", item.id)) || item.active;
