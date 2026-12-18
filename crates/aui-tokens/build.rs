@@ -46,7 +46,7 @@ fn main() {
 const PALETTE_FIELDS: &[&str] = &[
     "accent", "accent_ink", "accent_ring", "accent_soft", "annotate", "annotate_pin",
     "ansi_red", "ansi_yellow", "bg", "code_ink", "danger", "danger_soft", "diff_add",
-    "diff_del", "fg", "fg_muted", "info", "info_soft", "ink", "ink_4", "line", "line_region",
+    "diff_del", "fg", "fg_muted", "info", "info_soft", "ink", "ink_4", "ink_read", "line", "line_region",
     "line_strong", "media_dim", "media_ink", "media_scrim", "overlay", "paper", "selection",
     "sidebar", "success", "success_soft", "surface_1", "surface_2", "surface_3", "surface_4",
     "surface_6", "syntax_function", "syntax_keyword", "syntax_string", "term_bg", "term_cursor",

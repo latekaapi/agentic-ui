@@ -65,10 +65,11 @@ const SHOT_H: f32 = 120.0;
 const PIN: f32 = 18.0;
 /// Words the person added to a batch sit this far under its notes.
 const ANNOTATION_WORDS_GAP: f32 = 10.0;
-/// The assistant answer and the bubble are `TextRole::Read`, 16 / 26
-/// (the owner's reading scale of 2026-10-14), paragraphs 16
-/// apart.
-const PARAGRAPH_GAP: f32 = 16.0;
+/// The assistant answer and the bubble are `TextRole::Read`, 15 / 24
+/// (compact 14 / 21) in the softer `ink-read`, paragraphs 14 apart: the
+/// owner found the 16 / 26 scale of 2026-10-14 jarring beside Claude's app
+/// (18 Dec 2026).
+const PARAGRAPH_GAP: f32 = 14.0;
 /// A person's message longer than this many lines draws clamped: [`USER_CLAMP_LINES`] lines of it, then "Show all · N lines".
 pub(crate) const USER_CLAMP_AT: usize = 16;
 /// How many lines a clamped message shows.
@@ -412,7 +413,7 @@ pub(crate) fn turn_span_selected_text_settled(
 /// Prose style shared by both turns: inline code on `code_bg` in the mono face.
 fn prose_style(p: &Palette, code_bg: gpui::Hsla, code_ink: gpui::Hsla) -> ProseStyle {
     ProseStyle {
-        ink: p.ink,
+        ink: p.ink_read,
         code_ink,
         code_bg,
         role: TextRole::Read,
@@ -771,7 +772,7 @@ impl RenderOnce for UserTurn {
             .rounded(px(BUBBLE_RADIUS))
             .bg(p.surface_3)
             .ui(TextRole::Read, cx)
-            .text_color(p.ink);
+            .text_color(p.ink_read);
         for (index, quote) in quotes {
             bubble = bubble.child(quote_block(&p, (id.clone(), SharedString::from(format!("quote-{index}"))).into(), &quote.name, quote_code(quote), quote_location(quote), quote_note(quote), quote.quote_of.clone(), self.on_quote.clone(), cx));
         }
@@ -1201,7 +1202,7 @@ impl RenderOnce for AssistantTurn {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let id = self.id.clone();
-        let style = prose_style(&p, p.surface_4, p.ink);
+        let style = prose_style(&p, p.surface_4, p.ink_read);
         // gpui text hosts no inline elements, so the caret is an absolutely
         // positioned sibling of the prose: last frame's prose bounds give the
         // wrap width, the last paragraph is re-shaped with the same runs the
@@ -1247,7 +1248,7 @@ impl RenderOnce for AssistantTurn {
             .relative()
             .w_full()
             .ui(TextRole::Read, cx)
-            .text_color(p.ink)
+            .text_color(p.ink_read)
             .hover_group();
         turn = turn.child(
             div()

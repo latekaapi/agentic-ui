@@ -71,15 +71,15 @@ pub enum TextRole {
     Micro,
     /// Code and terminals: Geist Mono 400, 13/20.
     Mono,
-    /// Transcript prose, the user bubble, composer text: 400, 16/26.
+    /// Transcript prose, the user bubble, composer text: 400, 15/24 (compact 14/21).
     Read,
-    /// Code in the transcript: Geist Mono 400, 13.5/22 (compact 13/20).
+    /// Code in the transcript: Geist Mono 400, 13/21 (compact 12.5/19).
     ReadMono,
-    /// Markdown h1 in reading context: 600, 22/30.
+    /// Markdown h1 in reading context: 600, 20/28 (compact 18.5/26).
     H1,
-    /// Markdown h2: 600, 19/28.
+    /// Markdown h2: 600, 17.5/26 (compact 16.5/24).
     H2,
-    /// Markdown h3: 600, 17/26.
+    /// Markdown h3: 600, 16/24 (compact 15/22).
     H3,
 }
 
@@ -121,12 +121,13 @@ impl TextRole {
         match self {
             TextRole::Micro => TextRole::Caption,
             TextRole::Caption => TextRole::Body,
-            TextRole::Body | TextRole::Subtitle => TextRole::Read,
+            // H3 is 16, the step Body took when Read was 16 too.
+            TextRole::Body | TextRole::Subtitle => TextRole::H3,
             TextRole::Mono => TextRole::ReadMono,
             TextRole::ReadMono => TextRole::Body,
-            TextRole::Read => TextRole::H3,
+            TextRole::Read => TextRole::H2,
             TextRole::H3 => TextRole::Title,
-            TextRole::Title => TextRole::H2,
+            TextRole::Title => TextRole::H1,
             TextRole::H2 => TextRole::H1,
             TextRole::H1 => TextRole::H1,
             TextRole::Display => TextRole::Display,
@@ -301,9 +302,10 @@ mod tests {
         assert_eq!(at(TextRole::Caption), (13.0, 18.0));
         assert_eq!(at(TextRole::Micro), (12.0, 16.0));
         assert_eq!(at(TextRole::Mono), (13.0, 20.0));
-        assert_eq!(at(TextRole::Read), (16.0, 26.0));
-        assert_eq!(at(TextRole::ReadMono), (13.5, 22.0));
-        assert_eq!((at(TextRole::H1), at(TextRole::H2), at(TextRole::H3)), ((22.0, 30.0), (19.0, 28.0), (17.0, 26.0)));
+        // The reading scale of 18 Dec 2026 (owner: 16 / 26 read as jarring).
+        assert_eq!(at(TextRole::Read), (15.0, 24.0));
+        assert_eq!(at(TextRole::ReadMono), (13.0, 21.0));
+        assert_eq!((at(TextRole::H1), at(TextRole::H2), at(TextRole::H3)), ((20.0, 28.0), (17.5, 26.0), (16.0, 24.0)));
         // No semibold in chrome; headings in reading context only.
         assert_eq!(TextRole::Title.spec_in(c, d).weight, FontWeight::MEDIUM);
         assert_eq!(TextRole::Micro.spec_in(c, d).weight, FontWeight::NORMAL);
@@ -313,7 +315,8 @@ mod tests {
     fn compact_is_the_type_before_task_2_10() {
         let at = |r: TextRole| r.spec_in(Density::Compact, TextSize::Default).size;
         assert_eq!((at(TextRole::Title), at(TextRole::Body), at(TextRole::Caption), at(TextRole::Micro)), (16.0, 13.0, 12.0, 11.0));
-        assert_eq!((at(TextRole::Mono), at(TextRole::Read)), (13.0, 16.0));
+        assert_eq!((at(TextRole::Mono), at(TextRole::Read), at(TextRole::ReadMono)), (13.0, 14.0, 12.5));
+        assert_eq!((at(TextRole::H1), at(TextRole::H2), at(TextRole::H3)), (18.5, 16.5, 15.0));
     }
 
     #[test]
@@ -333,7 +336,7 @@ mod tests {
         assert_eq!(l(TextRole::Body).size, 16.0);
         assert_eq!(l(TextRole::Caption).size, 14.0);
         assert_eq!(l(TextRole::Micro).size, 13.0);
-        assert_eq!(l(TextRole::Read).size, 17.0);
+        assert_eq!(l(TextRole::Read).size, 17.5);
         assert_eq!(l(TextRole::Mono).family, scale::FONT_MONO);
         // Every role grows or is already the top.
         for r in TextRole::ALL {
