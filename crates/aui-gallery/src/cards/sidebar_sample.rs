@@ -52,7 +52,7 @@ pub fn sample_model() -> SidebarModel {
         mode: Mode::Sessions,
         search: None,
         nav: vec![
-            NavItem { id: "skills".into(), label: "Skills".into(), icon: IconName::Book, count: Some(23), active: false },
+            NavItem { id: "skills".into(), label: "Skills".into(), icon: IconName::Book, count: Some(23), active: false, disabled: false },
         ],
         pinned,
         pinned_open: true,

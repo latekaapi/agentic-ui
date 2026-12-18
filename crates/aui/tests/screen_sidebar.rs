@@ -132,12 +132,23 @@ fn an_active_filter_row_says_it_is_on(cx: &mut TestAppContext) {
     use aui::screens::sidebar::NavItem;
     init(cx);
     let mut model = sample_model();
-    model.nav.insert(0, NavItem { id: "needs-you".into(), label: "Needs you".into(), icon: aui_icons::IconName::Bell, count: Some(2), active: true });
+    model.nav.insert(0, NavItem { id: "needs-you".into(), label: "Needs you".into(), icon: aui_icons::IconName::Bell, count: Some(2), active: true, disabled: false });
     let labels = labels_of(cx, model.clone());
     assert_has(&labels, &["Needs you, on"]);
     model.nav[0].active = false;
     let labels = labels_of(cx, model);
     assert_has(&labels, &["Needs you"]);
+}
+
+/// A disabled nav row keeps its place and says there is nothing to do.
+#[gpui::test]
+fn a_disabled_nav_row_keeps_its_place_and_says_nothing_now(cx: &mut TestAppContext) {
+    use aui::screens::sidebar::NavItem;
+    init(cx);
+    let mut model = sample_model();
+    model.nav.insert(0, NavItem { id: "needs-you".into(), label: "Needs you".into(), icon: aui_icons::IconName::Bell, count: Some(0), active: false, disabled: true });
+    let labels = labels_of(cx, model);
+    assert_has(&labels, &["Needs you, nothing now"]);
 }
 
 #[gpui::test]
@@ -650,7 +661,7 @@ pub fn sample_model() -> SidebarModel {
         mode: Mode::Sessions,
         search: None,
         nav: vec![
-            NavItem { id: "skills".into(), label: "Skills".into(), icon: IconName::Book, count: Some(23), active: false },
+            NavItem { id: "skills".into(), label: "Skills".into(), icon: IconName::Book, count: Some(23), active: false, disabled: false },
         ],
         pinned,
         pinned_open: true,

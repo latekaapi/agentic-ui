@@ -58,6 +58,10 @@ pub struct NavItem {
     /// The row is a filter that is on (Baaz's "Needs you"): it holds the
     /// selected fill, and its spoken name says so.
     pub active: bool,
+    /// Nothing to act on right now (Baaz's "Needs you" with nothing
+    /// waiting): the row keeps its place, so the rows below never move, but
+    /// draws muted, with no count, no hover and no click.
+    pub disabled: bool,
 }
 
 /// One meter line inside a provider's usage card.
