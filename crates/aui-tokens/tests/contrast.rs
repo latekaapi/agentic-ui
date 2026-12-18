@@ -12,7 +12,7 @@ use aui_tokens::{Palette, ThemeKind};
 
 const AA: f32 = 4.5;
 
-const TEXT: &[&str] = &["fg", "fg-muted", "ink", "ink-4", "accent-ink", "code-ink", "info", "success", "warning", "danger"];
+const TEXT: &[&str] = &["fg", "fg-muted", "ink", "ink-read", "ink-4", "accent-ink", "code-ink", "info", "success", "warning", "danger"];
 const GROUNDS: &[&str] = &["bg", "surface-1", "surface-2", "surface-3", "well", "sidebar", "overlay"];
 const TERMINAL: &[(&str, &str)] = &[("term-fg", "term-bg"), ("term-dim", "term-bg")];
 const ON_SOFT: &[(&str, &str)] = &[("info", "info-soft"), ("success", "success-soft"), ("warning", "warning-soft"), ("danger", "danger-soft")];

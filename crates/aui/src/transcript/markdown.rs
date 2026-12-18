@@ -107,7 +107,7 @@ const IMAGE_GLYPH: f32 = 16.0;
 const LINK_UNDERLINE: f32 = 1.0;
 /// The underline's alpha over the link ink: the faint step.
 const LINK_UNDERLINE_ALPHA: f32 = 0.42;
-/// Headings at the 16 / 26 reading scale: h2 28 above
+/// Headings at the 15 / 24 reading scale: h2 28 above
 /// and 10 below, h3 22 above and 8 below. A heading that opens the answer
 /// has nothing above it.
 const H2_ABOVE: f32 = 28.0;

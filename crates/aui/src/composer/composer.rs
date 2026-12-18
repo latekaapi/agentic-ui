@@ -77,7 +77,7 @@ const METER_GAP: f32 = 6.0;
 /// The context percentage in the bar: `.subtle{font-size:11px;margin-left:6px}`.
 const CONTEXT_MARGIN: f32 = 6.0;
 /// The box: 4 between its parts and between the quiet row's
-/// controls; quotes and chips 8 px in; text `t-read` (16 / 26); min 44 —
+/// controls; quotes and chips 8 px in; text `t-read` (15 / 24, compact 14 / 21); min 44 —
 /// one line of text in the kit's editor (26 + 8 + 8) and the 1 px edges.
 const RAISED_GAP: f32 = 4.0;
 const RAISED_TEXT_PAD_X: f32 = 8.0;

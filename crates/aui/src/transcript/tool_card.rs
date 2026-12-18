@@ -331,6 +331,16 @@ impl RenderOnce for ToolCard {
             })
         };
 
+        // A finished screenshot that kept its picture is not a card: one
+        // quiet line and a small thumbnail that opens the picture (owner,
+        // 18 Dec 2026: the accordion with a large picture was heavy).
+        if let ToolBody::Browser { screenshot: Some(path), .. } = &self.body {
+            if self.status == ToolStatus::Success {
+                if let Some(thumb) = shot_thumbnail(&p, &id, &self.verb, &self.target, path, self.on_link.clone(), cx) {
+                    return thumb;
+                }
+            }
+        }
         let glyph: gpui::AnyElement = match self.status {
             ToolStatus::Pending | ToolStatus::Running => spinner((id.clone(), "spinner")).size(px(STATUS_GLYPH)).fluid(cx).into_any_element(),
             ToolStatus::Success => status_check(p.success).into_any_element(),
@@ -435,9 +445,9 @@ impl RenderOnce for ToolCard {
         };
         // A card with nothing under its header has nothing to open: no
         // chevron, no click.
-        let Some(body) = body else { return card.chevron(false).hover_tint(false) };
+        let Some(body) = body else { return card.chevron(false).hover_tint(false).into_any_element() };
         let toggle = emit(ToolCardIntent::Toggle);
-        card.body(body).on_toggle(move |e, w, cx| toggle(e, w, cx))
+        card.body(body).on_toggle(move |e, w, cx| toggle(e, w, cx)).into_any_element()
     }
 }
 
@@ -718,6 +728,54 @@ fn shot_box((w, h): (f32, f32)) -> (f32, f32) {
     (w * scale, h * scale)
 }
 
+/// A finished screenshot's thumbnail: at most this tall and this wide.
+const THUMB_MAX_H: f32 = 96.0;
+const THUMB_MAX_W: f32 = 180.0;
+
+/// The thumbnail's box: the picture's shape inside [`THUMB_MAX_W`] ×
+/// [`THUMB_MAX_H`], never enlarged.
+fn thumb_box((w, h): (f32, f32)) -> (f32, f32) {
+    let scale = (THUMB_MAX_H / h).min(THUMB_MAX_W / w).min(1.0);
+    (w * scale, h * scale)
+}
+
+/// A finished screenshot: a caption line (the verb, then the target muted)
+/// and the picture as a small rounded thumbnail with a hairline, which opens
+/// the picture where the host shows images. `None` when the picture is
+/// gone: the card stands in, as before.
+fn shot_thumbnail(p: &Palette, id: &ElementId, verb: &SharedString, target: &SharedString, path: &str, on_link: Option<LinkHandler>, cx: &App) -> Option<gpui::AnyElement> {
+    let path = std::path::PathBuf::from(path);
+    let (w, h) = thumb_box(picture_size(&path)?);
+    let mut tile = div()
+        .id((id.clone(), "thumb"))
+        .debug_selector(|| "tool-card-thumb".to_owned())
+        .relative()
+        .w(px(w))
+        .h(px(h))
+        .rounded(px(SHOT_RADIUS))
+        .overflow_hidden()
+        .bg(p.surface_3)
+        .child(div().absolute().inset_0().child(gpui::img(path.clone()).object_fit(gpui::ObjectFit::Cover).size_full()))
+        .child(div().absolute().inset_0().rounded(px(SHOT_RADIUS)).border_1().border_color(p.line));
+    if let Some(open) = on_link {
+        let label = "Open the screenshot";
+        record_ax_label(label);
+        let target = path.to_string_lossy().into_owned();
+        tile = tile.cursor_pointer().role(gpui::Role::Button).aria_label(label).on_click(move |_, w, cx| {
+            cx.stop_propagation();
+            open(target.clone(), w, cx)
+        });
+    }
+    let line = h_flex()
+        .gap(px(scale::SP_2))
+        .min_w(px(0.0))
+        .ui(TextRole::Body, cx)
+        .text_color(p.fg_muted)
+        .child(div().whitespace_nowrap().child(verb.clone()))
+        .when(!target.is_empty(), |line| line.child(div().min_w(px(0.0)).truncate().mono(TextRole::Mono, cx).text_color(p.ink_4).child(one_line(target))));
+    Some(v_flex().id(id.clone()).w_full().gap(px(scale::SP_2)).child(line).child(tile).into_any_element())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn browser_body(p: &Palette, id: &ElementId, screenshot: Option<&str>, caption: Option<&str>, live: bool, on_link: Option<LinkHandler>, window: &mut Window, cx: &mut App) -> impl IntoElement {
     // The ring pulses on the ease-out curve every 1.6 s — but only while the
@@ -867,6 +925,61 @@ mod tests {
             let target = cx.debug_bounds("tool-card-target").expect("the target is a link");
             cx.simulate_click(target.center(), Modifiers::none());
             assert_eq!(*got.borrow(), vec!["src/tally.py".to_owned()]);
+        }
+    }
+
+    mod screenshot_thumbnail {
+        use super::super::{thumb_box, tool_card};
+        use aui_protocol::{ToolBody, ToolStatus};
+        use gpui::{div, prelude::*, px, Context, Modifiers, Window};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        struct Host(Rc<RefCell<Vec<String>>>, String, ToolStatus);
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let got = self.0.clone();
+                let body = ToolBody::Browser { action: String::new(), screenshot: Some(self.1.clone()), caption: None };
+                div().w(px(600.0)).child(tool_card("shot", "Took a screenshot", "shot-1.png", self.2, body).on_link(move |target, _, _| got.borrow_mut().push(target)))
+            }
+        }
+
+        fn picture() -> String {
+            let path = std::env::temp_dir().join(format!("aui-thumb-{}.png", std::process::id()));
+            image::RgbImage::new(800, 600).save(&path).expect("writes the picture");
+            path.to_string_lossy().into_owned()
+        }
+
+        /// Owner 18 Dec 2026: a finished screenshot is a small thumbnail,
+        /// not a card to open, and the thumbnail opens the picture.
+        #[gpui::test]
+        fn a_finished_screenshot_is_a_thumbnail_that_opens_the_picture(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+            let got = Rc::new(RefCell::new(Vec::new()));
+            let path = picture();
+            let (_host, cx) = cx.add_window_view(|_, _| Host(got.clone(), path.clone(), ToolStatus::Success));
+            cx.run_until_parked();
+            let thumb = cx.debug_bounds("tool-card-thumb").expect("the thumbnail draws");
+            assert_eq!((f32::from(thumb.size.width), f32::from(thumb.size.height)), (128.0, 96.0), "800 × 600 fits 96 tall");
+            cx.simulate_click(thumb.center(), Modifiers::none());
+            assert_eq!(*got.borrow(), vec![path]);
+        }
+
+        /// A capture still running keeps its card (the ring shows it working).
+        #[gpui::test]
+        fn a_running_screenshot_keeps_its_card(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+            let (_host, cx) = cx.add_window_view(|_, _| Host(Rc::default(), picture(), ToolStatus::Running));
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("tool-card-thumb").is_none());
+        }
+
+        #[test]
+        fn the_thumbnail_keeps_the_shape_and_never_grows() {
+            assert_eq!(thumb_box((800.0, 600.0)), (128.0, 96.0));
+            assert_eq!(thumb_box((1600.0, 400.0)), (180.0, 45.0));
+            assert_eq!(thumb_box((60.0, 40.0)), (60.0, 40.0));
         }
     }
 

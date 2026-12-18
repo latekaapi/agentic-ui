@@ -359,8 +359,9 @@ mod tests {
         assert_eq!(scale::OV_HOVER_DARK, 0.06);
         assert_eq!(scale::OV_PRESSED_LIGHT, 0.10);
         // Reading and code text roles.
-        assert_eq!((scale::T_READ_FS, scale::T_READ_LH), (16.0, 26.0));
-        assert_eq!((scale::T_READ_MONO_FS, scale::T_READ_MONO_LH), (13.5, 22.0));
+        assert_eq!((scale::T_READ_FS, scale::T_READ_LH), (15.0, 24.0));
+        assert_eq!((scale::T_READ_FS_C, scale::T_READ_LH_C), (14.0, 21.0));
+        assert_eq!((scale::T_READ_MONO_FS, scale::T_READ_MONO_LH), (13.0, 21.0));
         assert_eq!((scale::ROW_GAP, scale::LIST_INSET, scale::R_8), (2.0, 8.0, 8.0));
         // the transcript column and its card heads.
         assert_eq!((scale::TRANSCRIPT_MAX, scale::TRANSCRIPT_INSET, scale::CARD_HEAD), (760.0, 32.0, 36.0));
@@ -371,7 +372,7 @@ mod tests {
         assert_eq!((scale::PALETTE_W, scale::PALETTE_ROW, scale::PALETTE_TOP, scale::SCRIM), (640.0, 36.0, 0.18, 0.5));
         assert_eq!((scale::BTN_H, scale::BTN_H_DENSE, scale::FIELD_H), (32.0, 28.0, 32.0));
         // Markdown headings in the reading scale.
-        assert_eq!((scale::T_H1_FS, scale::T_H1_LH, scale::T_H2_FS, scale::T_H2_LH, scale::T_H3_FS, scale::T_H3_LH), (22.0, 30.0, 19.0, 28.0, 17.0, 26.0));
+        assert_eq!((scale::T_H1_FS, scale::T_H1_LH, scale::T_H2_FS, scale::T_H2_LH, scale::T_H3_FS, scale::T_H3_LH), (20.0, 28.0, 17.5, 26.0, 16.0, 24.0));
     }
 
     #[test]

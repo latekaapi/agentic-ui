@@ -479,7 +479,7 @@ impl RenderOnce for CodeView {
 
 
 /// The file preview's Markdown: it reads like an answer —
-/// the transcript's renderer at the answer's scale (body 16 / 26, h1 24 / 32,
+/// the transcript's renderer at the answer's scale (body 15 / 24, h1 24 / 32,
 /// h2 20 / 28 with 28 above and 10 below, code blocks Raised), inline code on
 /// the 9 % overlay, padded 16 / 20 / 24 on the sheet. Not the white page.
 ///
