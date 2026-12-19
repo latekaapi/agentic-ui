@@ -728,35 +728,77 @@ fn shot_box((w, h): (f32, f32)) -> (f32, f32) {
     (w * scale, h * scale)
 }
 
-/// A finished screenshot's thumbnail: at most this tall and this wide.
-const THUMB_MAX_H: f32 = 96.0;
-const THUMB_MAX_W: f32 = 180.0;
+/// A finished screenshot's thumbnail sits on the row's own line: one
+/// control row tall ([`scale::H_XS`]) and at most this wide.
+const THUMB_MAX_H: f32 = scale::H_XS;
+const THUMB_MAX_W: f32 = 36.0;
+/// Hovering the thumbnail shows the picture larger, at most this big.
+const PEEK_MAX_W: f32 = 360.0;
+const PEEK_MAX_H: f32 = 240.0;
 
-/// The thumbnail's box: the picture's shape inside [`THUMB_MAX_W`] ×
-/// [`THUMB_MAX_H`], never enlarged.
-fn thumb_box((w, h): (f32, f32)) -> (f32, f32) {
-    let scale = (THUMB_MAX_H / h).min(THUMB_MAX_W / w).min(1.0);
+/// The picture's shape inside `max_w` × `max_h`, never enlarged.
+fn fit_box((w, h): (f32, f32), max_w: f32, max_h: f32) -> (f32, f32) {
+    let scale = (max_h / h).min(max_w / w).min(1.0);
     (w * scale, h * scale)
 }
 
-/// A finished screenshot: a caption line (the verb, then the target muted)
-/// and the picture as a small rounded thumbnail with a hairline, which opens
-/// the picture where the host shows images. `None` when the picture is
-/// gone: the card stands in, as before.
-fn shot_thumbnail(p: &Palette, id: &ElementId, verb: &SharedString, target: &SharedString, path: &str, on_link: Option<LinkHandler>, cx: &App) -> Option<gpui::AnyElement> {
-    let path = std::path::PathBuf::from(path);
-    let (w, h) = thumb_box(picture_size(&path)?);
-    let mut tile = div()
-        .id((id.clone(), "thumb"))
-        .debug_selector(|| "tool-card-thumb".to_owned())
+/// The thumbnail's box: the picture's shape inside [`THUMB_MAX_W`] ×
+/// [`THUMB_MAX_H`], never enlarged.
+fn thumb_box(size: (f32, f32)) -> (f32, f32) {
+    fit_box(size, THUMB_MAX_W, THUMB_MAX_H)
+}
+
+/// A rounded picture with a hairline over it, `w` × `h`.
+fn picture_tile(p: &Palette, path: &std::path::Path, (w, h): (f32, f32), radius: f32) -> gpui::Div {
+    div()
         .relative()
+        .flex_none()
         .w(px(w))
         .h(px(h))
-        .rounded(px(SHOT_RADIUS))
+        .rounded(px(radius))
         .overflow_hidden()
         .bg(p.surface_3)
-        .child(div().absolute().inset_0().child(gpui::img(path.clone()).object_fit(gpui::ObjectFit::Cover).size_full()))
-        .child(div().absolute().inset_0().rounded(px(SHOT_RADIUS)).border_1().border_color(p.line));
+        .child(div().absolute().inset_0().child(gpui::img(path.to_owned()).object_fit(gpui::ObjectFit::Cover).size_full()))
+        .child(div().absolute().inset_0().rounded(px(radius)).border_1().border_color(p.line))
+}
+
+/// The hover preview of a screenshot thumbnail: the picture larger, on the
+/// tooltip's floating surface (owner, 20 Dec 2026).
+struct ShotPeek {
+    path: std::path::PathBuf,
+    size: (f32, f32),
+}
+
+impl gpui::Render for ShotPeek {
+    fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        let p = cx.aui().colors;
+        div()
+            .debug_selector(|| "tool-card-thumb-peek".to_owned())
+            .p(px(scale::SP_2))
+            .rounded(px(scale::R_6))
+            .bg(p.overlay)
+            .border_1()
+            .border_color(p.line_strong)
+            .shadow(p.floating_shadow())
+            .child(picture_tile(&p, &self.path, fit_box(self.size, PEEK_MAX_W, PEEK_MAX_H), scale::R_XS))
+    }
+}
+
+/// A finished screenshot: one line, the verb, the target muted, and the
+/// picture as a tiny thumbnail at the end of the line (owner, 20 Dec 2026:
+/// the thumbnail under the line looked undesigned). Hovering the thumbnail
+/// shows the picture larger; clicking it opens the picture where the host
+/// shows images. `None` when the picture is gone: the card stands in, as
+/// before.
+fn shot_thumbnail(p: &Palette, id: &ElementId, verb: &SharedString, target: &SharedString, path: &str, on_link: Option<LinkHandler>, cx: &App) -> Option<gpui::AnyElement> {
+    let path = std::path::PathBuf::from(path);
+    let size = picture_size(&path)?;
+    let peek_path = path.clone();
+    let mut tile = picture_tile(p, &path, thumb_box(size), scale::R_XS)
+        .id((id.clone(), "thumb"))
+        .debug_selector(|| "tool-card-thumb".to_owned())
+        .tooltip(move |_, cx| cx.new(|_| ShotPeek { path: peek_path.clone(), size }).into())
+        .tooltip_show_delay(crate::data::TIP_DELAY);
     if let Some(open) = on_link {
         let label = "Open the screenshot";
         record_ax_label(label);
@@ -766,14 +808,21 @@ fn shot_thumbnail(p: &Palette, id: &ElementId, verb: &SharedString, target: &Sha
             open(target.clone(), w, cx)
         });
     }
-    let line = h_flex()
-        .gap(px(scale::SP_2))
-        .min_w_0()
-        .ui(TextRole::Body, cx)
-        .text_color(p.fg_muted)
-        .child(div().whitespace_nowrap().child(verb.clone()))
-        .when(!target.is_empty(), |line| line.child(div().min_w_0().truncate().mono(TextRole::Mono, cx).text_color(p.ink_4).child(one_line(target))));
-    Some(v_flex().id(id.clone()).w_full().gap(px(scale::SP_2)).child(line).child(tile).into_any_element())
+    Some(
+        h_flex()
+            .id(id.clone())
+            .debug_selector(|| "tool-card-shot-line".to_owned())
+            .w_full()
+            .min_w_0()
+            .items_center()
+            .gap(px(scale::SP_3))
+            .ui(TextRole::Body, cx)
+            .text_color(p.fg_muted)
+            .child(div().flex_none().whitespace_nowrap().child(verb.clone()))
+            .when(!target.is_empty(), |line| line.child(div().min_w_0().truncate().mono(TextRole::Mono, cx).text_color(p.ink_4).child(one_line(target))))
+            .child(tile)
+            .into_any_element(),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -947,7 +996,7 @@ mod tests {
 
         fn picture() -> String {
             let path = std::env::temp_dir().join(format!("aui-thumb-{}.png", std::process::id()));
-            image::RgbImage::new(800, 600).save(&path).expect("writes the picture");
+            image::RgbImage::new(800, 500).save(&path).expect("writes the picture");
             path.to_string_lossy().into_owned()
         }
 
@@ -961,9 +1010,26 @@ mod tests {
             let (_host, cx) = cx.add_window_view(|_, _| Host(got.clone(), path.clone(), ToolStatus::Success));
             cx.run_until_parked();
             let thumb = cx.debug_bounds("tool-card-thumb").expect("the thumbnail draws");
-            assert_eq!((f32::from(thumb.size.width), f32::from(thumb.size.height)), (128.0, 96.0), "800 × 600 fits 96 tall");
+            assert_eq!((f32::from(thumb.size.width), f32::from(thumb.size.height)), (32.0, 20.0), "800 × 500 fits the line, 20 tall");
+            let line = cx.debug_bounds("tool-card-shot-line").expect("the line draws");
+            assert!(f32::from(line.size.height) <= 24.0, "one line, the thumbnail on it: {:?}", line.size);
             cx.simulate_click(thumb.center(), Modifiers::none());
             assert_eq!(*got.borrow(), vec![path]);
+        }
+
+        /// Owner 20 Dec 2026: hovering the thumbnail shows the picture larger.
+        #[gpui::test]
+        fn hovering_the_thumbnail_shows_the_picture_larger(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+            let (_host, cx) = cx.add_window_view(|_, _| Host(Rc::default(), picture(), ToolStatus::Success));
+            cx.run_until_parked();
+            let thumb = cx.debug_bounds("tool-card-thumb").expect("the thumbnail draws");
+            assert!(cx.debug_bounds("tool-card-thumb-peek").is_none());
+            cx.simulate_mouse_move(thumb.center(), None, Modifiers::none());
+            cx.executor().advance_clock(crate::data::TIP_DELAY * 2);
+            cx.run_until_parked();
+            let peek = cx.debug_bounds("tool-card-thumb-peek").expect("the preview shows");
+            assert!(peek.size.width > thumb.size.width * 4.0, "{peek:?} is the picture larger");
         }
 
         /// A capture still running keeps its card (the ring shows it working).
@@ -977,9 +1043,9 @@ mod tests {
 
         #[test]
         fn the_thumbnail_keeps_the_shape_and_never_grows() {
-            assert_eq!(thumb_box((800.0, 600.0)), (128.0, 96.0));
-            assert_eq!(thumb_box((1600.0, 400.0)), (180.0, 45.0));
-            assert_eq!(thumb_box((60.0, 40.0)), (60.0, 40.0));
+            assert_eq!(thumb_box((800.0, 500.0)), (32.0, 20.0));
+            assert_eq!(thumb_box((1600.0, 400.0)), (36.0, 9.0));
+            assert_eq!(thumb_box((30.0, 10.0)), (30.0, 10.0));
         }
     }
 

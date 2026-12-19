@@ -315,12 +315,33 @@ pub struct CriteriaTask {
 pub struct CriteriaCard {
     id: ElementId,
     tasks: Vec<CriteriaTask>,
+    open: bool,
+    on_toggle: Option<ToggleHandler>,
 }
 
+/// What a [`CriteriaCard`]'s header does.
+type ToggleHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+
 /// The summary over `tasks`: each task, then each of its criteria with its
-/// state and what proved it.
+/// state and what proved it. Open, and fixed open until
+/// [`CriteriaCard::on_toggle`] gives its header something to do.
 pub fn criteria_card(id: impl Into<ElementId>, tasks: Vec<CriteriaTask>) -> CriteriaCard {
-    CriteriaCard { id: id.into(), tasks }
+    CriteriaCard { id: id.into(), tasks, open: true, on_toggle: None }
+}
+
+impl CriteriaCard {
+    /// Folded to its header line (the headline stays), or open.
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+
+    /// The header folds and unfolds the card (owner, 20 Dec 2026): the host
+    /// flips what it passes to [`CriteriaCard::open`].
+    pub fn on_toggle(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_toggle = Some(Rc::new(f));
+        self
+    }
 }
 
 /// Show how many were met once there is a verdict. An unchecked set has no score.
@@ -349,6 +370,7 @@ impl RenderOnce for CriteriaCard {
             for (l, line) in task.lines.iter().enumerate() {
                 block = block.child(
                     h_flex()
+                        .debug_selector(|| "criteria-line".to_owned())
                         .w_full()
                         .gap(px(scale::SP_2))
                         .items_center()
@@ -361,12 +383,15 @@ impl RenderOnce for CriteriaCard {
             }
             body = body.child(block);
         }
-        transcript_card(self.id.clone(), true)
-            .chevron(false)
-            .hover_tint(false)
+        let card = transcript_card(self.id.clone(), self.open || self.on_toggle.is_none())
             .header(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child("Delegated work"))
-            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(headline))
+            .header(div().debug_selector(|| "criteria-headline".to_owned()).flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(headline))
             .body(body)
+            .unmount_when_closed();
+        match self.on_toggle {
+            Some(toggle) => card.on_toggle(move |_, w, cx| toggle(w, cx)),
+            None => card.chevron(false).hover_tint(false),
+        }
     }
 }
 
@@ -392,6 +417,44 @@ mod tests {
         assert_eq!(criteria_headline(&tasks), "0 of 4 criteria met");
         tasks[0].lines[2] = line(CriterionState::Met);
         assert_eq!(criteria_headline(&tasks), "1 of 4 criteria met");
+    }
+
+    mod folding {
+        use super::super::*;
+        use gpui::{Context, Modifiers};
+        use std::cell::Cell;
+
+        struct Host(Rc<Cell<bool>>);
+
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let line = CriterionLine { text: "Tests pass".into(), state: CriterionState::Met, by: "the check".into() };
+                let tasks = vec![CriteriaTask { title: "Add it".into(), provider: "Codex".into(), lines: vec![line] }];
+                let open = self.0.clone();
+                let host = cx.entity();
+                div().w(px(600.0)).child(criteria_card("summary", tasks).open(open.get()).on_toggle(move |_, cx| {
+                    open.set(!open.get());
+                    host.update(cx, |_, cx| cx.notify());
+                }))
+            }
+        }
+
+        /// Owner 20 Dec 2026: the summary folds to its header and opens again.
+        #[gpui::test]
+        fn the_header_folds_and_unfolds_the_summary(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+            let open = Rc::new(Cell::new(true));
+            let (_host, cx) = cx.add_window_view(|_, _| Host(open.clone()));
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("criteria-line").is_some(), "open, the criteria show");
+            let header = cx.debug_bounds("criteria-headline").expect("the headline draws").center();
+            cx.simulate_click(header, Modifiers::none());
+            assert!(!open.get(), "a click on the header folds it");
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("criteria-headline").map(|b| b.center()), Some(header), "folded, the headline stays where it was");
+            cx.simulate_click(header, Modifiers::none());
+            assert!(open.get(), "and a second opens it again");
+        }
     }
 
     #[test]
