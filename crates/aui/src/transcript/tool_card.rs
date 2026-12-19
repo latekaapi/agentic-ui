@@ -768,11 +768,11 @@ fn shot_thumbnail(p: &Palette, id: &ElementId, verb: &SharedString, target: &Sha
     }
     let line = h_flex()
         .gap(px(scale::SP_2))
-        .min_w(px(0.0))
+        .min_w_0()
         .ui(TextRole::Body, cx)
         .text_color(p.fg_muted)
         .child(div().whitespace_nowrap().child(verb.clone()))
-        .when(!target.is_empty(), |line| line.child(div().min_w(px(0.0)).truncate().mono(TextRole::Mono, cx).text_color(p.ink_4).child(one_line(target))));
+        .when(!target.is_empty(), |line| line.child(div().min_w_0().truncate().mono(TextRole::Mono, cx).text_color(p.ink_4).child(one_line(target))));
     Some(v_flex().id(id.clone()).w_full().gap(px(scale::SP_2)).child(line).child(tile).into_any_element())
 }
 
