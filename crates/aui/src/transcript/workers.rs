@@ -344,14 +344,31 @@ impl CriteriaCard {
     }
 }
 
-/// Show how many were met once there is a verdict. An unchecked set has no score.
+/// How many criteria stand in each state, the kinds that have any: "13
+/// criteria met · 1 not met · 28 nobody has judged". Never a score out of the
+/// whole: what nobody judged is not a criterion the work failed.
 pub(crate) fn criteria_headline(tasks: &[CriteriaTask]) -> String {
     let all: Vec<&CriterionLine> = tasks.iter().flat_map(|t| t.lines.iter()).collect();
-    if !all.is_empty() && all.iter().all(|line| matches!(line.state, CriterionState::NotProven | CriterionState::YourCall)) {
-        return format!("{} not checked", all.len());
+    let kinds = [
+        (CriterionState::Met, "met"),
+        (CriterionState::NotMet, "not met"),
+        (CriterionState::YourCall, "for you to judge"),
+        (CriterionState::NotProven, "nobody has judged"),
+    ];
+    let mut parts: Vec<String> = Vec::new();
+    for (state, words) in kinds {
+        let count = all.iter().filter(|line| line.state == state).count();
+        if count > 0 {
+            // The first part says what is counted.
+            let noun = match (parts.is_empty(), count) {
+                (true, 1) => " criterion",
+                (true, _) => " criteria",
+                _ => "",
+            };
+            parts.push(format!("{count}{noun} {words}"));
+        }
     }
-    let met = all.iter().filter(|l| l.state == CriterionState::Met).count();
-    format!("{met} of {} criteria met", all.len())
+    parts.join(" · ")
 }
 
 impl RenderOnce for CriteriaCard {
@@ -410,13 +427,13 @@ mod tests {
             title: "Review".into(), provider: "Local".into(),
             lines: (0..4).map(|_| line(CriterionState::NotProven)).collect(),
         }];
-        assert_eq!(criteria_headline(&tasks), "4 not checked");
+        assert_eq!(criteria_headline(&tasks), "4 criteria nobody has judged");
         tasks[0].lines[1] = line(CriterionState::YourCall);
-        assert_eq!(criteria_headline(&tasks), "4 not checked");
+        assert_eq!(criteria_headline(&tasks), "1 criterion for you to judge · 3 nobody has judged");
         tasks[0].lines[0] = line(CriterionState::NotMet);
-        assert_eq!(criteria_headline(&tasks), "0 of 4 criteria met");
+        assert_eq!(criteria_headline(&tasks), "1 criterion not met · 1 for you to judge · 2 nobody has judged");
         tasks[0].lines[2] = line(CriterionState::Met);
-        assert_eq!(criteria_headline(&tasks), "1 of 4 criteria met");
+        assert_eq!(criteria_headline(&tasks), "1 criterion met · 1 not met · 1 for you to judge · 1 nobody has judged");
     }
 
     mod folding {
@@ -469,7 +486,7 @@ mod tests {
         assert_eq!(chain.states().len(), 3);
         let line = |state| CriterionLine { text: "x".into(), state, by: "the check".into() };
         let tasks = vec![CriteriaTask { title: "a".into(), provider: "Codex".into(), lines: vec![line(CriterionState::Met), line(CriterionState::NotProven)] }];
-        assert_eq!(criteria_headline(&tasks), "1 of 2 criteria met");
+        assert_eq!(criteria_headline(&tasks), "1 criterion met · 1 nobody has judged");
         assert!(WorkerState::NeedsYou.settled() && !WorkerState::Checking.settled());
     }
 }
