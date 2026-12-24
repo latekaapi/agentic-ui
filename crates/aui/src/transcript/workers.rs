@@ -28,6 +28,10 @@ pub enum WorkerState {
     Checking,
     /// The check passed.
     Passed,
+    /// A review that found the work may go in.
+    Accepted,
+    /// A review that holds the work: finished, and never a pass.
+    Held,
     /// It finished, and nothing proved any of its criteria: neither passed
     /// nor failed, so it never reads as a verdict it did not get.
     Unchecked,
@@ -50,6 +54,8 @@ impl WorkerState {
             Self::Running => "Working",
             Self::Checking => "Checking",
             Self::Passed => "Passed",
+            Self::Accepted => "Accepted",
+            Self::Held => "Hold",
             Self::Unchecked => "Finished, not checked",
             Self::Failed => "Failed",
             Self::NeedsYou => "Needs you",
@@ -60,13 +66,13 @@ impl WorkerState {
 
     /// Done with: nothing more happens without someone.
     pub fn settled(self) -> bool {
-        matches!(self, Self::Passed | Self::Unchecked | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
+        matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Unchecked | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
     }
 
     fn color(self, p: &Palette) -> Hsla {
         match self {
-            Self::Passed | Self::Landed => p.success,
-            Self::Failed => p.danger,
+            Self::Passed | Self::Accepted | Self::Landed => p.success,
+            Self::Failed | Self::Held => p.danger,
             Self::NeedsYou => p.warning,
             Self::Running | Self::Checking | Self::Starting => p.accent,
             Self::Waiting | Self::Stopped | Self::Unchecked => p.fg_muted,
@@ -483,6 +489,9 @@ mod tests {
         // A-066: finished with nothing proven is not "passed".
         assert_eq!(workers_headline(&[row(WorkerState::Unchecked)]), "1 finished, not checked");
         assert!(WorkerState::Unchecked.settled());
+        // A review's hold is an ending of its own, never a pass.
+        assert_eq!(workers_headline(&[row(WorkerState::Passed), row(WorkerState::Held)]), "1 passed · 1 hold");
+        assert!(WorkerState::Held.settled() && WorkerState::Accepted.settled());
         assert_eq!(chain.states().len(), 3);
         let line = |state| CriterionLine { text: "x".into(), state, by: "the check".into() };
         let tasks = vec![CriteriaTask { title: "a".into(), provider: "Codex".into(), lines: vec![line(CriterionState::Met), line(CriterionState::NotProven)] }];

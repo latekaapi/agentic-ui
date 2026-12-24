@@ -463,15 +463,17 @@ impl RenderOnce for QuestionCard {
         }
         card = card.child(options.pb(px(8.0)));
 
-        // "Explain instead": the field is the host's, the buttons are the card's.
-        if self.clarify_open {
-            if let Some(slot) = self.clarify_slot.take() {
-                card = card.child(div().mx(px(OPT_MARGIN_X)).mb(px(OTHER_MARGIN_BOTTOM)).child(slot));
-            }
+        // The person's own words: the field is the host's, the buttons are
+        // the card's.
+        let field = self.clarify_slot.take().filter(|_| self.clarify_open);
+        let typing = field.is_some();
+        if let Some(slot) = field {
+            card = card.child(div().mx(px(OPT_MARGIN_X)).mb(px(OTHER_MARGIN_BOTTOM)).child(slot));
         }
 
-        // "Other": a 32 px Well input with the edit glyph.
-        if self.allow_other {
+        // "Other": a 32 px Well row with the edit glyph, which asks the host
+        // for the field and stands down for it.
+        if self.allow_other && !typing {
             let other_id: ElementId = (id.clone(), "other").into();
             record_ax_label("Other, type your own answer");
             let mut other = h_flex()
