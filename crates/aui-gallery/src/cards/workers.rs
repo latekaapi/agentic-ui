@@ -3,7 +3,7 @@
 //! beside its lead with a composer, and the per-criterion summary card.
 
 use aui::data::{button, icon_button};
-use aui::transcript::{criteria_card, workers_block, CriteriaTask, CriterionLine, CriterionState, WorkerRow, WorkerState};
+use aui::transcript::{criteria_card, workers_block, CriteriaTask, CriterionLine, CriterionState, TaskScreens, WorkerRow, WorkerState};
 use aui_icons::IconName;
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
 use gpui::{div, prelude::*, px, AnyElement, App, Window};
@@ -52,11 +52,11 @@ pub fn build_summary(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(criteria_card(
             "criteria",
             vec![
-                CriteriaTask { title: "Write 15 questions".into(), provider: "Claude Code".into(), lines: vec![line("15 questions on fractions", CriterionState::NotProven, "nothing checks it"), line("The tests pass", CriterionState::Met, "the check")] },
-                CriteriaTask { title: "Review them".into(), provider: "Codex".into(), lines: vec![line("Each question reviewed as correct", CriterionState::Met, "the reviewer")] },
-                CriteriaTask { title: "Import the approved ones".into(), provider: "Muse".into(), lines: vec![line("14 rows in the questions table", CriterionState::Met, "the check"), line("The wording suits Quiz", CriterionState::YourCall, "you")] },
+                CriteriaTask { title: "Write 15 questions".into(), provider: "Claude Code".into(), lines: vec![line("15 questions on fractions", CriterionState::NotProven, "nothing checks it"), line("The tests pass", CriterionState::Met, "the check")], screens: Some(TaskScreens { key: "write".into(), words: "4 screens, 4 captured, 3 opened by a reviewer".into() }) },
+                CriteriaTask { title: "Review them".into(), provider: "Codex".into(), lines: vec![line("Each question reviewed as correct", CriterionState::Met, "the reviewer")], screens: None },
+                CriteriaTask { title: "Import the approved ones".into(), provider: "Muse".into(), lines: vec![line("14 rows in the questions table", CriterionState::Met, "the check"), line("The wording suits Quiz", CriterionState::YourCall, "you")], screens: None },
             ],
-        ))
+        ).on_screens(|_, _, _| {}))
         .into_any_element()
 }
 

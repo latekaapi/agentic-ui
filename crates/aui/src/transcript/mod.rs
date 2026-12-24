@@ -83,5 +83,5 @@ pub use code::{code_block, diff_block, CodeBlock, CodeBlockAction, DiffBlock, Di
 pub(crate) use syntax::syntax_runs_in;
 pub use summary::{summary_card, SummaryAction, SummaryCard};
 pub use goal::{goal_offer, goal_pill, GoalAction, GoalOffer, GoalOfferAction, GoalPill, GoalPillModel, GoalPillState};
-pub use workers::{criteria_card, own_task_card, workers_block, workers_headline, CriteriaCard, CriteriaTask, CriterionLine, CriterionState, OwnTask, OwnTaskCard, WorkerRow, WorkerState, WorkersAction, WorkersBlock};
+pub use workers::{criteria_card, own_task_card, workers_block, workers_headline, CriteriaCard, CriteriaTask, CriterionLine, CriterionState, OwnTask, OwnTaskCard, TaskScreens, WorkerRow, WorkerState, WorkersAction, WorkersBlock};
 pub use status::{error_card, jump_pill, needs_you_banner, retry_row, status_row, ErrorCard, JumpPill, NeedsYouBanner, RetryRow, StatusLead, StatusRow};

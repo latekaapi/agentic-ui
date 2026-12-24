@@ -18,7 +18,7 @@ use crate::transcript::card::transcript_card;
 /// The columns after the title, so the rows line up: the longest provider
 /// name shown whole, `Finished, not checked`, and `12h 59m`.
 const PROVIDER_W: f32 = 88.0;
-const STATE_W: f32 = 132.0;
+const STATE_W: f32 = 148.0;
 const ELAPSED_W: f32 = 52.0;
 /// How much of its title's place a note may take.
 const NOTE_SHARE: f32 = 0.45;
@@ -380,9 +380,10 @@ impl CriterionLine {
             .items_center()
             .pl(px(scale::SP_3))
             .child(mark(id, self.state.agent_state()))
-            .child(div().flex_1().min_w_0().truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(self.text.clone()))
-            .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(self.state.color(p)).child(self.state.word()))
-            .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(self.proof_words()))
+            .text_role(TextRole::Caption, cx)
+            .child(div().flex_1().min_w_0().truncate().text_color(p.fg).child(self.text.clone()))
+            .child(div().flex_none().text_color(self.state.color(p)).child(self.state.word()))
+            .child(div().flex_none().text_color(p.ink_4).child(self.proof_words()))
     }
 }
 
@@ -475,6 +476,18 @@ pub struct CriteriaTask {
     pub provider: SharedString,
     /// Its criteria.
     pub lines: Vec<CriterionLine>,
+    /// The screens captured of its work, when there are any.
+    pub screens: Option<TaskScreens>,
+}
+
+/// The captures of a task's screens, one row of the summary.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskScreens {
+    /// What [`CriteriaCard::on_screens`] is given: the host's own key.
+    pub key: SharedString,
+    /// How many, and who looked: "4 screens, 3 captured, 1 opened by a
+    /// reviewer".
+    pub words: SharedString,
 }
 
 /// The per-criterion summary card. Build with [`criteria_card`].
@@ -484,19 +497,29 @@ pub struct CriteriaCard {
     tasks: Vec<CriteriaTask>,
     open: bool,
     on_toggle: Option<ToggleHandler>,
+    on_screens: Option<ScreensHandler>,
 }
 
 /// What a [`CriteriaCard`]'s header does.
 type ToggleHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+/// What a task's Screens row does, given its key.
+type ScreensHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// The summary over `tasks`: each task, then each of its criteria with its
 /// state and what proved it. Open, and fixed open until
 /// [`CriteriaCard::on_toggle`] gives its header something to do.
 pub fn criteria_card(id: impl Into<ElementId>, tasks: Vec<CriteriaTask>) -> CriteriaCard {
-    CriteriaCard { id: id.into(), tasks, open: true, on_toggle: None }
+    CriteriaCard { id: id.into(), tasks, open: true, on_toggle: None, on_screens: None }
 }
 
 impl CriteriaCard {
+    /// Open a task's captures, by [`TaskScreens::key`]: its Screens row
+    /// becomes a link.
+    pub fn on_screens(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.on_screens = Some(Rc::new(f));
+        self
+    }
+
     /// Folded to its header line (the headline stays), or open.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
@@ -554,6 +577,27 @@ impl RenderOnce for CriteriaCard {
             for (l, line) in task.lines.iter().enumerate() {
                 block = block.child(line.row((self.id.clone(), SharedString::from(format!("mark-{t}-{l}"))), &p, cx));
             }
+            if let Some(TaskScreens { key, words }) = task.screens.clone() {
+                let name = match self.on_screens.clone() {
+                    Some(open) => {
+                        let id = (self.id.clone(), SharedString::from(format!("screens-{t}")));
+                        crate::data::link(id, "Screens", crate::data::LinkStyle::Muted, &p, move |_, w, cx| open(&key, w, cx)).flex_none().into_any_element()
+                    }
+                    None => div().flex_none().child("Screens").into_any_element(),
+                };
+                block = block.child(
+                    h_flex()
+                        .debug_selector(|| "task-screens".to_owned())
+                        .w_full()
+                        // Under the criteria, past their marks.
+                        .pl(px(scale::SP_5))
+                        .gap(px(scale::SP_2))
+                        .text_role(TextRole::Caption, cx)
+                        .text_color(p.fg_muted)
+                        .child(name)
+                        .child(div().flex_1().min_w_0().truncate().child(words)),
+                );
+            }
             body = body.child(block);
         }
         let card = transcript_card(self.id.clone(), self.open || self.on_toggle.is_none())
@@ -610,6 +654,36 @@ mod tests {
         assert!(title.size.width > px(30.0) && elapsed.right() <= px(440.0 - scale::H_SM), "{title:?} and {elapsed:?} fit the card with its button");
     }
 
+    struct Summary(Option<TaskScreens>, Rc<std::cell::RefCell<Vec<SharedString>>>);
+
+    impl gpui::Render for Summary {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let opened = self.1.clone();
+            let task = CriteriaTask { title: "Calm the trip sheet".into(), provider: "Codex".into(), lines: Vec::new(), screens: self.0.clone() };
+            div().w(px(700.0)).child(criteria_card("summary", vec![task]).on_screens(move |key, _, _| opened.borrow_mut().push(key.clone())))
+        }
+    }
+
+    /// Harness plan 101 V4: a task with captures has a Screens row, and its
+    /// link opens that task's.
+    #[gpui::test]
+    fn a_tasks_screens_open_by_their_key(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let opened = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let screens = TaskScreens { key: "task-7".into(), words: "2 screens, 2 captured, 0 opened by a reviewer".into() };
+        let (host, cx) = cx.add_window_view(|_, _| Summary(Some(screens), opened.clone()));
+        cx.run_until_parked();
+        let row = cx.debug_bounds("task-screens").expect("the row");
+        cx.simulate_click(row.origin + gpui::point(px(scale::SP_5 + 8.0), row.size.height / 2.0), gpui::Modifiers::default());
+        assert_eq!(*opened.borrow(), ["task-7"]);
+        host.update(cx, |host, cx| {
+            host.0 = None;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("task-screens").is_none(), "nothing captured, no row");
+    }
+
     /// Harness plan 101 F12: a long list is capped at whole rows and
     /// scrolls, so its last row is never cut; a short one is as tall as its
     /// rows.
@@ -639,6 +713,7 @@ mod tests {
         let mut tasks = [CriteriaTask {
             title: "Review".into(), provider: "Local".into(),
             lines: (0..4).map(|_| line(CriterionState::NotProven)).collect(),
+            screens: None,
         }];
         assert_eq!(criteria_headline(&tasks), "4 criteria nobody has judged");
         tasks[0].lines[1] = line(CriterionState::YourCall);
@@ -659,7 +734,7 @@ mod tests {
         impl Render for Host {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
                 let line = CriterionLine { text: "Tests pass".into(), state: CriterionState::Met, by: "the check".into() };
-                let tasks = vec![CriteriaTask { title: "Add it".into(), provider: "Codex".into(), lines: vec![line] }];
+                let tasks = vec![CriteriaTask { title: "Add it".into(), provider: "Codex".into(), lines: vec![line], screens: None }];
                 let open = self.0.clone();
                 let host = cx.entity();
                 div().w(px(600.0)).child(criteria_card("summary", tasks).open(open.get()).on_toggle(move |_, cx| {
@@ -701,7 +776,7 @@ mod tests {
         assert!(WorkerState::Held.settled() && WorkerState::Accepted.settled());
         assert_eq!(chain.states().len(), 3);
         let line = |state| CriterionLine { text: "x".into(), state, by: "the check".into() };
-        let tasks = vec![CriteriaTask { title: "a".into(), provider: "Codex".into(), lines: vec![line(CriterionState::Met), line(CriterionState::NotProven)] }];
+        let tasks = vec![CriteriaTask { title: "a".into(), provider: "Codex".into(), lines: vec![line(CriterionState::Met), line(CriterionState::NotProven)], screens: None }];
         assert_eq!(criteria_headline(&tasks), "1 criterion met · 1 nobody has judged");
         assert!(WorkerState::NeedsYou.settled() && !WorkerState::Checking.settled());
     }
