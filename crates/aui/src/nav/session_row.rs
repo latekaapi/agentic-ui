@@ -96,7 +96,7 @@ pub enum RowAction {
     /// More…
     More,
     /// Show the commands the session started that still run (the row's
-    /// "N running"): the host opens its tasks view. Never in a tray; the
+    /// "N commands"): the host opens its tasks view. Never in a tray; the
     /// sidebar screen's trailing slot sends it.
     Tasks,
     /// Show the web pages the session owns (the row's "N pages"): the host

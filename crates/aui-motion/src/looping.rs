@@ -20,8 +20,15 @@ use gpui::{AnyWindowHandle, App, ElementId, EntityId, Window};
 use gpui_kit::base::TransitionId;
 
 /// The longest a smooth loop waits between redraws: 30 Hz, a quarter of a
-/// 120 Hz display's frames and smooth to the eye for ambient motion.
-pub(crate) const SMOOTH_TICK: Duration = Duration::from_millis(33);
+/// 120 Hz display's frames and smooth to the eye for ambient motion. Just
+/// under two 60 Hz frames, so the redraw lands on the second one every time:
+/// at a full 33 ms it often missed it and waited for the third, and the
+/// steps came 33 and 50 ms apart in turn.
+pub(crate) const SMOOTH_TICK: Duration = Duration::from_millis(30);
+
+/// How long past its time a scheduled wake still counts as coming. Past it
+/// the wake was dropped, and a loop that draws again schedules its own.
+const DROPPED_AFTER: Duration = Duration::from_millis(250);
 
 /// Loop parameters.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -122,11 +129,12 @@ thread_local! {
 }
 
 /// A linear 0→1 phase on one clock shared by every caller — two shimmers
-/// on screen sweep together, as gpui's `repeat_synced` did — waking the
-/// rendering view at [`SMOOTH_TICK`]. Holds `resting` under reduced motion.
+/// on screen sweep together, as gpui's `repeat_synced` did, and a spinner
+/// whose row is rebuilt goes on from where it was — waking the
+/// rendering view about 30 times a second. Holds `resting` under reduced motion.
 /// Counted against the caller in [`crate::frames`], like [`looping`].
 #[track_caller]
-pub(crate) fn synced(period: Duration, resting: f32, window: &mut Window, cx: &mut App) -> f32 {
+pub fn synced(period: Duration, resting: f32, window: &mut Window, cx: &mut App) -> f32 {
     if cx.reduce_motion() {
         return resting;
     }
@@ -164,7 +172,9 @@ fn wake_after(
     let scheduled = PENDING.with(|pending| {
         let mut pending = pending.borrow_mut();
         match pending.get(&view) {
-            Some(existing) if *existing <= at => true,
+            // One long past due was dropped (its window was busy or gone
+            // when the timer rang): it wakes nothing, so it holds nothing.
+            Some(existing) if *existing <= at && *existing + DROPPED_AFTER + wait >= at => true,
             _ => {
                 pending.insert(view, at);
                 false
@@ -176,7 +186,7 @@ fn wake_after(
     }
     cx.spawn(async move |cx| {
         cx.background_executor().timer(wait).await;
-        let _ = window.update(cx, move |_, window, _| {
+        let armed = window.update(cx, move |_, window, _| {
             window.on_next_frame(move |_, cx| {
                 let due = PENDING.with(|pending| {
                     let mut pending = pending.borrow_mut();
@@ -195,6 +205,63 @@ fn wake_after(
                 }
             });
         });
+        if armed.is_err() {
+            PENDING.with(|pending| {
+                let mut pending = pending.borrow_mut();
+                if pending.get(&view) == Some(&at) {
+                    pending.remove(&view);
+                }
+            });
+        }
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{div, prelude::*, TestAppContext};
+
+    struct Spins {
+        renders: usize,
+    }
+
+    impl gpui::Render for Spins {
+        fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            self.renders += 1;
+            synced(Duration::from_secs(1), 0.0, window, cx);
+            div()
+        }
+    }
+
+    /// A wake that never came (its window was busy when the timer rang) used
+    /// to count as scheduled for good, so a spinner beside it stood still
+    /// until something else redrew its row. Now the next draw schedules its
+    /// own.
+    #[gpui::test]
+    fn a_dropped_wake_does_not_stall_the_view(cx: &mut TestAppContext) {
+        let (host, cx) = cx.add_window_view(|_, _| Spins { renders: 0 });
+        cx.run_until_parked();
+        let view = host.entity_id();
+        let turns_after = |late: Duration, cx: &mut gpui::VisualTestContext| {
+            let now = cx.update(|_, cx| cx.background_executor().now());
+            // The entry a wake leaves behind when it is dropped.
+            PENDING.with(|pending| pending.borrow_mut().insert(view, now - late));
+            host.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+            let before = host.read_with(cx, |host, _| host.renders);
+            for _ in 0..12 {
+                cx.executor().advance_clock(Duration::from_millis(16));
+                cx.run_until_parked();
+                cx.update(|window, cx| window.simulate_next_frame(cx));
+                cx.run_until_parked();
+            }
+            host.read_with(cx, |host, _| host.renders) - before
+        };
+        // Let the wake the first draw scheduled ring first.
+        cx.executor().advance_clock(Duration::from_millis(40));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+        assert!(turns_after(Duration::from_secs(2), cx) >= 4, "the spinner goes on after a dropped wake");
+    }
 }

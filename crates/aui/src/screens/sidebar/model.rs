@@ -771,6 +771,9 @@ pub enum SidebarIntent {
     GroupAction(SharedString, crate::nav::GroupAction),
     /// A project's fold row ("Show N more" / "Show less").
     ToggleMore(SharedString),
+    /// A lead's chevron, or ← / → on its focused row: list its workers
+    /// (`true`) or fold them away.
+    FoldLead(SharedString, bool),
     /// A session row's hover action.
     RowAction(SharedString, crate::nav::RowAction),
     /// A right-click on a session row: open its menu at the pointer.

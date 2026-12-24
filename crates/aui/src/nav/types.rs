@@ -51,16 +51,42 @@ pub struct SessionSummary {
     pub pinned: bool,
     /// Fan-out children, nested under the row.
     pub children: Vec<SessionSummary>,
+    /// The disclosure of a row that has workers of its own; `None` draws no
+    /// chevron. Folded, [`Self::children`] holds only the rows that still
+    /// show (the host keeps one that needs the person).
+    pub fold: Option<LeadFold>,
     /// How many commands the session started that still run (a dev
     /// server, a watcher). Above zero, the sidebar screen's trailing slot
-    /// says "N running" whenever no state mark claims it, and the hovered
+    /// says "N commands" whenever no state mark claims it, and the hovered
     /// row says it beside its `⋯`; a click sends [`crate::nav::RowAction::Tasks`].
     pub running_tasks: u32,
     /// How many web pages the session owns (its own tabs). Above zero, the
     /// sidebar screen's trailing slot says "N pages" whenever no state mark
-    /// and no "N running" claims it, and the hovered row says it beside its
+    /// and no "N commands" claims it, and the hovered row says it beside its
     /// `⋯`; a click sends [`crate::nav::RowAction::Pages`].
     pub pages: u32,
+}
+
+/// How a lead's row stands over its workers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeadFold {
+    /// Its workers are listed under it.
+    pub open: bool,
+    /// How many work now.
+    pub running: usize,
+    /// How many wait on the person.
+    pub needs_you: usize,
+}
+
+impl LeadFold {
+    /// What a folded row says of the workers it hides, in the Workers
+    /// block's own words: `2 working · 1 needs you`; `None` with nothing to
+    /// say. The block counts "need you" the same way for one or many.
+    pub fn summary(self) -> Option<SharedString> {
+        let part = |n: usize, word: &str| (n > 0).then(|| format!("{n} {word}"));
+        let parts: Vec<String> = [part(self.running, "working"), part(self.needs_you, "needs you")].into_iter().flatten().collect();
+        (!self.open && !parts.is_empty()).then(|| parts.join(" · ").into())
+    }
 }
 
 impl SessionSummary {
@@ -83,6 +109,7 @@ impl SessionSummary {
             unread: false,
             pinned: false,
             children: Vec::new(),
+            fold: None,
             running_tasks: 0,
             pages: 0,
         }

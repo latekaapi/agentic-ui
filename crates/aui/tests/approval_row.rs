@@ -1,6 +1,6 @@
 //! The approval card's action row fits on one line at every text size and
 //! density: "Once · Always here · Deny" with the rule
-//! "Always here" would install under the row, cut with an ellipsis — never
+//! "Always here" would install over the row, cut with an ellipsis — never
 //! inside its button, where at Large text it pushed Deny onto a line of its
 //! own. Measured on real frames of the test platform (its text system
 //! advances every glyph 0.6 em, a little wider than the UI face, so a row
@@ -31,6 +31,30 @@ fn muse_choices() -> Vec<ApprovalChoice> {
 
 struct Host {
     width: f32,
+}
+
+/// The built-in footer: no choices of a server's.
+struct BuiltIn;
+
+impl gpui::Render for BuiltIn {
+    fn render(&mut self, _window: &mut Window, _cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        div().w(px(700.0)).child(approval_card("built-in", "Shell", "echo hi && ls", ApprovalState::Pending).at_rest())
+    }
+}
+
+/// "The rightmost approves" holds on every approval: a server's list and the
+/// built-in footer stand in one order, Deny on the far left.
+#[gpui::test]
+fn approval_buttons_share_one_order(cx: &mut TestAppContext) {
+    let (buttons, _) = measure(cx, 700.0, TextSize::Default, Density::Comfortable);
+    let (once, always, deny) = (buttons[0], buttons[1], buttons[2]);
+    assert!(deny.right() <= always.left() && always.right() <= once.left(), "a server's: Deny, Always, Once: {buttons:?}");
+    let (_host, vc) = cx.add_window_view(|_, _| BuiltIn);
+    vc.simulate_resize(size(px(1200.0), px(800.0)));
+    vc.run_until_parked();
+    let at = |vc: &mut gpui::VisualTestContext, name: &'static str| vc.debug_bounds(name).expect("drawn");
+    let (deny, always, once) = (at(vc, "approval-deny"), at(vc, "approval-always"), at(vc, "approval-once"));
+    assert!(deny.right() <= always.left() && always.right() <= once.left(), "the built-in: Deny, Always, Once");
 }
 
 impl gpui::Render for Host {
@@ -78,8 +102,7 @@ fn the_action_row_is_one_line_at_every_text_size(cx: &mut TestAppContext) {
             }
             let deny = buttons[2];
             assert!(f32::from(deny.right()) <= width + 0.5, "{at}: Deny is inside the card: {deny:?}");
-            let row_bottom = buttons.iter().map(|b| f32::from(b.bottom())).fold(0.0, f32::max);
-            assert!(f32::from(rule.top()) >= row_bottom - 0.5, "{at}: the rule sits under the row: {rule:?} vs {row_bottom}");
+            assert!(f32::from(rule.bottom()) <= f32::from(top) + 0.5, "{at}: the rule sits between the command and the row: {rule:?} vs {top:?}");
             assert!(f32::from(rule.right()) <= width + 0.5, "{at}: the rule is cut inside the card: {rule:?}");
         }
     }

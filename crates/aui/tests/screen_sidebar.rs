@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use aui::data::{arm_ax_probe, take_ax_labels};
-use aui::nav::{flatten_sidebar, sidebar_list_state, DateGroup, Grouping, ProjectGroup, RowStatusKind, SessionSummary};
+use aui::nav::{flatten_sidebar, sidebar_list_state, DateGroup, Grouping, LeadFold, ProjectGroup, RowStatusKind, SessionSummary};
 use aui::screens::sidebar::{
     list_row_height, screen_item_count, sidebar_screen, Account, AccountStatus, BrowseFolder, BrowseModel, BrowsePin,
     BrowseSpace, BrowseTab, Bylines, EditingState, FolderKind, Mode, NavItem, ProviderUsage, RowMenuOffers, SidebarIntent,
@@ -796,4 +796,56 @@ fn press_enter(vcx: &mut VisualTestContext) {
     let keystroke = gpui::Keystroke::parse("enter").unwrap();
     vcx.simulate_event(gpui::KeyDownEvent { keystroke: keystroke.clone(), is_held: false, prefer_character_input: false });
     vcx.simulate_event(gpui::KeyUpEvent { keystroke });
+}
+
+/// A lead's row: its chevron folds and lists its workers without opening the
+/// session, ← and → do the same from the focused row, and folded it says
+/// what the workers it hides are doing.
+#[gpui::test]
+fn a_leads_chevron_folds_its_workers(cx: &mut TestAppContext) {
+    init(cx);
+    let lead = |open: bool| {
+        let mut row = SessionSummary::new("lead", "Fix the header", AgentState::Idle, "2m");
+        row.fold = Some(LeadFold { open, running: 2, needs_you: 1 });
+        if open {
+            row.children = vec![SessionSummary::new("w-1", "Write the tests", AgentState::Running, "1m")];
+        }
+        let mut model = sample_model();
+        model.pinned = Vec::new();
+        model.grouping = Rc::new(Grouping::Project(vec![ProjectGroup::new("p", "harness", "1").open(vec![row])]));
+        model
+    };
+    assert_eq!(LeadFold { open: false, running: 2, needs_you: 1 }.summary().as_deref(), Some("2 working · 1 needs you"));
+    assert_eq!(LeadFold { open: true, running: 2, needs_you: 1 }.summary(), None, "an open lead's rows speak for themselves");
+    assert_eq!(LeadFold { open: false, running: 0, needs_you: 0 }.summary(), None);
+    assert_has(&labels_of(cx, lead(false)), &["Show the sessions under Fix the header"]);
+    assert_has(&labels_of(cx, lead(true)), &["Hide the sessions under Fix the header"]);
+
+    let log: Log = Rc::default();
+    let (_host, vcx) = cx.add_window_view({
+        let log = log.clone();
+        let model = lead(true);
+        |_, _| Host::new(model, log)
+    });
+    vcx.run_until_parked();
+    let at = vcx.debug_bounds("lead-fold").expect("the lead's chevron").center();
+    vcx.simulate_click(at, Modifiers::none());
+    vcx.run_until_parked();
+    let got = log.borrow().clone();
+    assert!(got.contains(&SidebarIntent::FoldLead("lead".into(), false)), "intents: {got:?}");
+    assert!(!got.iter().any(|i| matches!(i, SidebarIntent::Select(_))), "folding never opens the session: {got:?}");
+
+    // ← on the focused row folds it too; → has nothing to do on an open one.
+    log.borrow_mut().clear();
+    for _ in 0..40 {
+        vcx.update(|window, cx| window.focus_next(cx));
+        vcx.run_until_parked();
+        vcx.simulate_keystrokes("right left");
+        // The redraw also tells of the pointer, which rests there.
+        log.borrow_mut().retain(|i| !matches!(i, SidebarIntent::Hover(..) | SidebarIntent::HoverGroup(_)));
+        if !log.borrow().is_empty() {
+            break;
+        }
+    }
+    assert_eq!(*log.borrow(), [SidebarIntent::FoldLead("lead".into(), false)]);
 }

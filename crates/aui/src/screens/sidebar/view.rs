@@ -16,8 +16,8 @@
 //!   (running), the amber dot (needs you), the blue dot (finished while
 //!   the person was elsewhere, until they read it: owner, 20 Dec 2026),
 //!   the word "Failed" — or, under the pointer, the `⋯` row menu with the
-//!   age left of it ("N running" / "N pages" in the age's place when the
-//!   session has them). Idle and read shows nothing, or "N running" /
+//!   age left of it ("N commands" / "N pages" in the age's place when the
+//!   session has them). Idle and read shows nothing, or "N commands" /
 //!   "N pages";
 //! - group labels (Pinned, Projects, each project, each date bucket) are
 //!   Caption, `fg-muted`, sentence case, 28 tall, label at 18; a project's
@@ -406,7 +406,11 @@ impl Ctx {
 
     /// A trailing count or age: Caption, muted, tabular.
     fn trailing(&self, text: impl Into<SharedString>, cx: &App) -> AnyElement {
-        div().flex_none().text_role(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text.into()).into_any_element()
+        self.trailing_div(text, cx).flex_none().into_any_element()
+    }
+
+    fn trailing_div(&self, text: impl Into<SharedString>, cx: &App) -> gpui::Div {
+        div().text_role(TextRole::Caption, cx).text_color(cx.aui().colors.fg_muted).child(text.into())
     }
 
     /// A trailing shortcut chip: Micro, muted, no box.
@@ -540,6 +544,11 @@ impl Ctx {
         let open_ctx = self.clone();
         let open_id = id.clone();
         let row_id = self.child(format!("session-{id}"));
+        let fold = session.fold;
+        let summary = fold.and_then(crate::nav::LeadFold::summary);
+        let chevron = fold.map(|fold| self.lead_chevron(session, fold.open, window, cx));
+        let fold_ctx = self.clone();
+        let fold_id = id.clone();
         // A-070: each session row is a tab stop; enter or space opens it.
         // The pointer's clicks stay the list's (a mouse click here would
         // select twice).
@@ -549,6 +558,19 @@ impl Ctx {
             }
         });
         row
+            .when_some(fold, |row, fold| {
+                row.aria_expanded(fold.open).on_key_down(move |event, w, cx| {
+                    let open = match event.keystroke.key.as_str() {
+                        "right" => true,
+                        "left" => false,
+                        _ => return,
+                    };
+                    if open != fold.open {
+                        cx.stop_propagation();
+                        fold_ctx.emit(SidebarIntent::FoldLead(fold_id.clone(), open), w, cx);
+                    }
+                })
+            })
             .on_mouse_down(gpui::MouseButton::Right, move |event, w, cx| {
                 cx.stop_propagation();
                 menu_ctx.emit(SidebarIntent::RowMenuAt(menu_id.clone(), event.position), w, cx);
@@ -558,26 +580,57 @@ impl Ctx {
             .h(session_row_height(second.is_some(), cx))
             .items_center()
             .gap(metrics.gap)
-            .pl(px(ROW_PAD_X) + if nested { metrics.inset } else { px(0.0) })
+            // Past its lead's title, which stands after the chevron.
+            .pl(px(ROW_PAD_X) + if nested { metrics.icon + metrics.gap + px(scale::SP_2) } else { px(0.0) })
             .pr(px(scale::SP_2))
             .role(gpui::Role::ListItem)
             .aria_label(label)
             .hover_group()
+            .children(chevron)
             .child(text)
+            // The title keeps at least as much of the row as this.
+            .children(summary.map(|words| self.trailing_div(words, cx).min_w_0().max_w(gpui::relative(0.5)).truncate()))
             .children(self.state_slot(session, cx))
             .child(self.hover_tray(session, window, cx))
             .into_any_element()
     }
 
+    /// The chevron before a lead's title: a button of its own, so a press
+    /// folds or lists its workers (and branches) and never opens the session.
+    fn lead_chevron(&self, session: &SessionSummary, open: bool, window: &mut Window, cx: &mut App) -> AnyElement {
+        let label: SharedString = format!("{} the sessions under {}", if open { "Hide" } else { "Show" }, session.name).into();
+        record_ax_label(&label);
+        let (ctx, id) = (self.clone(), session.id.clone());
+        div()
+            .id(self.child(format!("{id}-fold")))
+            .debug_selector(|| "lead-fold".to_owned())
+            .flex_none()
+            .size(cx.aui().metrics.icon)
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .role(gpui::Role::Button)
+            .aria_label(label)
+            .aria_expanded(open)
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(move |_, w, cx| {
+                cx.stop_propagation();
+                ctx.emit(SidebarIntent::FoldLead(id.clone(), !open), w, cx);
+            })
+            .child(self.label_chevron(format!("fold-{}", session.id), open, false, window, cx))
+            .into_any_element()
+    }
+
     /// A session row's trailing slot at rest: exactly one of a
     /// spinner (running), the amber dot (needs you), the blue dot (finished
-    /// unread), the word "Failed" — or "N running" / "N pages"
+    /// unread), the word "Failed" — or "N commands" / "N pages"
     /// ([`slot_words`]). Idle and read shows nothing and keeps no
     /// slot, so the title runs to the row's padding (the
     /// empty 20 px slot read as a gap at the sidebar's right edge).
     fn state_slot(&self, session: &SessionSummary, cx: &mut App) -> Option<AnyElement> {
         // At rest a state mark wins the slot (running, needs you, finished
-        // unread, failed: each asks for the person); an empty slot says "N running"
+        // unread, failed: each asks for the person); an empty slot says "N commands"
         // while the session's commands run, else "N pages" while it owns
         // pages.
         let words = slot_words(session, false);
@@ -595,7 +648,7 @@ impl Ctx {
     }
 
     /// The row's hover tray: the `⋯` menu with the age (Micro, `ink-4`) left
-    /// of it — or "N running" / "N pages" in the age's place — standing over
+    /// of it — or "N commands" / "N pages" in the age's place — standing over
     /// the title's end and the rest slot on the row's own lit fill, fading in
     /// over the title for a few px. It is always built and shown by the
     /// row's paint-time hover ([`HOVER_GROUP`]), by the host's hover report
@@ -684,7 +737,7 @@ impl Ctx {
             .into_any_element()
     }
 
-    /// "N running" (Micro, `fg-muted`, `fg` on hover): the session's
+    /// "N commands" (Micro, `fg-muted`, `fg` on hover): the session's
     /// commands that still run, as a button that asks the host for its
     /// tasks view ([`RowAction::Tasks`]). The press stays off the row, so
     /// the row does not also open. `None` when nothing runs.
@@ -694,7 +747,7 @@ impl Ctx {
             return None;
         }
         let p = cx.aui().colors;
-        let noun = if count == 1 { "task" } else { "tasks" };
+        let noun = if count == 1 { "command" } else { "commands" };
         let label: SharedString = format!("Show {count} running {noun} of session {}", session.name).into();
         record_ax_label(&label);
         let ctx = self.clone();
@@ -714,7 +767,8 @@ impl Ctx {
                     cx.stop_propagation();
                     ctx.emit(SidebarIntent::RowAction(id.clone(), RowAction::Tasks), w, cx);
                 })
-                .child(SharedString::from(format!("{count} running")))
+                // Not "running": beside a lead's workers that read as theirs.
+                .child(SharedString::from(if count == 1 { "1 command".to_owned() } else { format!("{count} commands") }))
                 .into_any_element(),
         )
     }
@@ -1143,9 +1197,9 @@ pub(crate) fn second_line_for(session: &SessionSummary, bylines: Bylines) -> Opt
 }
 
 /// Which quiet words a session row's trailing area says (one
-/// trailing slot): "N running" and "N pages" (8.4). Hovered
+/// trailing slot): "N commands" and "N pages" (8.4). Hovered
 /// (or with its menu open) each shows beside the `⋯` in place of the age.
-/// At rest only an empty slot says one — "N running" first, then "N
+/// At rest only an empty slot says one — "N commands" first, then "N
 /// pages": running, needs you and failed each ask for the person, so their
 /// mark wins.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2125,7 +2179,8 @@ impl RenderOnce for SidebarScreen {
             .flex_1()
             .min_w(px(0.0))
             .items_center()
-            // A long name truncates; the plan stays whole beside it.
+            // The name is who this is: the plan beside it gives way first,
+            // and only then is the name cut.
             .child(
                 div()
                     .flex_shrink(1.0)
@@ -2136,7 +2191,7 @@ impl RenderOnce for SidebarScreen {
                     .child(account.name.clone()),
             )
             .when(!account.plan.is_empty(), |d| {
-                d.child(div().flex_none().ml(px(scale::SP_2)).text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("· {}", account.plan)))
+                d.child(div().flex_shrink(1000.0).min_w_0().truncate().ml(px(scale::SP_2)).text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(format!("· {}", account.plan)))
             });
         let foot_ctx = ctx.clone();
         let foot_label: SharedString = if account.plan.is_empty() {

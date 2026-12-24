@@ -995,7 +995,10 @@ mod tests {
         }
 
         fn picture() -> String {
-            let path = std::env::temp_dir().join(format!("aui-thumb-{}.png", std::process::id()));
+            // One file a call: two tests at once wrote and read the same one.
+            static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("aui-thumb-{}-{n}.png", std::process::id()));
             image::RgbImage::new(800, 500).save(&path).expect("writes the picture");
             path.to_string_lossy().into_owned()
         }

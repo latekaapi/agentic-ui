@@ -191,11 +191,9 @@ pub fn goal_card(id: impl Into<ElementId>, objective: impl Into<SharedString>, s
 }
 
 impl GoalCard {
-    /// How far along the provider says it is, **verbatim**.
-    ///
-    /// The number is printed as it arrived: a provider that reports 120 % has
-    /// said something about itself worth seeing. Only the bar is clamped, since
-    /// it has nowhere further to fill.
+    /// How far along the provider says it is. Past its own estimate it
+    /// reads `100%+`: a bare `120%` reads as a broken bar, not as work that
+    /// took longer than planned.
     pub fn percent(mut self, percent: Option<f32>) -> Self {
         self.percent = percent;
         self
@@ -231,7 +229,7 @@ impl RenderOnce for GoalCard {
                     .gap(px(BAR_GAP))
                     .mb(px(6.0))
                     .child(div().flex_1().min_w(px(0.0)).h(px(BAR_HEIGHT)).bg(p.line).child(div().h_full().w(gpui::relative(fraction)).bg(p.fg_muted)))
-                    .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).child(format!("{percent:.0}%"))),
+                    .child(div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).child(if percent.round() > 100.0 { "100%+".to_owned() } else { format!("{percent:.0}%") })),
             );
         }
         for (label, value) in [("Doing now", self.current_work), ("Next", self.next_work)] {

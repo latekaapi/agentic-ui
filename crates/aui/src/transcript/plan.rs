@@ -170,7 +170,7 @@ impl RenderOnce for PlanCard {
             }
             card = card.footer(
                 card_footer(&p)
-                    .child(key_hints("⏎ accept · e edit · ⎋ reject", &p, cx))
+                    .child(key_hints("↩ accept · e edit · esc reject", &p, cx))
                     .child(div().flex_1())
                     .child(reject)
                     .child(edit)

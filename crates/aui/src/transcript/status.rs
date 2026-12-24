@@ -351,7 +351,8 @@ impl RenderOnce for NeedsYouBanner {
             row = row.child(
                 control_with((id, "jump"), None, self.action.clone(), ControlKind::Text, &p, cx)
                     .h(px(24.0))
-                    .child(icon(IconName::ChevronDown).size(px(11.0)))
+                    // The card may stand above or below.
+                    .child(icon(IconName::ArrowRight).size(px(11.0)))
                     .on_click(move |e, window, cx| on_jump(e, window, cx)),
             );
         }

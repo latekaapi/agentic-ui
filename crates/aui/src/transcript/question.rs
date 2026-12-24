@@ -44,12 +44,8 @@ const DOT: f32 = 8.0;
 const DOT_FROM: f32 = 0.4;
 /// `.opt .cb{border-radius:4px}` and `.opt.on .cb::after{border-radius:1px}`.
 const CHECKBOX_RADIUS: f32 = 4.0;
-/// "Other": a 32 px Well input, margins 0 / 8 / 8, the edit glyph.
+/// The space under the "Other" row.
 const OTHER_MARGIN_BOTTOM: f32 = 8.0;
-const OTHER_H: f32 = 32.0;
-const OTHER_PAD_X: f32 = 10.0;
-const OTHER_GAP: f32 = 8.0;
-const OTHER_GLYPH: f32 = 12.0;
 /// The "Preview" chevron under an option row, and the body it opens.
 const PREVIEW_GAP: f32 = 5.0;
 const PREVIEW_GLYPH: f32 = 12.0;
@@ -471,32 +467,17 @@ impl RenderOnce for QuestionCard {
             card = card.child(div().mx(px(OPT_MARGIN_X)).mb(px(OTHER_MARGIN_BOTTOM)).child(slot));
         }
 
-        // "Other": a 32 px Well row with the edit glyph, which asks the host
-        // for the field and stands down for it.
+        // "Other…": a button like the footer's, with the edit glyph, which
+        // asks the host for the field and stands down for it. It was drawn as
+        // the field itself, and a press on it typed nowhere.
         if self.allow_other && !typing {
             let other_id: ElementId = (id.clone(), "other").into();
             record_ax_label("Other, type your own answer");
-            let mut other = h_flex()
-                .id(other_id)
-                .h(px(OTHER_H))
-                .items_center()
-                .gap(px(OTHER_GAP))
-                .px(px(OTHER_PAD_X))
-                .mx(px(OPT_MARGIN_X))
-                .mb(px(OTHER_MARGIN_BOTTOM))
-                .rounded(px(OPT_RADIUS))
-                .bg(p.well)
-                .ui(TextRole::Body, cx)
-                .text_color(p.fg_muted)
-                .cursor_text()
-                .role(gpui::Role::Button)
-                .aria_label("Other, type your own answer")
-                .child(icon(IconName::Edit).size(px(OTHER_GLYPH)).color(p.fg_muted))
-                .child("Other…");
+            let mut other = control_with(other_id, Some(IconName::Edit), "Other…", ControlKind::Text, &p, cx).aria_label("Other, type your own answer");
             if let Some(on_other) = self.on_other {
                 other = other.on_click(move |e, w, cx| on_other(e, w, cx));
             }
-            card = card.child(other);
+            card = card.child(h_flex().mx(px(OPT_MARGIN_X)).mb(px(OTHER_MARGIN_BOTTOM)).child(other));
         }
 
         // The footer: key hints (or the limit the selection is outside),
@@ -510,9 +491,9 @@ impl RenderOnce for QuestionCard {
         let hint: SharedString = self.hint.clone().unwrap_or_else(|| match (under, over, min, max) {
             (true, _, Some(min), _) => SharedString::from(format!("Pick at least {min}")),
             (_, true, _, Some(max)) => SharedString::from(format!("Pick at most {max}")),
-            _ if self.options.is_empty() => SharedString::from(format!("⏎ {advance}")),
-            _ if self.multi => SharedString::from(format!("↑↓ move · space pick · ⏎ {advance}")),
-            _ => SharedString::from(format!("↑↓ move · ⏎ {advance}")),
+            _ if self.options.is_empty() => SharedString::from(format!("↩ {advance}")),
+            _ if self.multi => SharedString::from(format!("↑↓ move · space pick · ↩ {advance}")),
+            _ => SharedString::from(format!("↑↓ move · ↩ {advance}")),
         });
         let answer = Answer { selected: self.selected.clone(), other: None };
         let mut foot = crate::transcript::card::card_footer(&p);

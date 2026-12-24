@@ -22,7 +22,7 @@ pub use project_mark::{project_mark, ProjectMark};
 pub use parts::{nav_item, NavItem};
 pub(crate) use parts::{chevron, chevron_sized};
 pub use session_row::{context_line_kind, dense_field, project_branch_text, row_trailing_kind, session_row, ContextLineKind, RowAction, RowTrailing, SessionRow};
-pub use types::{Activity, ActivityKind, Byline, MetaItem, RowStatus, RowStatusKind, SessionSummary};
+pub use types::{Activity, ActivityKind, Byline, LeadFold, MetaItem, RowStatus, RowStatusKind, SessionSummary};
 pub use rail::{Rail, RailItem};
 pub use view_menu::{view_menu, view_submenu_rows, MenuRow, ViewMenu, ViewSubmenu};
 pub use grouping::{DateGroup, GroupAction, Grouping, ProjectGroup, StatusGroup};

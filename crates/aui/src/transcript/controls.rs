@@ -67,7 +67,9 @@ pub(crate) fn control_with(id: impl Into<ElementId>, glyph: Option<IconName>, la
     }
 }
 
-/// `⏎ allow · ⎋ deny`: a footer's key hints in faint mono.
+/// `↩ allow · esc deny`: a footer's key hints in faint mono, in the names the
+/// field's own footer uses. The Return and Escape symbols came from a
+/// fallback face and read as decoration.
 pub(crate) fn key_hints(text: impl Into<SharedString>, p: &Palette, cx: &App) -> gpui::Div {
     div().flex_none().mono(TextRole::Micro, cx).text_color(p.ink_4).whitespace_nowrap().child(text.into())
 }

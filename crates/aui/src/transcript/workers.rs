@@ -20,6 +20,10 @@ use crate::transcript::card::transcript_card;
 const PROVIDER_W: f32 = 88.0;
 const STATE_W: f32 = 132.0;
 const ELAPSED_W: f32 = 52.0;
+/// How much of its title's place a note may take.
+const NOTE_SHARE: f32 = 0.45;
+/// The least of a row its title and note keep.
+const TITLE_SHARE: f32 = 0.25;
 
 /// Where a worker's task stands, as the block words it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,8 +116,10 @@ pub struct WorkerRow {
     pub provider: SharedString,
     /// Where its task stands.
     pub state: WorkerState,
-    /// `4m`, `1h 2m`.
-    /// How long it has run.
+    /// What there is to say beside the state: what it waits for, why it
+    /// stopped, what a review found. Empty for a row that only works.
+    pub note: SharedString,
+    /// How long it has run: `4m`, `1h 2m`.
     pub elapsed: SharedString,
     /// A row that folds several tasks (a finished chain): each one's state.
     /// Empty for a row that is one task, whose state is [`state`](Self::state).
@@ -236,6 +242,7 @@ impl RenderOnce for WorkersBlock {
         let label: SharedString = format!("Workers: {headline}").into();
         record_ax_label(&label);
         let mut body = v_flex().w_full();
+        let caption = |words: &SharedString, ink: Hsla| div().truncate().text_role(TextRole::Caption, cx).text_color(ink).child(words.clone());
         for (i, row) in self.rows.iter().enumerate() {
             let open_label: SharedString = format!("Open {} beside this session", row.title).into();
             let handler = self.on_action.clone();
@@ -258,10 +265,23 @@ impl RenderOnce for WorkersBlock {
                     .items_center()
                     .when(i > 0, |d| d.border_t_1().border_color(p.line))
                     .child(mark((self.id.clone(), SharedString::from(format!("mark-{}", row.id))), row.state.agent_state()))
-                    .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
-                    .child(div().flex_none().w(px(PROVIDER_W)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(row.provider.clone()))
-                    .child(div().flex_none().w(px(STATE_W)).truncate().text_role(TextRole::Caption, cx).text_color(row.state.color(&p)).child(row.state.word()))
-                    .child(div().flex_none().w(px(ELAPSED_W)).flex().justify_end().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(row.elapsed.clone()))
+                    // The title and its note share what the columns leave, so
+                    // a note never moves them; it gives way to the title.
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w(gpui::relative(TITLE_SHARE))
+                            .gap(px(scale::SP_3))
+                            .items_center()
+                            .child(div().debug_selector(|| "worker-title".to_owned()).flex_1().min_w_0().truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
+                            .when(!row.note.is_empty(), |d| {
+                                d.child(caption(&row.note, p.fg_muted).id((self.id.clone(), SharedString::from(format!("note-{}", row.id)))).debug_selector(|| "worker-note".to_owned()).min_w_0().max_w(gpui::relative(NOTE_SHARE)).tooltip(crate::data::tip(row.note.clone())))
+                            }),
+                    )
+                    // The provider gives way first where the row is narrow.
+                    .child(caption(&row.provider, p.fg_muted).min_w_0().w(px(PROVIDER_W)))
+                    .child(caption(&row.state.word().into(), row.state.color(&p)).flex_none().w(px(STATE_W)))
+                    .child(caption(&row.elapsed, p.ink_4).debug_selector(|| "worker-elapsed".to_owned()).flex_none().w(px(ELAPSED_W)).text_right())
                     .child(open),
             );
         }
@@ -341,11 +361,107 @@ pub struct CriterionLine {
 
 impl CriterionLine {
     /// `by the reviewer`; with nothing that proved it, why not, as it is
-    /// (`no check ran`).
+    /// (`no check ran`). One the person judges says nothing more than that:
+    /// "Yours to judge by you" said it twice.
     fn proof_words(&self) -> SharedString {
         match self.state {
             CriterionState::NotProven => self.by.clone(),
+            CriterionState::YourCall => SharedString::default(),
             _ => format!("by {}", self.by).into(),
+        }
+    }
+
+    /// Its line: the criterion, its state, and what proved it.
+    fn row(&self, id: impl Into<ElementId>, p: &Palette, cx: &App) -> gpui::Div {
+        h_flex()
+            .debug_selector(|| "criteria-line".to_owned())
+            .w_full()
+            .gap(px(scale::SP_2))
+            .items_center()
+            .pl(px(scale::SP_3))
+            .child(mark(id, self.state.agent_state()))
+            .child(div().flex_1().min_w_0().truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(self.text.clone()))
+            .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(self.state.color(p)).child(self.state.word()))
+            .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(self.proof_words()))
+    }
+}
+
+/// The task a worker's session works on, as that session shows it: what
+/// decides whether its work passes was only on its lead's screen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnTask {
+    /// The lead session's title.
+    pub lead: SharedString,
+    /// Where the task stands.
+    pub state: WorkerState,
+    /// What it has used of its budget ("340k of 2M tokens, 31 of 120 minutes").
+    pub used: SharedString,
+    /// Named passages, each whole: the brief, its scope, why it stopped.
+    pub notes: Vec<(SharedString, SharedString)>,
+    /// Its criteria, and how each stands.
+    pub lines: Vec<CriterionLine>,
+}
+
+/// A worker's own task, folded to one line or open. Build with
+/// [`own_task_card`].
+#[derive(IntoElement)]
+pub struct OwnTaskCard {
+    id: ElementId,
+    task: OwnTask,
+    open: bool,
+    on_toggle: Option<ToggleHandler>,
+    on_lead: Option<ToggleHandler>,
+}
+
+/// `task` as the card over a worker's composer.
+pub fn own_task_card(id: impl Into<ElementId>, task: OwnTask, open: bool) -> OwnTaskCard {
+    OwnTaskCard { id: id.into(), task, open, on_toggle: None, on_lead: None }
+}
+
+impl OwnTaskCard {
+    /// The header folds and unfolds it: the host flips `open`.
+    pub fn on_toggle(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_toggle = Some(Rc::new(f));
+        self
+    }
+
+    /// The way back to the lead, a link at the foot of the open card.
+    pub fn on_lead(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_lead = Some(Rc::new(f));
+        self
+    }
+}
+
+impl RenderOnce for OwnTaskCard {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let p = cx.aui().colors;
+        let OwnTask { lead, state, used, notes, lines } = self.task;
+        record_ax_label(&format!("Task from {lead}: {}, {used}", state.word()));
+        let mut body = v_flex().w_full().px(px(scale::SP_3)).py(px(scale::SP_2)).gap(px(scale::SP_3));
+        for (name, words) in notes {
+            body = body.child(
+                v_flex()
+                    .w_full()
+                    .child(div().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(name))
+                    .child(div().w_full().whitespace_normal().text_role(TextRole::Body, cx).text_color(p.fg).child(words)),
+            );
+        }
+        if !lines.is_empty() {
+            let rows = lines.iter().enumerate().map(|(n, line)| line.row((self.id.clone(), SharedString::from(format!("mark-{n}"))), &p, cx)).collect::<Vec<_>>();
+            body = body.child(v_flex().w_full().gap(px(scale::SP_1)).children(rows));
+        }
+        if let Some(open_lead) = self.on_lead {
+            body = body.child(h_flex().child(div().debug_selector(|| "own-task-lead".to_owned()).child(crate::data::link((self.id.clone(), "lead"), "Open the lead", crate::data::LinkStyle::Muted, &p, move |_, w, cx| open_lead(w, cx)))));
+        }
+        let card = transcript_card(self.id.clone(), self.open)
+            .header(div().flex_1().min_w(gpui::relative(TITLE_SHARE)).truncate().text_role(TextRole::Body, cx).text_color(p.ink).child(format!("Task from {lead}")))
+            .header(div().flex_none().text_role(TextRole::Body, cx).text_color(state.color(&p)).child(state.word()))
+            .header(div().id((self.id.clone(), "used")).min_w_0().truncate().text_role(TextRole::Body, cx).text_color(p.fg_muted).tooltip(crate::data::tip(used.clone())).child(used))
+            .body(body)
+            .unmount_when_closed();
+        match self.on_toggle {
+            Some(toggle) => card.on_toggle(move |_, w, cx| toggle(w, cx)),
+            None => card,
         }
     }
 }
@@ -436,18 +552,7 @@ impl RenderOnce for CriteriaCard {
                     .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(task.provider.clone())),
             );
             for (l, line) in task.lines.iter().enumerate() {
-                block = block.child(
-                    h_flex()
-                        .debug_selector(|| "criteria-line".to_owned())
-                        .w_full()
-                        .gap(px(scale::SP_2))
-                        .items_center()
-                        .pl(px(scale::SP_3))
-                        .child(mark((self.id.clone(), SharedString::from(format!("mark-{t}-{l}"))), line.state.agent_state()))
-                        .child(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg).child(line.text.clone()))
-                        .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(line.state.color(&p)).child(line.state.word()))
-                        .child(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(line.proof_words())),
-                );
+                block = block.child(line.row((self.id.clone(), SharedString::from(format!("mark-{t}-{l}"))), &p, cx));
             }
             body = body.child(block);
         }
@@ -467,12 +572,42 @@ impl RenderOnce for CriteriaCard {
 mod tests {
     use super::*;
 
-    struct Host(Vec<WorkerRow>, usize);
+    struct Host(Vec<WorkerRow>, usize, f32);
 
     impl gpui::Render for Host {
         fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-            div().w(px(700.0)).child(workers_block("block", self.0.clone(), true).max_rows(self.1))
+            div().w(px(self.2)).child(workers_block("block", self.0.clone(), true).max_rows(self.1))
         }
+    }
+
+    /// Harness 101b item 3: what a row has to say beside its state keeps to
+    /// its own place, cut short, and the columns hold still.
+    #[gpui::test]
+    fn a_rows_note_never_reaches_its_columns(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let noted = |note: &str| vec![WorkerRow { title: "Review Phase C on the phone and the desktop".into(), note: note.to_owned().into(), ..row(WorkerState::NeedsYou) }];
+        let (host, cx) = cx.add_window_view(|_, _| Host(noted(""), 6, 700.0));
+        cx.run_until_parked();
+        let plain = cx.debug_bounds("worker-elapsed").expect("the time");
+        assert!(cx.debug_bounds("worker-note").is_none(), "nothing to say, nothing drawn");
+        host.update(cx, |host, cx| {
+            host.0 = noted("spent 2.1M of 2M tokens, 3 commits, the check passes, and two files outside its scope wait for its lead");
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let (note, elapsed) = (cx.debug_bounds("worker-note").expect("the note"), cx.debug_bounds("worker-elapsed").expect("the time"));
+        let title = cx.debug_bounds("worker-title").expect("the title");
+        assert!(title.size.width >= note.size.width, "{title:?} has less room than its note {note:?}");
+        assert_eq!((elapsed.origin.x, elapsed.size.width), (plain.origin.x, px(ELAPSED_W)), "the columns hold still");
+        assert!(note.right() + px(PROVIDER_W + STATE_W) <= elapsed.origin.x, "{note:?} runs under the columns before {elapsed:?}");
+        // In a narrow card the provider's column gives way, not the time.
+        host.update(cx, |host, cx| {
+            host.2 = 440.0;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let (title, elapsed) = (cx.debug_bounds("worker-title").expect("the title"), cx.debug_bounds("worker-elapsed").expect("the time"));
+        assert!(title.size.width > px(30.0) && elapsed.right() <= px(440.0 - scale::H_SM), "{title:?} and {elapsed:?} fit the card with its button");
     }
 
     /// Harness plan 101 F12: a long list is capped at whole rows and
@@ -482,7 +617,7 @@ mod tests {
     fn a_long_list_is_capped_at_whole_rows(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
         let rows = |n: usize| (0..n).map(|i| WorkerRow { id: format!("w{i}").into(), ..row(WorkerState::Running) }).collect::<Vec<_>>();
-        let (host, cx) = cx.add_window_view(|_, _| Host(rows(14), 6));
+        let (host, cx) = cx.add_window_view(|_, _| Host(rows(14), 6, 700.0));
         cx.run_until_parked();
         let list = cx.debug_bounds("workers-rows").expect("the list scrolls");
         assert_eq!(list.size.height, px(6.0 * scale::H_MD));
@@ -495,7 +630,7 @@ mod tests {
     }
 
     fn row(state: WorkerState) -> WorkerRow {
-        WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, elapsed: "1m".into(), tasks: Vec::new() }
+        WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, note: "".into(), elapsed: "1m".into(), tasks: Vec::new() }
     }
 
     #[test]

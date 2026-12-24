@@ -771,7 +771,7 @@ fn footer(p: &Palette, enter: &'static str, cx: &App) -> impl IntoElement {
         .ui(TextRole::Micro, cx)
         .text_color(p.ink_4)
         .child("↑↓ move")
-        .child(format!("⏎ {enter}"))
+        .child(format!("↩ {enter}"))
         .child("esc close")
 }
 

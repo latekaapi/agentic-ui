@@ -15,3 +15,6 @@ categories = ["gui"]
 gpui.workspace = true
 gpui-kit.workspace = true
 aui-tokens.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

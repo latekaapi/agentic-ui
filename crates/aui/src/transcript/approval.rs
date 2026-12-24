@@ -302,14 +302,15 @@ impl ApprovalCard {
 }
 
 impl ApprovalCard {
-    /// The footer for a server-minted choice list: the server's choices in
-    /// the server's order, as text controls, the approving one primary.
+    /// The footer for a server-minted choice list: the server's choices as
+    /// text controls, the approving one primary, in [`drawn_order`].
     ///
     /// A choice's rule preview (the rule "Always here" would install, Muse's
     /// "Always allow in this workspace: echo ...") is one quiet mono line
-    /// under the buttons, cut with an ellipsis where it runs out of room —
-    /// never inside its button: there it made the row wrap at Large text,
-    /// and Deny landed on a line of its own. The row of
+    /// between the command and the buttons, named after its button and cut
+    /// with an ellipsis where it runs out of room — never inside its button:
+    /// there it made the row wrap at Large text, and Deny landed on a line of
+    /// its own. The row of
     /// buttons still wraps rather than clipping one, at a width too narrow
     /// for its labels alone.
     fn choices_row(self, id: ElementId, cx: &mut App) -> impl IntoElement {
@@ -319,12 +320,13 @@ impl ApprovalCard {
         // ⏎ takes the approving choice where there is one; the digits pick
         // any.
         let hints = match primary {
-            Some(_) => "⏎ allow · ⎋ deny".to_owned(),
-            None if count > 1 => format!("1–{} choose · ⎋ deny", count.min(9)),
-            None => "1 choose · ⎋ deny".to_owned(),
+            Some(_) => "↩ allow · esc deny".to_owned(),
+            None if count > 1 => format!("1–{} choose · esc deny", count.min(9)),
+            None => "1 choose · esc deny".to_owned(),
         };
         let mut buttons: Vec<AnyElement> = Vec::new();
-        for (index, choice) in self.choices.iter().enumerate() {
+        for index in drawn_order(&self.choices) {
+            let choice = &self.choices[index];
             let kind = if Some(index) == primary { ControlKind::Primary } else { ControlKind::Text };
             let mut b = control((id.clone(), SharedString::from(format!("choice-{index}"))), choice.label.clone(), kind, &p, cx)
                 .debug_selector(|| format!("approval-choice-{index}"));
@@ -343,16 +345,15 @@ impl ApprovalCard {
         }
         // The rule a policy amendment would install, spelled out in the mono
         // face — unless the label already is that rule.
-        let rule = self.choices.iter().find_map(|choice| choice.rule_preview.clone().filter(|rule| *rule != choice.label));
+        let rule = self.choices.iter().find_map(|choice| choice.rule_preview.clone().filter(|rule| *rule != choice.label).map(|rule| (choice.label.clone(), rule)));
         let hints = key_hints(hints, &p, cx);
         let row = move |frame: gpui::Div| frame.flex_wrap().child(hints).child(div().flex_1().min_w(px(0.0))).children(buttons);
         match rule {
             None => row(footer(&p)).into_any_element(),
-            Some(rule) => footer(&p)
+            Some((button, rule)) => footer(&p)
                 .flex_col()
-                .items_end()
-                .gap(px(scale::SP_1))
-                .child(row(h_flex().w_full().items_center().gap(px(FOOT_GAP))))
+                .items_start()
+                .gap(px(scale::SP_2))
                 .child(
                     div()
                         .debug_selector(|| "approval-rule".into())
@@ -361,8 +362,9 @@ impl ApprovalCard {
                         .truncate()
                         .mono(TextRole::Caption, cx)
                         .text_color(p.fg_muted)
-                        .child(SharedString::from(rule)),
+                        .child(SharedString::from(format!("{button}: {rule}"))),
                 )
+                .child(row(h_flex().w_full().items_center().gap(px(FOOT_GAP))))
                 .into_any_element(),
         }
     }
@@ -433,7 +435,7 @@ impl RenderOnce for ApprovalCard {
             .gap(px(HEAD_GAP))
             .px(px(HEAD_PAD_X))
             .py(px(HEAD_PAD_Y))
-            .child(crate::transcript::card::card_icon(IconName::Terminal, p.fg_muted))
+            .child(crate::transcript::card::card_icon(if self.body_kind == ApprovalBodyKind::FileWrite { IconName::Edit } else { IconName::Terminal }, p.fg_muted))
             .child(
                 v_flex()
                     .flex_1()
@@ -543,12 +545,12 @@ impl RenderOnce for ApprovalCard {
 
         // The built-in footer: hints, spacer, Deny · Always allow as text
         // controls, Allow the one primary.
-        let mut deny = control((id.clone(), "deny"), "Deny", ControlKind::Text, &p, cx);
-        let mut always = control((id.clone(), "always"), "Always allow", ControlKind::Text, &p, cx);
+        let mut deny = control((id.clone(), "deny"), "Deny", ControlKind::Text, &p, cx).debug_selector(|| "approval-deny".to_owned());
+        let mut always = control((id.clone(), "always"), "Always allow", ControlKind::Text, &p, cx).debug_selector(|| "approval-always".to_owned());
         if let Some(rule) = self.rule.clone() {
             always = always.child(div().font_family(scale::FONT_MONO).opacity(RULE_OPACITY).child(rule));
         }
-        let mut allow = control((id.clone(), "once"), "Allow", ControlKind::Primary, &p, cx).aria_label("Allow once");
+        let mut allow = control((id.clone(), "once"), "Allow", ControlKind::Primary, &p, cx).aria_label("Allow once").debug_selector(|| "approval-once".to_owned());
         crate::data::record_ax_label("Allow once");
         if let Some(on_decide) = self.on_decide.clone() {
             let (d, a, o) = (on_decide.clone(), on_decide.clone(), on_decide);
@@ -558,7 +560,7 @@ impl RenderOnce for ApprovalCard {
         }
         card.child(
             footer(&p)
-                .child(key_hints("⏎ allow · ⎋ deny", &p, cx))
+                .child(key_hints("↩ allow · esc deny", &p, cx))
                 .child(div().flex_1().min_w(px(0.0)))
                 .child(deny)
                 .child(always)
@@ -566,6 +568,24 @@ impl RenderOnce for ApprovalCard {
         )
         .into_any_element()
     }
+}
+
+/// The order every approval's buttons stand in, whoever minted them: what
+/// refuses on the far left, what approves this once on the far right, the
+/// rest between them in their own order. The built-in footer drew it that
+/// way and a server's list drew the reverse, so "the rightmost approves"
+/// landed on Deny. A list with nothing to approve keeps its own order: its
+/// hint counts the choices off by number.
+fn drawn_order(choices: &[ApprovalChoice]) -> Vec<usize> {
+    let approves = |c: &ApprovalChoice| matches!(c.decision, ApprovalDecision::Once | ApprovalDecision::ApprovedForSession);
+    let mut order: Vec<usize> = (0..choices.len()).collect();
+    let Some(primary) = choices.iter().position(approves) else { return order };
+    order.sort_by_key(|&i| match choices[i].decision {
+        _ if i == primary => 2,
+        ApprovalDecision::Deny | ApprovalDecision::DeniedPolicyAmendment => 0,
+        _ => 1,
+    });
+    order
 }
 
 /// One drawn row of a pending change.

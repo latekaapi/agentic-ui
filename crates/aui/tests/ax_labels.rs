@@ -388,6 +388,7 @@ fn folded_workers_expose_only_their_toggle_until_open(cx: &mut TestAppContext) {
             title: "Review coverage".into(),
             provider: "Echo".into(),
             state: WorkerState::Passed,
+            note: "".into(),
             elapsed: "1m".into(),
             tasks: Vec::new(),
         };

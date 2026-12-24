@@ -10,7 +10,7 @@ use gpui::{div, prelude::*, px, AnyElement, App, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
 fn rows(settled: bool) -> Vec<WorkerRow> {
-    let row = |id: &str, title: &str, provider: &str, state, elapsed: &str| WorkerRow { id: id.to_owned().into(), title: title.to_owned().into(), provider: provider.to_owned().into(), state, elapsed: elapsed.to_owned().into(), tasks: Vec::new() };
+    let row = |id: &str, title: &str, provider: &str, state, elapsed: &str| WorkerRow { id: id.to_owned().into(), title: title.to_owned().into(), provider: provider.to_owned().into(), state, note: "".into(), elapsed: elapsed.to_owned().into(), tasks: Vec::new() };
     if settled {
         vec![
             row("w-write", "Write 15 questions", "Claude Code", WorkerState::Passed, "6m"),
@@ -41,7 +41,7 @@ pub fn build_block(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Every worker settled: folded"))
         .child(workers_block("workers-folded", rows(true), false).cost("1.2M tokens · $3.40"))
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Finished with no criterion proven"))
-        .child(workers_block("workers-unchecked", vec![WorkerRow { id: "w-count".into(), title: "Count README lines".into(), provider: "Codex".into(), state: WorkerState::Unchecked, elapsed: "2m".into(), tasks: Vec::new() }], true))
+        .child(workers_block("workers-unchecked", vec![WorkerRow { id: "w-count".into(), title: "Count README lines".into(), provider: "Codex".into(), state: WorkerState::Unchecked, note: "".into(), elapsed: "2m".into(), tasks: Vec::new() }], true))
         .into_any_element()
 }
 

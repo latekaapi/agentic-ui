@@ -164,8 +164,20 @@ impl RenderOnce for GoalPill {
             .hover_tint(false)
             // Dots for attention only (docs/95 3.2): blocked needs you,
             // running spins, the rest is said by the state word.
-            .header(status_dot((self.id.clone(), "mark"), m.state.agent_state()).size(px(scale::SP_2)))
-            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Body, cx).text_color(p.ink).child(m.condition.clone()))
+            .header(match m.state {
+                // Met draws no dot, and the slot stood empty.
+                GoalPillState::Met => crate::icons::icon(IconName::Check).size(px(scale::SP_3)).color(p.success).into_any_element(),
+                state => status_dot((self.id.clone(), "mark"), state.agent_state()).size(px(scale::SP_2)).into_any_element(),
+            })
+            .header(
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(scale::SP_1))
+                    .text_role(TextRole::Body, cx)
+                    .child(div().flex_none().text_color(p.fg_muted).child("Goal:"))
+                    .child(div().flex_1().min_w_0().truncate().text_color(p.ink).child(m.condition.clone())),
+            )
             .children_header((self.preview && m.check.is_none()).then(preview))
             .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(m.state.color(&p)).child(m.state.word()))
             .header(div().flex_none().text_role(TextRole::Caption, cx).text_color(p.ink_4).child(goal_meta(m)));

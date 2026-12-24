@@ -476,12 +476,16 @@ fn diff_line(p: &Palette, gutter: f32, n: Option<u32>, sign: &'static str, text:
         .child(div().flex_none().text_color(p.fg).child(if text.is_empty() { " ".to_string() } else { text.replace('\t', "    ") }))
 }
 
+/// How far a diff's lines run past its row on either side.
+const DIFF_BLEED: f32 = 6.0;
+
 impl RenderOnce for DiffBody {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let mut col = v_flex()
             .id(self.id.clone())
-            .mx(px(-6.0))
+            .debug_selector(|| "diff-body".into())
+            .mx(px(-DIFF_BLEED))
             .mt(px(2.0))
             .mb(px(6.0))
             .overflow_hidden()
@@ -586,9 +590,11 @@ pub(crate) fn gutter_width(widest: u32) -> f32 {
 pub fn diff_fold(id: impl Into<ElementId>, open: bool, body: impl FnOnce(&App) -> AnyElement, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let id: ElementId = id.into();
     let opacity = collapse_fluid_opacity((id.clone(), "fade"), open, window, cx);
-    let child = div().opacity(opacity).child(body(cx)).into_any_element();
+    // The fold clips what it holds, so it is as wide as the lines, which run
+    // past the row; at the row's width it cut them off at both edges.
+    let child = div().px(px(DIFF_BLEED)).opacity(opacity).child(body(cx)).into_any_element();
     let (reveal, progress) = collapse_fluid((id, "fold"), open, child, window, cx);
-    (open || progress > 0.001).then(|| div().w_full().child(reveal).into_any_element())
+    (open || progress > 0.001).then(|| div().debug_selector(|| "diff-fold".into()).mx(px(-DIFF_BLEED)).child(reveal).into_any_element())
 }
 
 // ─────────────────────────────────────────────────────────────── commit box
@@ -1086,6 +1092,17 @@ mod tests {
                     .on_highlight(move |index, _, _| lit.set(index));
                 div().size_full().child(list)
             }
+        }
+
+        /// The fold clips: the lines run past the row, and so does it.
+        #[gpui::test]
+        fn an_open_diff_is_not_cut_at_its_edges(cx: &mut gpui::TestAppContext) {
+            cx.update(|cx| crate::init(crate::tokens::ThemeKind::Dark, cx));
+            let (_view, vc) = cx.add_window_view(move |_, _| Host { lit: Rc::new(Cell::new(None)) });
+            vc.run_until_parked();
+            let (fold, body) = (vc.debug_bounds("diff-fold").expect("the fold"), vc.debug_bounds("diff-body").expect("the lines"));
+            assert!(fold.left() <= body.left() && body.right() <= fold.right(), "{body:?} in {fold:?}");
+            assert!(body.size.width > px(100.0), "{body:?}");
         }
 
         #[gpui::test]

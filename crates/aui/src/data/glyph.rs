@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use aui_icons::{icon, IconName};
-use aui_motion::{looping, Loop};
+use aui_motion::synced;
 use aui_tokens::ActiveAui;
 use gpui::{div, prelude::*, px, radians, App, ElementId, Hsla, IntoElement, Pixels, Window};
 
@@ -120,17 +120,70 @@ impl Spinner {
     }
 }
 
+/// Where a spinner's arc stands. One clock for every spinner: a list that
+/// rebuilds its rows (a new parent, a new key) never snaps an arc back to
+/// the top.
+#[track_caller]
+fn spin_phase(period: std::time::Duration, window: &mut Window, cx: &mut App) -> f32 {
+    let phase = synced(period, 0.0, window, cx);
+    #[cfg(test)]
+    tests::DRAWN.with(|drawn| drawn.set(phase));
+    phase
+}
+
 impl RenderOnce for Spinner {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
         let (track, arc) = self.colors.unwrap_or((p.line_strong, p.accent));
-        let phase = looping((self.id, "spin"), Loop::linear(self.period), window, cx);
+        let phase = spin_phase(self.period, window, cx);
         let angle = radians(phase * std::f32::consts::TAU);
         div()
+            .id(self.id)
             .relative()
             .flex_none()
             .size(self.size)
             .child(div().absolute().inset_0().child(icon(IconName::SpinnerRing).size(self.size).color(track)))
             .child(div().absolute().inset_0().child(icon(IconName::SpinnerArc).size(self.size).color(arc).rotate(angle)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+    use std::{cell::Cell, time::Duration};
+
+    std::thread_local! {
+        /// Where the last spinner drawn on this thread stood.
+        pub(super) static DRAWN: Cell<f32> = const { Cell::new(-1.0) };
+    }
+
+    struct Moved(usize);
+
+    impl gpui::Render for Moved {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            div().id(("group", self.0)).child(spinner("spinner"))
+        }
+    }
+
+    #[gpui::test]
+    fn a_spinner_keeps_its_phase_when_the_sidebar_rebuilds(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        DRAWN.set(-1.0);
+        let (host, cx) = cx.add_window_view(|_, _| Moved(0));
+        cx.run_until_parked();
+        let start = DRAWN.get();
+        assert!(start >= 0.0, "the spinner stands on the shared clock");
+        for group in 1..4 {
+            cx.executor().advance_clock(Duration::from_millis(200));
+            host.update(cx, |host, cx| {
+                host.0 = group;
+                cx.notify();
+            });
+            cx.run_until_parked();
+            let turned = (DRAWN.get() - start).rem_euclid(1.0);
+            let due = (0.2 / SPIN_PERIOD.as_secs_f32() * group as f32).fract();
+            assert!((turned - due).abs() < 0.01, "after {group} moves the arc stood at {turned}");
+        }
     }
 }
