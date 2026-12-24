@@ -1,11 +1,11 @@
 //! `.cp`: the composer — context chips, the text area, `+`, provider / model /
-//! mode / effort controls, the usage ring and the send ↔ stop button; plus
+//! mode / effort controls, the usage ring, send and a running turn's stop; plus
 //! the optional meta strip above it. Baaz draws the flat variant
 //! ([`Composer::raised`]): one box with `+` and send inside and
 //! one quiet row under it.
 
 use aui_icons::{icon, provider_mark, IconName, Provider};
-use aui_motion::{icon_morph, spring_phase, tween, IconMorph, SpringKind, Tween};
+use aui_motion::{spring_phase, tween, SpringKind, Tween};
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
 use gpui::{div, prelude::*, px, radians, relative, App, ElementId, Entity, Focusable, IntoElement, SharedString, Window};
 use gpui_kit::base::input::{Paste, TextareaState};
@@ -61,10 +61,10 @@ const IMAGE_CHIP_GAP: f32 = 5.0;
 const IMAGE_CHIP_PAD_R: f32 = 8.0;
 /// The send glyph (14) and the press scale (.92, the docked composer only).
 const SEND_ICON: f32 = 14.0;
-/// The raised composer's stop square, the glyph swap's starting scale and the
-/// fill's cross-fade.
+/// The stop square, the room between Stop and Send, and the send fill's
+/// cross-fade.
 const STOP_SQUARE: f32 = 10.0;
-const SWAP_FROM: f32 = 0.6;
+const STOP_GAP: f32 = 6.0;
 const SEND_FADE: Tween = Tween::new(std::time::Duration::from_millis(80), aui_tokens::Easing::OUT);
 /// The `+` rotates 45° while the menu is open.
 const PLUS_TURN: f32 = std::f32::consts::FRAC_PI_4;
@@ -476,7 +476,8 @@ impl Composer {
         self
     }
 
-    /// A turn is running: the send button shows stop.
+    /// A turn is running: a Stop of its own stands beside Send, which stays
+    /// Send (a message sent now queues or steers, as the host's ⏎ does).
     pub fn streaming(mut self, streaming: bool) -> Self {
         self.streaming = streaming;
         self
@@ -939,19 +940,15 @@ impl RenderOnce for Composer {
             )
             .children(self.plus_menu);
 
-        let enabled = self.streaming || self.can_send;
+        let enabled = self.can_send;
         let send = if raised {
             // The composer's only solid fill. Empty: the
             // round 28 px button at Floating with a `line` border and a muted
             // arrow. Ready (a draft, an attachment or a queued line): the
-            // foreground fill, a frame-coloured arrow, no border. Running: the
-            // same fill with a 10 px frame-coloured square. The fill
-            // cross-fades in 80 ms; the glyph swaps on spring.fast (scale
-            // 0.6 → 1 and opacity). Nothing moves.
+            // foreground fill, a frame-coloured arrow, no border. The fill
+            // cross-fades in 80 ms. Nothing moves.
             let bg: gpui::Hsla = tween((id.clone(), "send-fill"), if enabled { p.ink } else { p.overlay }, SEND_FADE, window, cx);
             let ink = if enabled { p.bg } else { p.fg_muted };
-            let swap = spring_phase((id.clone(), "send-swap"), self.streaming, SpringKind::Fast, window, cx).clamp(0.0, 1.0);
-            let arrow = 1.0 - swap;
             div().flex_none().size(control).flex().items_center().justify_center().child(
                 div()
                     .id((id.clone(), "send"))
@@ -965,25 +962,14 @@ impl RenderOnce for Composer {
                     .justify_center()
                     .cursor_pointer()
                     .role(gpui::Role::Button)
-                    .aria_label(if self.streaming { "Stop" } else { "Send" })
-                    .on_click(emit(if self.streaming { ComposerIntent::Stop } else { ComposerIntent::Send }))
-                    .when(arrow > 0.001, |d| {
-                        d.child(
-                            div().absolute().inset_0().flex().items_center().justify_center().opacity(arrow).child(
-                                icon(IconName::ArrowUp).size(px(SEND_ICON * (SWAP_FROM + (1.0 - SWAP_FROM) * arrow))).color(ink).lit(true),
-                            ),
-                        )
-                    })
-                    .when(swap > 0.001, |d| {
-                        let side = STOP_SQUARE * (SWAP_FROM + (1.0 - SWAP_FROM) * swap);
-                        d.child(div().absolute().inset_0().flex().items_center().justify_center().opacity(swap).child(div().size(px(side)).rounded(px(2.0)).bg(ink)))
-                    }),
+                    .debug_selector(|| "composer-send".to_owned())
+                    .aria_label("Send")
+                    .on_click(emit(ComposerIntent::Send))
+                    .child(icon(IconName::ArrowUp).size(px(SEND_ICON)).color(ink).lit(true)),
             )
         } else {
-            let sample = icon_morph((id.clone(), "send-stop"), self.streaming, window, cx);
             let glyph_color = if enabled { p.bg } else { p.ink_4 };
             let send_bg = tween((id.clone(), "send-bg"), if enabled { p.accent } else { p.surface_3 }, Tween::FAST, window, cx);
-            let glyph = |name: IconName| icon(name).size(px(SEND_ICON)).color(glyph_color);
             div().flex_none().size(control).flex().items_center().justify_center().child(
                 div()
                     .id((id.clone(), "send"))
@@ -995,11 +981,40 @@ impl RenderOnce for Composer {
                     .justify_center()
                     .cursor_pointer()
                     .role(gpui::Role::Button)
-                    .aria_label(if self.streaming { "Stop" } else { "Send" })
-                    .on_click(emit(if self.streaming { ComposerIntent::Stop } else { ComposerIntent::Send }))
-                    .child(IconMorph::new(sample, px(SEND_ICON), glyph(IconName::ArrowUp), glyph(IconName::Stop))),
+                    .debug_selector(|| "composer-send".to_owned())
+                    .aria_label("Send")
+                    .on_click(emit(ComposerIntent::Send))
+                    .child(icon(IconName::ArrowUp).size(px(SEND_ICON)).color(glyph_color)),
             )
         };
+        // Stop is a control of its own, left of Send, so Send neither moves
+        // nor changes meaning under the pointer.
+        let send = h_flex()
+            .flex_none()
+            .items_center()
+            .gap(px(STOP_GAP))
+            .when(self.streaming, |row| {
+                row.child(
+                    div()
+                        .id((id.clone(), "stop"))
+                        .debug_selector(|| "composer-stop".to_owned())
+                        .flex_none()
+                        .size(control)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .map(|d| if raised { d.rounded_full() } else { d.rounded(px(scale::R_SM)) })
+                        .border_1()
+                        .border_color(p.line_strong)
+                        .paint_states(StatePaint::new().on(p.overlay), &p)
+                        .cursor_pointer()
+                        .role(gpui::Role::Button)
+                        .aria_label("Stop")
+                        .on_click(emit(ComposerIntent::Stop))
+                        .child(div().size(px(STOP_SQUARE)).rounded(px(2.0)).bg(p.ink)),
+                )
+            })
+            .child(send);
 
         // Each chip sits in its own positioning holder so the picker that
         // hangs off it is anchored to the control, not to the toolbar.
@@ -1268,6 +1283,41 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
             composer("paste", &self.text, Provider::Codex, "gpt-5").raised(true)
         }
+    }
+
+    struct Busy {
+        text: Entity<TextareaState>,
+        streaming: bool,
+        got: std::rc::Rc<std::cell::RefCell<Vec<ComposerIntent>>>,
+    }
+
+    impl gpui::Render for Busy {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let got = self.got.clone();
+            composer("busy", &self.text, Provider::Codex, "gpt-5").raised(true).streaming(self.streaming).can_send(true).on_intent(move |intent, _, _| got.borrow_mut().push(intent.clone()))
+        }
+    }
+
+    /// Harness plan 101 F12: Send turned into Stop under the pointer. Send
+    /// keeps its place and its meaning while a turn runs; Stop is its own.
+    #[gpui::test]
+    fn send_stays_send_while_a_turn_runs(cx: &mut TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let got = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let (host, cx) = cx.add_window_view(|window, cx| Busy { text: cx.new(|cx| composer_state("Ask", window, cx)), streaming: false, got: got.clone() });
+        cx.run_until_parked();
+        let send = cx.debug_bounds("composer-send").expect("Send");
+        assert!(cx.debug_bounds("composer-stop").is_none(), "nothing to stop");
+        host.update(cx, |host, cx| {
+            host.streaming = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("composer-send").expect("Send"), send, "it does not move");
+        cx.simulate_click(send.center(), gpui::Modifiers::none());
+        let stop = cx.debug_bounds("composer-stop").expect("Stop");
+        cx.simulate_click(stop.center(), gpui::Modifiers::none());
+        assert_eq!(*got.borrow(), vec![ComposerIntent::Send, ComposerIntent::Stop]);
     }
 
     /// A test window runs no next-frame callbacks, so the step they

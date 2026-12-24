@@ -427,7 +427,7 @@ impl RenderOnce for QuestionCard {
                 // option's label as its accessible name.
                 let role = if self.multi { gpui::Role::CheckBox } else { gpui::Role::RadioButton };
                 record_ax_label(&option.label);
-                row = row.role(role).aria_label(SharedString::from(option.label.clone())).on_click(move |_, w, cx| on_select(index, w, cx));
+                row = row.debug_selector(move || format!("question-option-{index}")).role(role).aria_label(SharedString::from(option.label.clone())).on_click(move |_, w, cx| on_select(index, w, cx));
             }
             options = options.child(row);
 
