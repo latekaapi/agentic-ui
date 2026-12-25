@@ -45,6 +45,8 @@ pub enum WorkerState {
     /// It finished, and nothing proved any of its criteria: neither passed
     /// nor failed, so it never reads as a verdict it did not get.
     Unchecked,
+    /// It finished, and someone who judged it found a criterion not met.
+    NotMet,
     /// The check failed after the fix-up.
     Failed,
     /// Waiting on the person.
@@ -67,6 +69,7 @@ impl WorkerState {
             Self::Accepted => "Accepted",
             Self::Held => "Hold",
             Self::Unchecked => "Finished, not checked",
+            Self::NotMet => "Finished, not met",
             Self::Failed => "Failed",
             Self::NeedsYou => "Needs you",
             Self::Stopped => "Stopped",
@@ -76,7 +79,7 @@ impl WorkerState {
 
     /// Done with: nothing more happens without someone.
     pub fn settled(self) -> bool {
-        matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Unchecked | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
+        matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Unchecked | Self::NotMet | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
     }
 
     /// Where a row in this state stands in the list: what needs someone,
@@ -84,7 +87,7 @@ impl WorkerState {
     fn rank(self) -> u8 {
         match self {
             Self::NeedsYou => 0,
-            Self::Failed | Self::Held => 1,
+            Self::Failed | Self::Held | Self::NotMet => 1,
             Self::Running | Self::Checking | Self::Starting => 2,
             Self::Waiting => 3,
             Self::Unchecked => 4,
@@ -97,7 +100,7 @@ impl WorkerState {
     fn color(self, p: &Palette) -> Hsla {
         match self {
             Self::Passed | Self::Accepted | Self::Landed => p.success,
-            Self::Failed | Self::Held => p.danger,
+            Self::Failed | Self::Held | Self::NotMet => p.danger,
             Self::NeedsYou => p.warning,
             Self::Running | Self::Checking | Self::Starting => p.accent,
             Self::Waiting | Self::Stopped | Self::Unchecked => p.fg_muted,
@@ -348,6 +351,9 @@ impl CriterionState {
     }
 }
 
+/// The least of a criterion's line its own words get.
+const TEXT_SHARE: f32 = 0.4;
+
 /// One criterion's line: its words, its state, and what proved it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CriterionLine {
@@ -371,19 +377,32 @@ impl CriterionLine {
         }
     }
 
-    /// Its line: the criterion, its state, and what proved it.
+    /// Its line: the criterion, its state, and what proved it. A reviewer's
+    /// finding can be long: it is cut at the card's edge, all of it on hover,
+    /// and never takes the criterion's own words away.
     fn row(&self, id: impl Into<ElementId>, p: &Palette, cx: &App) -> gpui::Div {
+        let id = id.into();
+        let proof = self.proof_words();
         h_flex()
             .debug_selector(|| "criteria-line".to_owned())
             .w_full()
             .gap(px(scale::SP_2))
             .items_center()
             .pl(px(scale::SP_3))
-            .child(mark(id, self.state.agent_state()))
+            .child(mark(id.clone(), self.state.agent_state()))
             .text_role(TextRole::Caption, cx)
-            .child(div().flex_1().min_w_0().truncate().text_color(p.fg).child(self.text.clone()))
+            .child(div().debug_selector(|| "criteria-text".to_owned()).flex_1().min_w(gpui::relative(TEXT_SHARE)).truncate().text_color(p.fg).child(self.text.clone()))
             .child(div().flex_none().text_color(self.state.color(p)).child(self.state.word()))
-            .child(div().flex_none().text_color(p.ink_4).child(self.proof_words()))
+            .child(
+                div()
+                    .id((id, "proof"))
+                    .debug_selector(|| "criteria-proof".to_owned())
+                    .min_w_0()
+                    .truncate()
+                    .text_color(p.ink_4)
+                    .tooltip(crate::data::tip(proof.clone()))
+                    .child(proof),
+            )
     }
 }
 
@@ -664,6 +683,32 @@ mod tests {
         }
     }
 
+    /// A reviewer's long finding ran past the card's edge and left the
+    /// criterion no room at all (harness, live, 25 Dec).
+    #[gpui::test]
+    fn a_long_proof_is_cut_and_leaves_the_criterion_its_words(cx: &mut gpui::TestAppContext) {
+        struct Line(SharedString);
+        impl gpui::Render for Line {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                let line = CriterionLine { text: "At 390 wide the page has a heading that reads Calm walk.".into(), state: CriterionState::NotMet, by: self.0.clone() };
+                div().w(px(700.0)).child(criteria_card("summary", vec![CriteriaTask { title: "Label".into(), provider: "Codex".into(), lines: vec![line], screens: None }]))
+            }
+        }
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let (host, cx) = cx.add_window_view(|_, _| Line("the reviewer (Look): P2, the capture and the live heading both leave out the second word although the diff has it, so look at the served revision again".into()));
+        cx.run_until_parked();
+        let at = |cx: &mut gpui::VisualTestContext, what| cx.debug_bounds(what).expect("drawn");
+        let (text, proof, row) = (at(cx, "criteria-text"), at(cx, "criteria-proof"), at(cx, "criteria-line"));
+        assert!(text.size.width >= row.size.width * 0.39 && proof.right() <= row.right() + px(0.5), "{text:?} {proof:?} in {row:?}");
+        host.update(cx, |host, cx| {
+            host.0 = "the check".into();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(at(cx, "criteria-text").size.width > text.size.width, "a short one gives its room to the words");
+        assert!((at(cx, "criteria-proof").right() - row.right()).abs() < px(1.0), "at the edge, as before");
+    }
+
     /// Harness plan 101 V4: a task with captures has a Screens row, and its
     /// link opens that task's.
     #[gpui::test]
@@ -770,6 +815,7 @@ mod tests {
         assert_eq!(workers_headline(&[chain.clone(), row(WorkerState::Passed)]), "3 passed · 1 stopped");
         // A-066: finished with nothing proven is not "passed".
         assert_eq!(workers_headline(&[row(WorkerState::Unchecked)]), "1 finished, not checked");
+        assert_eq!(workers_headline(&[row(WorkerState::Passed), row(WorkerState::NotMet)]), "1 finished, not met · 1 passed", "judged and short of it comes first");
         assert!(WorkerState::Unchecked.settled());
         // A review's hold is an ending of its own, never a pass.
         assert_eq!(workers_headline(&[row(WorkerState::Passed), row(WorkerState::Held)]), "1 hold · 1 passed");
