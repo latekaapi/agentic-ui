@@ -879,6 +879,7 @@ mod tests {
             assert_eq!(text(RowStatusKind::Asked, "Which bucket for staging?"), "Asked: \"Which bucket for staging?\"");
             assert_eq!(text(RowStatusKind::Settled, "12m · 5 turns"), "Settled · 12m · 5 turns");
             assert_eq!(text(RowStatusKind::Failed, "1h"), "Failed · 1h");
+            assert_eq!(text(RowStatusKind::WaitsForLead, ""), "Waits for its lead");
             assert_eq!(text(RowStatusKind::NoReply, ""), "No reply yet");
             assert_eq!(text(RowStatusKind::NoReply, "2d"), "No reply yet · 2d");
             assert_eq!(RowStatus::new(RowStatusKind::Working, "14m").ink(&p), p.accent_ink, "working ink in {theme:?}");

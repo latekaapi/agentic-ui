@@ -30,6 +30,8 @@ const TITLE_SHARE: f32 = 0.25;
 pub enum WorkerState {
     /// Its `after` tasks have not passed.
     Waiting,
+    /// It asked its lead something and stands still until it hears.
+    WaitsForLead,
     /// The worker is opening.
     Starting,
     /// The worker is working.
@@ -45,8 +47,14 @@ pub enum WorkerState {
     /// It finished, and nothing proved any of its criteria: neither passed
     /// nor failed, so it never reads as a verdict it did not get.
     Unchecked,
+    /// Its check ran and passed, and nobody has reviewed what the check does
+    /// not say.
+    NotReviewed,
     /// It finished, and someone who judged it found a criterion not met.
     NotMet,
+    /// It was changed after a review held it, and no review has read the
+    /// change.
+    AwaitingReview,
     /// The check failed after the fix-up.
     Failed,
     /// Waiting on the person.
@@ -62,6 +70,7 @@ impl WorkerState {
     pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Waiting => "Waiting",
+            Self::WaitsForLead => "Waits for its lead",
             Self::Starting => "Starting",
             Self::Running => "Working",
             Self::Checking => "Checking",
@@ -69,7 +78,9 @@ impl WorkerState {
             Self::Accepted => "Accepted",
             Self::Held => "Hold",
             Self::Unchecked => "Finished, not checked",
+            Self::NotReviewed => "Not reviewed",
             Self::NotMet => "Finished, not met",
+            Self::AwaitingReview => "Waiting for a new review",
             Self::Failed => "Failed",
             Self::NeedsYou => "Needs you",
             Self::Stopped => "Stopped",
@@ -79,7 +90,7 @@ impl WorkerState {
 
     /// Done with: nothing more happens without someone.
     pub fn settled(self) -> bool {
-        matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Unchecked | Self::NotMet | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
+        matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Unchecked | Self::NotReviewed | Self::NotMet | Self::AwaitingReview | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
     }
 
     /// Where a row in this state stands in the list: what needs someone,
@@ -87,10 +98,10 @@ impl WorkerState {
     fn rank(self) -> u8 {
         match self {
             Self::NeedsYou => 0,
-            Self::Failed | Self::Held | Self::NotMet => 1,
+            Self::Failed | Self::Held | Self::NotMet | Self::AwaitingReview => 1,
             Self::Running | Self::Checking | Self::Starting => 2,
-            Self::Waiting => 3,
-            Self::Unchecked => 4,
+            Self::Waiting | Self::WaitsForLead => 3,
+            Self::Unchecked | Self::NotReviewed => 4,
             Self::Passed | Self::Accepted => 5,
             Self::Stopped => 6,
             Self::Landed => 7,
@@ -101,9 +112,9 @@ impl WorkerState {
         match self {
             Self::Passed | Self::Accepted | Self::Landed => p.success,
             Self::Failed | Self::Held | Self::NotMet => p.danger,
-            Self::NeedsYou => p.warning,
+            Self::NeedsYou | Self::AwaitingReview => p.warning,
             Self::Running | Self::Checking | Self::Starting => p.accent,
-            Self::Waiting | Self::Stopped | Self::Unchecked => p.fg_muted,
+            Self::Waiting | Self::WaitsForLead | Self::Stopped | Self::Unchecked | Self::NotReviewed => p.fg_muted,
         }
     }
 }
@@ -111,7 +122,8 @@ impl WorkerState {
 /// One worker's row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerRow {
-    /// The worker's session id: what the row's actions report.
+    /// The worker's session id: what the row's actions report. Empty while it
+    /// has none (its folder is being set up): the row then opens nothing.
     pub id: SharedString,
     /// The task's title.
     pub title: SharedString,
@@ -156,13 +168,14 @@ pub struct WorkersBlock {
     open: bool,
     max_rows: Option<usize>,
     cost: Option<SharedString>,
+    cost_tip: Option<SharedString>,
     on_action: Option<Handler>,
 }
 
 /// The block over `rows`; `open` false folds it to its one header line
 /// (what it does by itself once every worker has settled).
 pub fn workers_block(id: impl Into<ElementId>, rows: Vec<WorkerRow>, open: bool) -> WorkersBlock {
-    WorkersBlock { id: id.into(), preview: false, rows, open, max_rows: None, cost: None, on_action: None }
+    WorkersBlock { id: id.into(), preview: false, rows, open, max_rows: None, cost: None, cost_tip: None, on_action: None }
 }
 
 impl WorkersBlock {
@@ -183,6 +196,12 @@ impl WorkersBlock {
     /// after the header's count of states, folded or open.
     pub fn cost(mut self, words: impl Into<SharedString>) -> Self {
         self.cost = Some(words.into());
+        self
+    }
+
+    /// What the figure of [`Self::cost`] counts and leaves out, on hover.
+    pub fn cost_tip(mut self, words: impl Into<SharedString>) -> Self {
+        self.cost_tip = Some(words.into());
         self
     }
 
@@ -250,7 +269,9 @@ impl RenderOnce for WorkersBlock {
             let open_label: SharedString = format!("Open {} beside this session", row.title).into();
             let handler = self.on_action.clone();
             let id = row.id.clone();
-            let open = icon_button(ElementId::from((self.id.clone(), SharedString::from(format!("open-{}", row.id)))), IconName::External)
+            // Rows with no session yet still need ids of their own.
+            let key = if row.id.is_empty() { format!("row-{i}") } else { row.id.to_string() };
+            let open = icon_button(ElementId::from((self.id.clone(), SharedString::from(format!("open-{key}")))), IconName::External)
                 .ghost()
                 .muted()
                 .accessibility_label(open_label)
@@ -267,7 +288,7 @@ impl RenderOnce for WorkersBlock {
                     .gap(px(scale::SP_3))
                     .items_center()
                     .when(i > 0, |d| d.border_t_1().border_color(p.line))
-                    .child(mark((self.id.clone(), SharedString::from(format!("mark-{}", row.id))), row.state.agent_state()))
+                    .child(mark((self.id.clone(), SharedString::from(format!("mark-{key}"))), row.state.agent_state()))
                     // The title and its note share what the columns leave, so
                     // a note never moves them; it gives way to the title.
                     .child(
@@ -278,14 +299,16 @@ impl RenderOnce for WorkersBlock {
                             .items_center()
                             .child(div().debug_selector(|| "worker-title".to_owned()).flex_1().min_w_0().truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
                             .when(!row.note.is_empty(), |d| {
-                                d.child(caption(&row.note, p.fg_muted).id((self.id.clone(), SharedString::from(format!("note-{}", row.id)))).debug_selector(|| "worker-note".to_owned()).min_w_0().max_w(gpui::relative(NOTE_SHARE)).tooltip(crate::data::tip(row.note.clone())))
+                                d.child(caption(&row.note, p.fg_muted).id((self.id.clone(), SharedString::from(format!("note-{key}")))).debug_selector(|| "worker-note".to_owned()).min_w_0().max_w(gpui::relative(NOTE_SHARE)).tooltip(crate::data::tip(row.note.clone())))
                             }),
                     )
                     // The provider gives way first where the row is narrow.
                     .child(caption(&row.provider, p.fg_muted).min_w_0().w(px(PROVIDER_W)))
                     .child(caption(&row.state.word().into(), row.state.color(&p)).flex_none().w(px(STATE_W)))
                     .child(caption(&row.elapsed, p.ink_4).debug_selector(|| "worker-elapsed".to_owned()).flex_none().w(px(ELAPSED_W)).text_right())
-                    .child(open),
+                    // One with no session keeps the button's place, so the
+                    // columns stand.
+                    .child(if row.id.is_empty() { div().flex_none().size(px(scale::BTN_H_DENSE)).into_any_element() } else { open.into_any_element() }),
             );
         }
         let rows = self.rows.len();
@@ -304,10 +327,20 @@ impl RenderOnce for WorkersBlock {
         transcript_card(self.id.clone(), self.open)
             .header(div().flex_none().text_role(TextRole::Body, cx).text_color(p.ink).child(if count == 1 { "1 worker".to_string() } else { format!("{count} workers") }))
             .children_header(self.preview.then(|| crate::data::preview_tag((self.id.clone(), "preview"), "Workers")))
-            .header(div().flex_1().min_w(px(0.0)).truncate().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(match self.cost {
-                Some(cost) => format!("{headline} \u{b7} {cost}"),
-                None => headline,
-            }))
+            .header(
+                div()
+                    .id((self.id.clone(), "headline"))
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(p.fg_muted)
+                    .when_some(self.cost_tip, |d, words| d.tooltip(crate::data::tip(words)))
+                    .child(match self.cost {
+                        Some(cost) => format!("{headline} \u{b7} {cost}"),
+                        None => headline,
+                    }),
+            )
             .body(body)
             .unmount_when_closed()
             .on_toggle(move |_, w, cx| {
@@ -325,6 +358,9 @@ pub enum CriterionState {
     Met,
     /// Proven not met.
     NotMet,
+    /// A review found it not met, and the work has changed since: no review
+    /// has read the change.
+    AwaitingReview,
     /// Nothing proves it.
     NotProven,
     /// The person judges it.
@@ -337,6 +373,7 @@ impl CriterionState {
         match self {
             Self::Met => "Met",
             Self::NotMet => "Not met",
+            Self::AwaitingReview => "Waiting for a new review",
             Self::NotProven => "Not proven",
             Self::YourCall => "Yours to judge",
         }
@@ -346,7 +383,7 @@ impl CriterionState {
         match self {
             Self::Met => p.success,
             Self::NotMet => p.danger,
-            Self::NotProven | Self::YourCall => p.warning,
+            Self::NotProven | Self::YourCall | Self::AwaitingReview => p.warning,
         }
     }
 }
@@ -373,6 +410,7 @@ impl CriterionLine {
         match self.state {
             CriterionState::NotProven => self.by.clone(),
             CriterionState::YourCall => SharedString::default(),
+            CriterionState::AwaitingReview => format!("held before by {}", self.by).into(),
             _ => format!("by {}", self.by).into(),
         }
     }
@@ -561,6 +599,7 @@ pub(crate) fn criteria_headline(tasks: &[CriteriaTask]) -> String {
     let kinds = [
         (CriterionState::Met, "met"),
         (CriterionState::NotMet, "not met"),
+        (CriterionState::AwaitingReview, "waiting for a new review"),
         (CriterionState::YourCall, "for you to judge"),
         (CriterionState::NotProven, "nobody has judged"),
     ];
@@ -641,6 +680,23 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
             div().w(px(self.2)).child(workers_block("block", self.0.clone(), true).max_rows(self.1))
         }
+    }
+
+    /// A worker whose folder is still being set up has no session: its row
+    /// offers nothing to open, and two of them live side by side.
+    #[gpui::test]
+    fn a_row_with_no_session_yet_keeps_the_columns(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let named = |id: &'static str, state| WorkerRow { id: id.into(), title: "Phase A".into(), note: "waits for your yes to the setup".into(), ..row(state) };
+        let (host, cx) = cx.add_window_view(|_, _| Host(vec![named("w", WorkerState::Starting)], 6, 700.0));
+        cx.run_until_parked();
+        let with = cx.debug_bounds("worker-elapsed").expect("the time");
+        host.update(cx, |host, cx| {
+            host.0 = vec![named("", WorkerState::Starting), named("", WorkerState::Starting)];
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("worker-elapsed").expect("the time").origin.x, with.origin.x);
     }
 
     /// Harness 101b item 3: what a row has to say beside its state keeps to
@@ -817,6 +873,8 @@ mod tests {
         assert_eq!(workers_headline(&[row(WorkerState::Unchecked)]), "1 finished, not checked");
         assert_eq!(workers_headline(&[row(WorkerState::Passed), row(WorkerState::NotMet)]), "1 finished, not met · 1 passed", "judged and short of it comes first");
         assert!(WorkerState::Unchecked.settled());
+        assert_eq!(workers_headline(&[row(WorkerState::NotReviewed), row(WorkerState::AwaitingReview), row(WorkerState::WaitsForLead)]), "1 waiting for a new review \u{b7} 1 waits for its lead \u{b7} 1 not reviewed");
+        assert!(WorkerState::NotReviewed.settled() && WorkerState::AwaitingReview.settled() && !WorkerState::WaitsForLead.settled());
         // A review's hold is an ending of its own, never a pass.
         assert_eq!(workers_headline(&[row(WorkerState::Passed), row(WorkerState::Held)]), "1 hold · 1 passed");
         assert!(WorkerState::Held.settled() && WorkerState::Accepted.settled());

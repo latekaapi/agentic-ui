@@ -42,6 +42,17 @@ pub fn build_block(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(workers_block("workers-folded", rows(true), false).cost("1.2M tokens · $3.40"))
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Finished with no criterion proven"))
         .child(workers_block("workers-unchecked", vec![WorkerRow { id: "w-count".into(), title: "Count README lines".into(), provider: "Codex".into(), state: WorkerState::Unchecked, note: "".into(), elapsed: "2m".into(), tasks: Vec::new() }], true))
+        .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Being set up, waiting for its lead, and waiting for a review"))
+        .child(workers_block(
+            "workers-waiting",
+            vec![
+                WorkerRow { id: "".into(), title: "Phase A".into(), provider: "Codex".into(), state: WorkerState::Starting, note: "waits for your yes to the setup".into(), elapsed: "".into(), tasks: Vec::new() },
+                WorkerRow { id: "w-lead".into(), title: "Phase B".into(), provider: "Claude Code".into(), state: WorkerState::WaitsForLead, note: "".into(), elapsed: "14m".into(), tasks: Vec::new() },
+                WorkerRow { id: "w-again".into(), title: "Phase C".into(), provider: "Codex".into(), state: WorkerState::AwaitingReview, note: "".into(), elapsed: "31m".into(), tasks: Vec::new() },
+                WorkerRow { id: "w-unread".into(), title: "Phase D".into(), provider: "Codex".into(), state: WorkerState::NotReviewed, note: "the check passes".into(), elapsed: "22m".into(), tasks: Vec::new() },
+            ],
+            true,
+        ))
         .into_any_element()
 }
 

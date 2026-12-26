@@ -210,7 +210,7 @@ impl RenderOnce for GoalPill {
             let color = match line.state {
                 CriterionState::Met => p.success,
                 CriterionState::NotMet => p.danger,
-                CriterionState::NotProven | CriterionState::YourCall => p.warning,
+                CriterionState::NotProven | CriterionState::YourCall | CriterionState::AwaitingReview => p.warning,
             };
             body = body.child(
                 h_flex()

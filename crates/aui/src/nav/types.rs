@@ -294,6 +294,9 @@ pub enum RowStatusKind {
     NeedsApproval,
     /// `Asked: "{detail}"` in warning; bare `Asked` when detail is empty.
     Asked,
+    /// `Waits for its lead` in muted: a worker that stands still until the
+    /// session it works for answers. Nothing here is the person's to do.
+    WaitsForLead,
     /// `Settled · {detail}` in muted.
     Settled,
     /// `Failed · {detail}` in danger; bare `Failed` when detail is empty.
@@ -330,6 +333,7 @@ impl RowStatus {
             RowStatusKind::NeedsApproval => "Needs approval".into(),
             RowStatusKind::Asked if detail.is_empty() => "Asked".into(),
             RowStatusKind::Asked => format!("Asked: \"{detail}\"").into(),
+            RowStatusKind::WaitsForLead => "Waits for its lead".into(),
             RowStatusKind::Settled if detail.is_empty() => "Settled".into(),
             RowStatusKind::Settled => format!("Settled · {detail}").into(),
             RowStatusKind::Failed if detail.is_empty() => "Failed".into(),
@@ -347,7 +351,7 @@ impl RowStatus {
             RowStatusKind::Working => palette.accent_ink,
             RowStatusKind::NeedsApproval | RowStatusKind::Asked => palette.warning,
             RowStatusKind::Failed => palette.danger,
-            RowStatusKind::Settled | RowStatusKind::NoReply => palette.fg_muted,
+            RowStatusKind::WaitsForLead | RowStatusKind::Settled | RowStatusKind::NoReply => palette.fg_muted,
         }
     }
 }
