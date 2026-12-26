@@ -53,7 +53,7 @@ use gpui_kit::base::{
 
 use crate::data::{icon_button, record_ax_label, spinner, ButtonSize};
 use crate::interact::{interactive, row_list, surface, ListItems, PaintHover as _, RowList, Shape, StatePaint, HOVER_GROUP, ROW_GAP, ROW_PAD_X, R_ITEM};
-use crate::nav::{flatten_sidebar, row_session, Grouping, GroupAction, RowAction, SessionSummary, SidebarRow};
+use crate::nav::{flatten_sidebar, nested_rows, row_finished, row_session, Grouping, GroupAction, RowAction, SessionSummary, SidebarRow};
 
 use super::menus::{account_menu, avatar_tile, session_menu, view_options_menu};
 use super::{AccountAction, AccountStatus, BrowseIntent, BrowseMenu, BrowseMenuTarget, BrowseNaming, Bylines, FolderKind, Mode, SidebarIntent, SidebarModel};
@@ -590,9 +590,46 @@ impl Ctx {
             .child(text)
             // The title keeps at least as much of the row as this.
             .children(summary.map(|words| self.trailing_div(words, cx).min_w_0().max_w(gpui::relative(0.5)).truncate()))
-            .children(self.state_slot(session, cx))
+            .children(match self.state_slot(session, cx) {
+                Some(slot) => Some(slot),
+                None => session.outcome.clone().map(|word| self.trailing_div(word, cx).debug_selector(|| "session-outcome".to_owned()).into_any_element()),
+            })
             .child(self.hover_tray(session, window, cx))
             .into_any_element()
+    }
+
+    /// The line that stands for a lead's finished workers: a press lists
+    /// them under it, or folds them away.
+    fn finished_row(&self, lead: &SessionSummary, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        let finished = lead.fold?.finished?;
+        let p = cx.aui().colors;
+        let metrics = cx.aui().metrics;
+        let label: SharedString = format!("{} {} under {}", if finished.open { "Hide" } else { "Show" }, finished.words(), lead.name).into();
+        record_ax_label(&label);
+        let (ctx, id, open) = (self.clone(), lead.id.clone(), finished.open);
+        let row_id = self.child(format!("{}-finished", lead.id));
+        // The pointer's clicks stay the list's, as a session row's do.
+        Some(
+            crate::interact::key_stop(h_flex().id(row_id.clone()), &row_id, px(scale::R_SM), window, cx)
+                .on_click(move |event, w, cx| {
+                    if event.is_keyboard() {
+                        ctx.emit(SidebarIntent::FoldFinished(id.clone(), !open), w, cx);
+                    }
+                })
+                .debug_selector(|| "finished-workers".to_owned())
+                .w_full()
+                .h(session_row_height(false, cx))
+                .items_center()
+                .gap(px(scale::SP_2))
+                .pl(px(ROW_PAD_X) + metrics.icon + metrics.gap + px(scale::SP_2))
+                .pr(px(scale::SP_2))
+                .role(gpui::Role::Button)
+                .aria_label(label)
+                .aria_expanded(finished.open)
+                .child(div().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(finished.words()))
+                .child(self.label_chevron(format!("finished-{}", lead.id), finished.open, false, window, cx))
+                .into_any_element(),
+        )
     }
 
     /// The chevron before a lead's title: a button of its own, so a press
@@ -1109,7 +1146,7 @@ impl Ctx {
                     Some(summary) => self.session_row(summary, window, cx),
                     None => div().into_any_element(),
                 },
-                SidebarRow::Child { .. } => self.child_row(item, window, cx),
+                SidebarRow::Child { .. } | SidebarRow::Finished { .. } => self.child_row(item, window, cx),
                 _ => div().into_any_element(),
             };
         }
@@ -1125,7 +1162,7 @@ impl Ctx {
                 Some(summary) => self.session_row(summary, window, cx),
                 None => div().into_any_element(),
             },
-            SidebarRow::Child { .. } => self.child_row(item, window, cx),
+            SidebarRow::Child { .. } | SidebarRow::Finished { .. } => self.child_row(item, window, cx),
             SidebarRow::Fold { group } => match groups.get(*group) {
                 Some(project) => {
                     let (hidden, expanded) = project.fold.unwrap_or((0, false));
@@ -1145,12 +1182,12 @@ impl Ctx {
         }
     }
 
-    /// The row of a [`SidebarRow::Child`].
+    /// The row of a [`SidebarRow::Child`] or a [`SidebarRow::Finished`].
     fn child_row(&self, item: &SidebarRow, window: &mut Window, cx: &mut App) -> AnyElement {
-        match row_session(item, &self.model.grouping) {
-            Some(summary) => self.session_row_at(summary, true, window, cx),
-            None => div().into_any_element(),
+        if let Some(summary) = row_session(item, &self.model.grouping) {
+            return self.session_row_at(summary, true, window, cx);
         }
+        row_finished(item, &self.model.grouping).and_then(|lead| self.finished_row(lead, window, cx)).unwrap_or_else(|| div().into_any_element())
     }
 
     /// Four skeleton rows while loading: a group label's bar and three
@@ -1467,9 +1504,20 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                 targets.borrow_mut().insert(next, Target::Intent(SidebarIntent::TogglePinned));
                 next += 1;
                 if model.pinned_open {
-                    let rows = model.pinned.iter().flat_map(|lead| std::iter::once((lead, false)).chain(lead.children.iter().map(|child| (child, true))));
-                    for (i, (session, nested)) in rows.enumerate() {
+                    // A lead's own row, then its nested ones; the line of its
+                    // finished workers is the lead's, with no child.
+                    let rows = model.pinned.iter().flat_map(|lead| {
+                        std::iter::once((lead, Some(lead), false)).chain(nested_rows(lead).into_iter().map(move |child| (lead, child.map(|child| &lead.children[child]), true)))
+                    });
+                    for (i, (lead, session, nested)) in rows.enumerate() {
                         let index = PINNED_BASE + i;
+                        let Some(session) = session else {
+                            if let (Some(row), Some(finished)) = (ctx.finished_row(lead, window, cx), lead.fold.and_then(|fold| fold.finished)) {
+                                list = list.item(index, row);
+                                targets.borrow_mut().insert(index, Target::Intent(SidebarIntent::FoldFinished(lead.id.clone(), !finished.open)));
+                            }
+                            continue;
+                        };
                         list = list.item(index, ctx.session_row_at(session, nested, window, cx));
                         targets.borrow_mut().insert(index, Target::Session(session.id.clone()));
                         index_of_session.insert(session.id.clone(), index);
@@ -1538,6 +1586,11 @@ fn build_list(ctx: &Ctx, mut list: RowList, window: &mut Window, cx: &mut App) -
                             if let Some(summary) = row_session(row, &model.grouping) {
                                 targets.borrow_mut().insert(index, Target::Session(summary.id.clone()));
                                 index_of_session.insert(summary.id.clone(), index);
+                            }
+                        }
+                        SidebarRow::Finished { .. } => {
+                            if let Some((lead, finished)) = row_finished(row, &model.grouping).and_then(|lead| Some((lead, lead.fold?.finished?))) {
+                                targets.borrow_mut().insert(index, Target::Intent(SidebarIntent::FoldFinished(lead.id.clone(), !finished.open)));
                             }
                         }
                         SidebarRow::Fold { group } => {

@@ -55,6 +55,9 @@ pub struct SessionSummary {
     /// chevron. Folded, [`Self::children`] holds only the rows that still
     /// show (the host keeps one that needs the person).
     pub fold: Option<LeadFold>,
+    /// One word on how its work ended (`Accepted`, `Landed`), at the row's
+    /// right edge while no state mark claims it.
+    pub outcome: Option<SharedString>,
     /// How many commands the session started that still run (a dev
     /// server, a watcher). Above zero, the sidebar screen's trailing slot
     /// says "N commands" whenever no state mark claims it, and the hovered
@@ -76,6 +79,27 @@ pub struct LeadFold {
     pub running: usize,
     /// How many wait on the person.
     pub needs_you: usize,
+    /// Its finished workers, one line under the others.
+    pub finished: Option<FinishedFold>,
+}
+
+/// The line that stands for a lead's finished workers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FinishedFold {
+    /// How many it stands for.
+    pub count: usize,
+    /// They are listed under it.
+    pub open: bool,
+    /// How many of the lead's last children they are: the line stands
+    /// before those.
+    pub listed: usize,
+}
+
+impl FinishedFold {
+    /// What the line says: `6 finished`.
+    pub fn words(self) -> SharedString {
+        format!("{} finished", self.count).into()
+    }
 }
 
 impl LeadFold {
@@ -110,6 +134,7 @@ impl SessionSummary {
             pinned: false,
             children: Vec::new(),
             fold: None,
+            outcome: None,
             running_tasks: 0,
             pages: 0,
         }

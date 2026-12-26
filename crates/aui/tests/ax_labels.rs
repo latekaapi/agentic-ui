@@ -391,6 +391,7 @@ fn folded_workers_expose_only_their_toggle_until_open(cx: &mut TestAppContext) {
             note: "".into(),
             elapsed: "1m".into(),
             tasks: Vec::new(),
+            screens: None,
         };
         workers_block("jobs", vec![row], open).on_action(|_, _, _| {}).into_any_element()
     });

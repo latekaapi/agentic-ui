@@ -806,7 +806,7 @@ fn a_leads_chevron_folds_its_workers(cx: &mut TestAppContext) {
     init(cx);
     let lead = |open: bool| {
         let mut row = SessionSummary::new("lead", "Fix the header", AgentState::Idle, "2m");
-        row.fold = Some(LeadFold { open, running: 2, needs_you: 1 });
+        row.fold = Some(LeadFold { open, running: 2, needs_you: 1, finished: None });
         if open {
             row.children = vec![SessionSummary::new("w-1", "Write the tests", AgentState::Running, "1m")];
         }
@@ -815,9 +815,9 @@ fn a_leads_chevron_folds_its_workers(cx: &mut TestAppContext) {
         model.grouping = Rc::new(Grouping::Project(vec![ProjectGroup::new("p", "harness", "1").open(vec![row])]));
         model
     };
-    assert_eq!(LeadFold { open: false, running: 2, needs_you: 1 }.summary().as_deref(), Some("2 working · 1 needs you"));
-    assert_eq!(LeadFold { open: true, running: 2, needs_you: 1 }.summary(), None, "an open lead's rows speak for themselves");
-    assert_eq!(LeadFold { open: false, running: 0, needs_you: 0 }.summary(), None);
+    assert_eq!(LeadFold { open: false, running: 2, needs_you: 1, finished: None }.summary().as_deref(), Some("2 working · 1 needs you"));
+    assert_eq!(LeadFold { open: true, running: 2, needs_you: 1, finished: None }.summary(), None, "an open lead's rows speak for themselves");
+    assert_eq!(LeadFold { open: false, running: 0, needs_you: 0, finished: None }.summary(), None);
     assert_has(&labels_of(cx, lead(false)), &["Show the sessions under Fix the header"]);
     assert_has(&labels_of(cx, lead(true)), &["Hide the sessions under Fix the header"]);
 

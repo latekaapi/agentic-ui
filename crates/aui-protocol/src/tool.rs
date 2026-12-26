@@ -91,6 +91,58 @@ pub struct ToolCall {
     pub diff_stat: Option<DiffStat>,
 }
 
+impl ToolCall {
+    /// Whether this is a search, a comparison or a test that found nothing,
+    /// which such a command says by exiting 1: an answer, not a failure. The
+    /// last command of the line speaks for it, unless one before it that had
+    /// to work (`make && grep x log`) may be what failed.
+    pub fn found_nothing(&self) -> bool {
+        matches!(self.body, ToolBody::Shell { exit_code: Some(1), .. }) && self.status == ToolStatus::Error && ends_on_a_search(&self.target)
+    }
+}
+
+/// Programs that exit 1 to say "no" or "none".
+const SEARCHES: [&str; 11] = ["rg", "grep", "egrep", "fgrep", "zgrep", "test", "[", "diff", "cmp", "which", "pgrep"];
+/// Programs whose failure would not read as the search's.
+const QUIET: [&str; 8] = ["cd", "echo", "printf", "ls", "cat", "pwd", "true", "export"];
+
+fn ends_on_a_search(line: &str) -> bool {
+    // Quoted text is an argument: a pattern's `|` or `;` joins nothing.
+    let mut bare = String::new();
+    let mut quote = None;
+    let mut chars = line.trim().chars();
+    while let Some(c) = chars.next() {
+        match quote {
+            Some(open) if c == open => quote = None,
+            Some('"') if c == '\\' => drop(chars.next()),
+            Some(_) => {}
+            None if c == '\\' => {
+                chars.next();
+            }
+            None if matches!(c, '"' | '\'') => quote = Some(c),
+            None => bare.push(c),
+        }
+    }
+    if quote.is_some() || bare.contains("pipefail") || bare.contains("set -") {
+        return false;
+    }
+    let bare = bare.replace("2>&1", " ").replace("&>", " ");
+    let last = bare.trim_end_matches([';', '\n', ' ']).rsplit([';', '\n']).next().unwrap_or("").replace("||", "\u{0}");
+    let last = last.rsplit('\u{0}').next().unwrap_or("");
+    let mut steps: Vec<&str> = last.split("&&").collect();
+    let search = steps.pop().unwrap_or("").rsplit('|').next().unwrap_or("");
+    program(search).is_some_and(|(name, rest)| SEARCHES.contains(&name) || (name == "git" && matches!(rest, Some("grep" | "diff"))))
+        && steps.iter().all(|step| step.split('|').next_back().and_then(program).is_some_and(|(name, _)| QUIET.contains(&name) || SEARCHES.contains(&name)))
+}
+
+/// The program a simple command runs, past what it sets (`A=1 rg x`), and
+/// its first word that is no flag.
+fn program(command: &str) -> Option<(&str, Option<&str>)> {
+    let mut words = command.split_whitespace().skip_while(|word| word.contains('=') && !word.starts_with('-'));
+    let name = words.next()?;
+    Some((name.rsplit('/').next().unwrap_or(name), words.find(|word| !word.starts_with('-'))))
+}
+
 /// The lifecycle of a tool call, which picks the header glyph and result pill.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -258,6 +310,16 @@ mod tests {
             duration_ms: Some(4),
             body: ToolBody::Read { lines: 12, output_lines: Vec::new() },
             diff_stat: None,
+        }
+    }
+
+    #[test]
+    fn a_search_that_finds_nothing_says_so_by_failing() {
+        for line in ["rg -n x src", "cd web && grep -r 'a;b' .", "npm test | grep FAIL", "ls; test -f a.md", "A=1 /usr/bin/grep x y", "git grep x", "git diff --quiet", "rg a || rg b", "rg \"a\\\"|b\" src 2>&1"] {
+            assert!(ends_on_a_search(line), "{line}");
+        }
+        for line in ["npm test", "make && rg x log", "rg x; make", "set -o pipefail; npm test | grep x", "git push", "rg x | xargs rm", "rg 'open", ""] {
+            assert!(!ends_on_a_search(line), "{line}");
         }
     }
 

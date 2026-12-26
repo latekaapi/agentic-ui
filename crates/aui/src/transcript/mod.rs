@@ -56,7 +56,7 @@ pub(crate) use selectable::{SelectionHandler, SpanHandler};
 pub use marker::{marker_row, HandOff, MarkerRow};
 pub use quote_bar::{quote_bar, quote_bar_top, selection_bar};
 pub(crate) use quote_bar::QUOTE_BAR_H;
-pub use turns::{assistant_turn, quote_code, quote_location, quote_meta, quote_meta_with_note, quote_note, quote_source_line, format_age, AnnotationBatch, AnnotationNote, turn_span_selected_text, user_turn, AssistantTurn, AssistantTurnAction, UserTurn, UserTurnAction, COPY_HOLD};
+pub use turns::{assistant_turn, quote_code, quote_location, quote_meta, quote_meta_with_note, quote_note, quote_source_line, format_age, AnnotationBatch, AnnotationNote, turn_span_selected_text, user_turn, AssistantTurn, AssistantTurnAction, UserTurn, UserTurnAction, COPY_HOLD, TURN_RAIL_H};
 pub(crate) use ansi::{parse_ansi, AnsiSpan};
 pub use tool_card::{
     output_text, arm_chip_probe, format_duration, take_drawn_chips, tool_card, ToolCard, ToolCardIntent,

@@ -211,6 +211,7 @@ impl RenderOnce for GoalPill {
                 CriterionState::Met => p.success,
                 CriterionState::NotMet => p.danger,
                 CriterionState::NotProven | CriterionState::YourCall | CriterionState::AwaitingReview => p.warning,
+                CriterionState::NotYet => p.fg_muted,
             };
             body = body.child(
                 h_flex()

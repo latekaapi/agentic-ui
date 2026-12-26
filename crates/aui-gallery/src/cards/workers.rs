@@ -3,14 +3,14 @@
 //! beside its lead with a composer, and the per-criterion summary card.
 
 use aui::data::{button, icon_button};
-use aui::transcript::{criteria_card, workers_block, CriteriaTask, CriterionLine, CriterionState, TaskScreens, WorkerRow, WorkerState};
+use aui::transcript::{criteria_card, own_task_card, workers_block, CriteriaTask, CriterionLine, CriterionState, OwnTask, TaskScreens, WorkerRow, WorkerState};
 use aui_icons::IconName;
 use aui_tokens::{scale, ActiveAui, AuiStyled, TextRole};
 use gpui::{div, prelude::*, px, AnyElement, App, Window};
 use gpui_kit::base::{h_flex, v_flex};
 
 fn rows(settled: bool) -> Vec<WorkerRow> {
-    let row = |id: &str, title: &str, provider: &str, state, elapsed: &str| WorkerRow { id: id.to_owned().into(), title: title.to_owned().into(), provider: provider.to_owned().into(), state, note: "".into(), elapsed: elapsed.to_owned().into(), tasks: Vec::new() };
+    let row = |id: &str, title: &str, provider: &str, state, elapsed: &str| WorkerRow { id: id.to_owned().into(), title: title.to_owned().into(), provider: provider.to_owned().into(), state, note: "".into(), elapsed: elapsed.to_owned().into(), tasks: Vec::new(), screens: None };
     if settled {
         vec![
             row("w-write", "Write 15 questions", "Claude Code", WorkerState::Passed, "6m"),
@@ -41,19 +41,62 @@ pub fn build_block(_window: &mut Window, cx: &mut App) -> AnyElement {
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Every worker settled: folded"))
         .child(workers_block("workers-folded", rows(true), false).cost("1.2M tokens · $3.40"))
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Finished with no criterion proven"))
-        .child(workers_block("workers-unchecked", vec![WorkerRow { id: "w-count".into(), title: "Count README lines".into(), provider: "Codex".into(), state: WorkerState::Unchecked, note: "".into(), elapsed: "2m".into(), tasks: Vec::new() }], true))
+        .child(workers_block("workers-unchecked", vec![WorkerRow { id: "w-count".into(), title: "Count README lines".into(), provider: "Codex".into(), state: WorkerState::Unchecked, note: "".into(), elapsed: "2m".into(), tasks: Vec::new(), screens: None }], true))
         .child(div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child("Being set up, waiting for its lead, and waiting for a review"))
         .child(workers_block(
             "workers-waiting",
             vec![
-                WorkerRow { id: "".into(), title: "Phase A".into(), provider: "Codex".into(), state: WorkerState::Starting, note: "waits for your yes to the setup".into(), elapsed: "".into(), tasks: Vec::new() },
-                WorkerRow { id: "w-lead".into(), title: "Phase B".into(), provider: "Claude Code".into(), state: WorkerState::WaitsForLead, note: "".into(), elapsed: "14m".into(), tasks: Vec::new() },
-                WorkerRow { id: "w-again".into(), title: "Phase C".into(), provider: "Codex".into(), state: WorkerState::AwaitingReview, note: "".into(), elapsed: "31m".into(), tasks: Vec::new() },
-                WorkerRow { id: "w-unread".into(), title: "Phase D".into(), provider: "Codex".into(), state: WorkerState::NotReviewed, note: "the check passes".into(), elapsed: "22m".into(), tasks: Vec::new() },
+                WorkerRow { id: "".into(), title: "Phase A".into(), provider: "Codex".into(), state: WorkerState::Starting, note: "waits for your yes to the setup".into(), elapsed: "".into(), tasks: Vec::new(), screens: None },
+                WorkerRow { id: "w-lead".into(), title: "Phase B".into(), provider: "Claude Code".into(), state: WorkerState::WaitsForLead, note: "".into(), elapsed: "14m".into(), tasks: Vec::new(), screens: None },
+                WorkerRow { id: "w-again".into(), title: "Phase C".into(), provider: "Codex".into(), state: WorkerState::AwaitingReview, note: "".into(), elapsed: "31m".into(), tasks: Vec::new(), screens: None },
+                WorkerRow { id: "w-unread".into(), title: "Phase D".into(), provider: "Codex".into(), state: WorkerState::NotReviewed, note: "the check passes".into(), elapsed: "22m".into(), tasks: Vec::new(), screens: None },
             ],
             true,
         ))
         .into_any_element()
+}
+
+/// `workers/finished`: finished workers fold behind one line while others
+/// work, and a row opens the pictures of its work.
+pub fn build_finished(_window: &mut Window, cx: &mut App) -> AnyElement {
+    let p = cx.aui().colors;
+    let work = || {
+        let mut all = rows(true);
+        let mut writing = rows(false).remove(2);
+        (writing.state, writing.screens) = (WorkerState::Running, Some("import".into()));
+        all.push(writing);
+        all
+    };
+    let said = |words: &'static str| div().text_role(TextRole::Caption, cx).text_color(p.fg_muted).child(words);
+    let (folded, open) = (said("Finished ones folded"), said("Shown"));
+    column(cx)
+        .child(folded)
+        .child(workers_block("finished-folded", work(), true).on_action(|_, _, _| {}))
+        .child(open)
+        .child(workers_block("finished-open", work(), true).finished_open(true).on_action(|_, _, _| {}))
+        .into_any_element()
+}
+
+/// `workers/own-task`: what a worker's own session says of its task: sent
+/// back with goals not met, then folded to its line.
+pub fn build_own_task(_window: &mut Window, cx: &mut App) -> AnyElement {
+    let line = |text: &str, state, by: &str| CriterionLine { text: text.to_owned().into(), state, by: by.to_owned().into() };
+    let task = || OwnTask {
+        lead: "Quiz import".into(),
+        state: WorkerState::Running,
+        used: "340k of 2M tokens, 31 of 120 minutes".into(),
+        why: Some(("Sent back".into(), "The table runs past the edge of the window at 390 wide, and its last column is cut".into())),
+        lines: vec![
+            line("14 rows in the questions table", CriterionState::Met, "the check"),
+            line("The import page reads well on a phone", CriterionState::NotMet, "the reviewer"),
+            line("The wording suits Quiz", CriterionState::YourCall, "you"),
+        ],
+        screens: Some(TaskScreens { key: "import".into(), words: "4 screens, 4 captured".into() }),
+        notes: vec![("Files it may change".into(), "src/import, tests/import".into())],
+        brief: "Import the approved questions.\n\n- one row each\n- keep the order".into(),
+    };
+    let card = |id: &'static str, open| own_task_card(id, task(), open).on_toggle(|_, _| {}).on_brief(|_, _| {}).on_screens(|_, _, _| {}).on_lead(|_, _| {});
+    column(cx).child(card("own-open", true)).child(card("own-brief", true).brief_open(true)).child(card("own-folded", false)).into_any_element()
 }
 
 /// `workers/summary`: the card the lead's work ends with, per criterion.

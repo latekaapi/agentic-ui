@@ -35,6 +35,7 @@ pub use button::{arm_ax_probe, button, icon_button, record_ax_label, take_ax_lab
 pub(crate) use button::{icon_content_button, ButtonVariant};
 pub(crate) use chip::{chip, Chip};
 pub use context_meter::{context_meter, ContextMeter, ContextMeterState, ContextPressure};
+pub(crate) use controls::checkbox_mark;
 pub(crate) use dot::status_dot;
 pub use card::{
     banner, card, section, settings_row, Banner, Card, Section, SettingsRow, CARD_PAD_X, CARD_PAD_Y,

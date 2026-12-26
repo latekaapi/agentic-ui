@@ -461,7 +461,8 @@ impl RenderOnce for ApprovalCard {
             .child(header);
 
         // The subject on the Well: a command or a file path in mono, anything
-        // else in the UI face.
+        // else in the UI face. A change shows its lines in that same Well,
+        // under the path: a box for each read as boxes in boxes.
         let subject = div()
             .mx(px(BODY_INSET_X))
             .mb(px(BODY_INSET_BOTTOM))
@@ -472,14 +473,15 @@ impl RenderOnce for ApprovalCard {
             .line_height(relative(CMD_LINE_HEIGHT))
             .text_color(p.ink)
             .child(self.command.clone());
-        card = card.child(match self.body_kind {
+        let subject = match self.body_kind {
             ApprovalBodyKind::Command | ApprovalBodyKind::FileWrite => subject.font_family(scale::FONT_MONO).role_size(TextRole::Caption, cx),
             ApprovalBodyKind::Other => subject.ui(TextRole::Caption, cx),
-        });
-
-        if !self.changes.is_empty() {
-            card = card.child(changes_block(&id, &self.changes, &p, window, cx));
-        }
+        };
+        card = if self.changes.is_empty() {
+            card.child(subject)
+        } else {
+            card.child(changes_block(&id, &self.command, &self.changes, &p, window, cx))
+        };
 
         // The stage strip: a pipeline is decided one stage at a time, so the
         // card says which stage this decision is for. One stage needs no strip.
@@ -629,9 +631,9 @@ fn change_rows(changes: &[Diff]) -> Vec<ChangeRow> {
     rows
 }
 
-/// The change on the Well: whole lines, wrapped, so nothing being approved
+/// The change on the Well, under what it is a change to: whole lines, wrapped, so nothing being approved
 /// is cut off at the card's edge.
-fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Window, cx: &mut App) -> impl IntoElement {
+fn changes_block(id: &ElementId, subject: &SharedString, changes: &[Diff], p: &Palette, window: &mut Window, cx: &mut App) -> impl IntoElement {
     let open = window.use_keyed_state((id.clone(), "change-open"), cx, |_, _| false);
     let rows = change_rows(changes);
     let hidden = if *open.read(cx) { 0 } else { rows.len().saturating_sub(CHANGE_FOLD) };
@@ -644,7 +646,8 @@ fn changes_block(id: &ElementId, changes: &[Diff], p: &Palette, window: &mut Win
         .bg(p.well)
         .mono(TextRole::Caption, cx)
         .line_height(relative(CMD_LINE_HEIGHT))
-        .text_color(p.ink);
+        .text_color(p.ink)
+        .child(div().w_full().px(px(CMD_PAD_X)).pb(px(STAGE_GAP)).child(subject.clone()));
     for row in &rows[..rows.len() - hidden] {
         let line = h_flex().w_full().items_start().gap(px(STAGE_ROW_GAP)).px(px(CMD_PAD_X));
         block = block.child(match row {

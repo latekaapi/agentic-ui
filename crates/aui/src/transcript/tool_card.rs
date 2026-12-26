@@ -115,6 +115,7 @@ pub struct ToolCard {
     open: bool,
     unfolded: bool,
     flat: bool,
+    no_match: bool,
     on_intent: Option<IntentHandler>,
     on_link: Option<LinkHandler>,
     on_target: Option<LinkHandler>,
@@ -146,6 +147,7 @@ pub fn tool_card(id: impl Into<ElementId>, verb: impl Into<SharedString>, target
         open: true,
         unfolded: false,
         flat: false,
+        no_match: false,
         on_intent: None,
         on_link: None,
         on_target: None,
@@ -180,6 +182,13 @@ impl ToolCard {
     /// row was pressed): the host keeps the flag, as it keeps `open`.
     pub fn unfolded(mut self, unfolded: bool) -> Self {
         self.unfolded = unfolded;
+        self
+    }
+
+    /// The command was a search or a comparison that found nothing, which
+    /// such a command says by failing: a grey "no match", not an error.
+    pub fn no_match(mut self, no_match: bool) -> Self {
+        self.no_match = no_match;
         self
     }
 
@@ -344,6 +353,7 @@ impl RenderOnce for ToolCard {
         let glyph: gpui::AnyElement = match self.status {
             ToolStatus::Pending | ToolStatus::Running => spinner((id.clone(), "spinner")).size(px(STATUS_GLYPH)).fluid(cx).into_any_element(),
             ToolStatus::Success => status_check(p.success).into_any_element(),
+            ToolStatus::Error if self.no_match => status_check(p.fg_muted).into_any_element(),
             ToolStatus::Error | ToolStatus::Cancelled => status_cross(p.danger).into_any_element(),
         };
         let mut card = transcript_card(id.clone(), self.open)
@@ -394,6 +404,7 @@ impl RenderOnce for ToolCard {
                 (true, _) if matches!(self.status, ToolStatus::Pending | ToolStatus::Running) => right = right.child("live"),
                 (true, _) | (false, None) => {}
                 (false, Some(0)) => right = right.child("exit 0"),
+                (false, Some(_)) if self.no_match => right = right.child("no match"),
                 (false, Some(code)) => right = right.child(div().text_color(p.danger).child(format!("exit {code}"))),
             },
             // A read that failed read no lines: its body is the reason.

@@ -8,8 +8,8 @@
 //!   the one float shadow, 4 px padding; `Role::Menu` and its
 //!   accessible name.
 //! - **Rows:** [`MENU_ROW_H`] (28) tall, radius `R_MENU_ROW` (6), an
-//!   optional 16 px icon on its own axis, labels muted at rest and lit to
-//!   the foreground; a second line (Caption, muted) for two-line rows;
+//!   optional 16 px icon on its own axis, labels at full strength, the
+//!   icon muted until its row is lit; a second line (Caption, muted) for two-line rows;
 //!   checked rows with the check; the current row of a single choice on
 //!   `ov-selected`; danger rows red; disabled rows at 50 % and inert.
 //! - **Highlight:** the one model ([`StatePaint`]) with the pointer's own
@@ -456,13 +456,10 @@ fn row_body(item: DropdownItem, lit: bool, row_px: Option<Pixels>, cx: &App) -> 
     let p = cx.aui().colors;
     let metrics = cx.aui().metrics;
     let on = lit && !item.disabled;
-    let fg = if item.danger {
-        p.danger
-    } else if on || item.checked {
-        p.fg
-    } else {
-        p.fg_muted
-    };
+    // Every row that can be picked reads at full strength; the ground and the
+    // tick say which is lit and which is chosen. Muted, a whole menu looked
+    // switched off.
+    let fg = if item.danger { p.danger } else { p.fg };
     let role = item.role();
     let label = item.label.clone();
     let disabled = item.disabled;

@@ -241,6 +241,7 @@ impl RenderOnce for ToolGroup {
                     .diff_stat(call.diff_stat)
                     .open(call_open)
                     .unfolded(unfolded)
+                    .no_match(call.found_nothing())
                     .on_intent(move |intent, w, cx| {
                         if let Some(h) = &handler {
                             h(ToolGroupIntent::Call { index, intent }, w, cx);
@@ -265,6 +266,7 @@ impl RenderOnce for ToolGroup {
                         spinner((id.clone(), SharedString::from(format!("preview-{index}")))).size(px(PREVIEW_GLYPH)).fluid(cx).into_any_element()
                     }
                     ToolStatus::Success => div().flex_none().child(icon(IconName::Check).size(px(PREVIEW_GLYPH)).color(p.success).lit(true)).into_any_element(),
+                    ToolStatus::Error if call.found_nothing() => div().flex_none().child(icon(IconName::Check).size(px(PREVIEW_GLYPH)).color(p.fg_muted).lit(true)).into_any_element(),
                     ToolStatus::Error | ToolStatus::Cancelled => {
                         div().flex_none().child(icon(IconName::X).size(px(PREVIEW_GLYPH)).color(p.danger).lit(true)).into_any_element()
                     }

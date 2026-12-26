@@ -155,7 +155,8 @@ pub enum ComposerWorktree {
     /// The session runs in its own worktree.
     On,
     /// The draft is moving (a worktree being made, or the folder
-    /// changing): a spinner in place of the glyph, and no click.
+    /// changing): a spinner in place of the box. A press still reaches the
+    /// host, which applies the last one when the move is done.
     Busy,
 }
 
@@ -1089,9 +1090,8 @@ impl RenderOnce for Composer {
             c = if raised { c.chevron() } else { c.leading(icon(IconName::Brain).size(px(CHIP_GLYPH))) };
             anchored(ComposerChipAnchor::Effort, c.into_any_element())
         });
-        // The new-session row: `folder ▾`, then "Own
-        // worktree" — its glyph a check when on, the branch when off, a
-        // spinner while the draft moves.
+        // The new-session row: `folder ▾`, then "Own worktree" with a small
+        // checkbox, a spinner in the box's place while the draft moves.
         let new_row = self.new_row.as_ref().filter(|_| raised).map(|row| {
             let mut folder = style(chip((id.clone(), "folder"), row.folder.clone()))
                 .chevron()
@@ -1101,23 +1101,21 @@ impl RenderOnce for Composer {
             }
             let folder = anchored(ComposerChipAnchor::Folder, folder.into_any_element());
             let worktree = row.worktree.map(|state| {
-                let (glyph, word): (gpui::AnyElement, &str) = match state {
-                    ComposerWorktree::On => (icon(IconName::Check).size(px(CHIP_GLYPH)).into_any_element(), "on"),
-                    ComposerWorktree::Off => (icon(IconName::Branch).size(px(CHIP_GLYPH)).into_any_element(), "off"),
+                let (glyph, words, said): (gpui::AnyElement, &str, &str) = match state {
+                    ComposerWorktree::On => (crate::data::checkbox_mark(true, &p).into_any_element(), "Own worktree", "Own worktree, on"),
+                    ComposerWorktree::Off => (crate::data::checkbox_mark(false, &p).into_any_element(), "Own worktree", "Own worktree, off"),
                     ComposerWorktree::Busy => (
                         crate::data::spinner((id.clone(), "worktree-busy")).size(px(CHIP_GLYPH)).muted(cx).into_any_element(),
-                        "being set up",
+                        "Making worktree…",
+                        "Own worktree, being set up",
                     ),
                 };
-                let mut toggle = style(chip((id.clone(), "worktree"), SharedString::from("Own worktree")))
+                style(chip((id.clone(), "worktree"), SharedString::from(words)))
                     .leading(glyph)
                     .active(state == ComposerWorktree::On)
                     .role(gpui::Role::CheckBox)
-                    .accessibility_label(SharedString::from(format!("Own worktree, {word}")));
-                if state != ComposerWorktree::Busy && !row.busy {
-                    toggle = toggle.on_click(emit(ComposerIntent::Worktree));
-                }
-                toggle
+                    .accessibility_label(SharedString::from(said))
+                    .on_click(emit(ComposerIntent::Worktree))
             });
             (folder, worktree)
         });

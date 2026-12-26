@@ -63,6 +63,9 @@ const NARROW_W: f32 = 320.0;
 /// longest (Codex's Read-only, ~100 characters) needs three in the 320
 /// column.
 const MODE_DETAIL_LINES: usize = 3;
+/// A model's meaning shares its row with the context figure and the
+/// "default" badge, so it may take a second line.
+const MODEL_DETAIL_LINES: usize = 2;
 /// The nested submenu: 4 px right of the panel, 300 wide, opening after a
 /// 150 ms rest on its row.
 const SUBMENU_GAP: f32 = 4.0;
@@ -174,7 +177,9 @@ pub struct PickerMenu {
 /// `active` go; both are the caller's to fill, because MSP's catalog can flag
 /// any number of rows either way.
 pub fn model_menu(id: impl Into<ElementId>, rows: Vec<PickerRow>, selected: usize, open: bool) -> PickerMenu {
-    menu(id, "Model", rows, selected, open)
+    let mut menu = menu(id, "Model", rows, selected, open);
+    menu.detail_lines = MODEL_DETAIL_LINES;
+    menu
 }
 
 /// The reasoning-effort picker.

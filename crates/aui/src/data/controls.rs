@@ -152,6 +152,26 @@ const CHECK_GLYPH: f32 = 10.0;
 /// `.cb{width:16px;height:16px;border-radius:4px}`.
 const BOX: f32 = 16.0;
 const BOX_RADIUS: f32 = 4.0;
+/// [`checkbox_mark`]'s box and corners.
+const MARK_BOX: f32 = 12.0;
+const MARK_RADIUS: f32 = 3.0;
+
+/// The box a checkbox draws, small enough to lead a line of text, with no
+/// press of its own: the control it stands in is the checkbox.
+pub(crate) fn checkbox_mark(on: bool, p: &aui_tokens::Palette) -> gpui::Div {
+    div()
+        .flex_none()
+        .size(px(MARK_BOX))
+        .rounded(px(MARK_RADIUS))
+        .flex()
+        .items_center()
+        .justify_center()
+        .border_1()
+        .map(|d| match on {
+            true => d.bg(p.accent).border_color(gpui::transparent_black()).child(icon(IconName::Check).size(px(MARK_BOX - 4.0)).color(p.bg)),
+            false => d.border_color(p.fg_muted),
+        })
+}
 
 impl Checkbox {
     /// Pins a state for a gallery card or a capture.

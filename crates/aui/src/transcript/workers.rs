@@ -12,7 +12,8 @@ use gpui::{div, prelude::*, px, App, ElementId, Hsla, IntoElement, SharedString,
 use gpui_kit::base::{h_flex, v_flex, Scrollbar, ScrollbarMode};
 
 use crate::data::{icon_button, record_ax_label, status_dot};
-use crate::icons::IconName;
+use crate::icons::{icon, IconName};
+use crate::interact::PaintStates as _;
 use crate::transcript::card::transcript_card;
 
 /// The columns after the title, so the rows line up: the longest provider
@@ -24,6 +25,8 @@ const ELAPSED_W: f32 = 52.0;
 const NOTE_SHARE: f32 = 0.45;
 /// The least of a row its title and note keep.
 const TITLE_SHARE: f32 = 0.25;
+/// The chevron of the finished workers' line, and of a card's own fold.
+const FOLD_CHEVRON: f32 = 12.0;
 
 /// Where a worker's task stands, as the block words it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,7 +96,13 @@ impl WorkerState {
         matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Unchecked | Self::NotReviewed | Self::NotMet | Self::AwaitingReview | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
     }
 
-    /// Where a row in this state stands in the list: what needs someone,
+    /// Done with for good: nobody has anything left to do about it. A
+    /// review's hold is its writer's to answer, and its writer's row says so.
+    fn finished(self) -> bool {
+        matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Stopped | Self::Landed)
+    }
+
+    /// Where this state stands in the header's count: what needs someone,
     /// then what works, then what is done with.
     fn rank(self) -> u8 {
         match self {
@@ -139,6 +148,9 @@ pub struct WorkerRow {
     /// A row that folds several tasks (a finished chain): each one's state.
     /// Empty for a row that is one task, whose state is [`state`](Self::state).
     pub tasks: Vec<WorkerState>,
+    /// What [`WorkersAction::Screens`] is given, when pictures of its work
+    /// are there to look at.
+    pub screens: Option<SharedString>,
 }
 
 impl WorkerRow {
@@ -155,6 +167,10 @@ pub enum WorkersAction {
     OpenBeside(SharedString),
     /// The block's header: fold or unfold it.
     Toggle,
+    /// The line of finished workers: show or hide them.
+    ToggleFinished,
+    /// Show the pictures of a row's work, by [`WorkerRow::screens`].
+    Screens(SharedString),
 }
 
 type Handler = Rc<dyn Fn(WorkersAction, &mut Window, &mut App)>;
@@ -166,6 +182,7 @@ pub struct WorkersBlock {
     rows: Vec<WorkerRow>,
     preview: bool,
     open: bool,
+    finished_open: bool,
     max_rows: Option<usize>,
     cost: Option<SharedString>,
     cost_tip: Option<SharedString>,
@@ -173,9 +190,12 @@ pub struct WorkersBlock {
 }
 
 /// The block over `rows`; `open` false folds it to its one header line
-/// (what it does by itself once every worker has settled).
+/// (what it does by itself once every worker has settled). The rows keep the
+/// order they are given in, whatever their states: a row that moved as it was
+/// clicked opened another worker. While others still go on, two or more
+/// finished ones fold to one line at the end ([`WorkersBlock::finished_open`]).
 pub fn workers_block(id: impl Into<ElementId>, rows: Vec<WorkerRow>, open: bool) -> WorkersBlock {
-    WorkersBlock { id: id.into(), preview: false, rows, open, max_rows: None, cost: None, cost_tip: None, on_action: None }
+    WorkersBlock { id: id.into(), preview: false, rows, open, finished_open: false, max_rows: None, cost: None, cost_tip: None, on_action: None }
 }
 
 impl WorkersBlock {
@@ -189,6 +209,12 @@ impl WorkersBlock {
     /// always a whole number of rows tall, with its bar standing.
     pub fn max_rows(mut self, rows: usize) -> Self {
         self.max_rows = Some(rows.max(1));
+        self
+    }
+
+    /// Show the finished workers under their line.
+    pub fn finished_open(mut self, open: bool) -> Self {
+        self.finished_open = open;
         self
     }
 
@@ -227,6 +253,14 @@ pub fn workers_headline(rows: &[WorkerRow]) -> String {
     parts.iter().map(|(s, n)| format!("{n} {}", s.word().to_lowercase())).collect::<Vec<_>>().join(" · ")
 }
 
+/// The header's count, with the workers that need the person in the colour of
+/// their rows: they are counted first.
+fn headline_text(headline: String, needs_you: usize, warning: Hsla) -> gpui::StyledText {
+    let lead = if needs_you == 0 { 0 } else { headline.find(" \u{b7} ").unwrap_or(headline.len()) };
+    let marks = (lead > 0).then(|| (0..lead, gpui::HighlightStyle { color: Some(warning), ..Default::default() }));
+    gpui::StyledText::new(headline).with_highlights(marks)
+}
+
 /// The row's mark — dots for attention only (harness docs/95 3.2): the
 /// warning dot when the worker or a check needs the person, the spinner
 /// while it works, an empty slot of the same size otherwise (its state
@@ -255,22 +289,80 @@ impl CriterionState {
 }
 
 impl RenderOnce for WorkersBlock {
-    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
-        // Within a state the rows keep the order they were delegated in.
-        self.rows.sort_by_key(|row| row.state.rank());
         let headline = workers_headline(&self.rows);
+        let needs_you = self.rows.iter().flat_map(WorkerRow::states).filter(|state| **state == WorkerState::NeedsYou).count();
+        let pictures = self.rows.iter().any(|row| row.screens.is_some());
+        let (finished, going): (Vec<&WorkerRow>, Vec<&WorkerRow>) = self.rows.iter().partition(|row| row.state.finished());
+        // One finished row, or a list with nothing else in it, folds to
+        // nothing shorter.
+        let folds = finished.len() > 1 && !going.is_empty();
+        let shown: Vec<&WorkerRow> = match (folds, self.finished_open) {
+            (false, _) => self.rows.iter().collect(),
+            (true, true) => going.iter().chain(&finished).copied().collect(),
+            (true, false) => going.clone(),
+        };
         let count: usize = self.rows.iter().map(|row| row.states().len()).sum();
         let label: SharedString = format!("Workers: {headline}").into();
         record_ax_label(&label);
         let mut body = v_flex().w_full();
         let caption = |words: &SharedString, ink: Hsla| div().truncate().text_role(TextRole::Caption, cx).text_color(ink).child(words.clone());
-        for (i, row) in self.rows.iter().enumerate() {
+        let mut finished_line = folds.then(|| {
+            let handler = self.on_action.clone();
+            let words: SharedString = format!("{} finished", finished.len()).into();
+            let label: SharedString = format!("{} {words} workers", if self.finished_open { "Hide" } else { "Show" }).into();
+            record_ax_label(&label);
+            h_flex()
+                .id((self.id.clone(), "finished"))
+                .debug_selector(|| "workers-finished".to_owned())
+                .role(gpui::Role::Button)
+                .aria_label(label)
+                .w_full()
+                .h(px(scale::H_MD))
+                .px(px(scale::SP_3))
+                .gap(px(scale::SP_3))
+                .items_center()
+                .border_t_1()
+                .border_color(p.line)
+                .paint_states(crate::interact::StatePaint::new().pressable(false), &p)
+                .cursor_pointer()
+                .child(
+                    icon(IconName::Chev)
+                        .size(px(FOLD_CHEVRON))
+                        .color(p.fg_muted)
+                        .when(self.finished_open, |chevron| chevron.rotate(gpui::radians(std::f32::consts::FRAC_PI_2))),
+                )
+                .child(div().flex_none().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(words))
+                .on_click(move |_, w, cx| {
+                    if let Some(h) = handler.as_ref() {
+                        h(WorkersAction::ToggleFinished, w, cx);
+                    }
+                })
+        });
+        for (i, row) in shown.iter().enumerate() {
+            if i == going.len() {
+                body = body.children(finished_line.take());
+            }
             let open_label: SharedString = format!("Open {} beside this session", row.title).into();
             let handler = self.on_action.clone();
             let id = row.id.clone();
             // Rows with no session yet still need ids of their own.
             let key = if row.id.is_empty() { format!("row-{i}") } else { row.id.to_string() };
+            let screens = row.screens.clone().map(|key_of| {
+                let handler = self.on_action.clone();
+                div().debug_selector(|| "worker-screens".to_owned()).flex_none().child(
+                    icon_button(ElementId::from((self.id.clone(), SharedString::from(format!("screens-{key}")))), IconName::Image)
+                        .ghost()
+                        .muted()
+                        .accessibility_label(SharedString::from(format!("Show the pictures of {}", row.title)))
+                        .on_click(move |_, w, cx| {
+                            if let Some(h) = handler.as_ref() {
+                                h(WorkersAction::Screens(key_of.clone()), w, cx);
+                            }
+                        }),
+                )
+            });
             let open = icon_button(ElementId::from((self.id.clone(), SharedString::from(format!("open-{key}")))), IconName::External)
                 .ghost()
                 .muted()
@@ -297,7 +389,7 @@ impl RenderOnce for WorkersBlock {
                             .min_w(gpui::relative(TITLE_SHARE))
                             .gap(px(scale::SP_3))
                             .items_center()
-                            .child(div().debug_selector(|| "worker-title".to_owned()).flex_1().min_w_0().truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
+                            .child(div().id((self.id.clone(), SharedString::from(format!("title-{key}")))).tooltip(crate::data::tip(row.title.clone())).debug_selector(|| "worker-title".to_owned()).flex_1().min_w_0().truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
                             .when(!row.note.is_empty(), |d| {
                                 d.child(caption(&row.note, p.fg_muted).id((self.id.clone(), SharedString::from(format!("note-{key}")))).debug_selector(|| "worker-note".to_owned()).min_w_0().max_w(gpui::relative(NOTE_SHARE)).tooltip(crate::data::tip(row.note.clone())))
                             }),
@@ -306,12 +398,14 @@ impl RenderOnce for WorkersBlock {
                     .child(caption(&row.provider, p.fg_muted).min_w_0().w(px(PROVIDER_W)))
                     .child(caption(&row.state.word().into(), row.state.color(&p)).flex_none().w(px(STATE_W)))
                     .child(caption(&row.elapsed, p.ink_4).debug_selector(|| "worker-elapsed".to_owned()).flex_none().w(px(ELAPSED_W)).text_right())
-                    // One with no session keeps the button's place, so the
-                    // columns stand.
+                    // One with no pictures, or no session, keeps the button's
+                    // place, so the columns stand.
+                    .when(pictures, |d| d.child(screens.map_or_else(|| div().flex_none().size(px(scale::BTN_H_DENSE)).into_any_element(), IntoElement::into_any_element)))
                     .child(if row.id.is_empty() { div().flex_none().size(px(scale::BTN_H_DENSE)).into_any_element() } else { open.into_any_element() }),
             );
         }
-        let rows = self.rows.len();
+        body = body.children(finished_line);
+        let rows = shown.len() + usize::from(folds);
         let body = match self.max_rows.filter(|most| rows > *most) {
             None => body.into_any_element(),
             Some(most) => {
@@ -335,12 +429,20 @@ impl RenderOnce for WorkersBlock {
                     .truncate()
                     .text_role(TextRole::Caption, cx)
                     .text_color(p.fg_muted)
-                    .when_some(self.cost_tip, |d, words| d.tooltip(crate::data::tip(words)))
-                    .child(match self.cost {
-                        Some(cost) => format!("{headline} \u{b7} {cost}"),
-                        None => headline,
-                    }),
+                    .tooltip(crate::data::tip(headline.clone()))
+                    .child(headline_text(headline, needs_you, p.warning)),
             )
+            // Its own place, so a long count never cuts it.
+            .children_header(self.cost.map(|cost| {
+                div()
+                    .id((self.id.clone(), "cost"))
+                    .debug_selector(|| "workers-cost".to_owned())
+                    .flex_none()
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(p.fg_muted)
+                    .when_some(self.cost_tip, |d, words| d.tooltip(crate::data::tip(words)))
+                    .child(cost)
+            }))
             .body(body)
             .unmount_when_closed()
             .on_toggle(move |_, w, cx| {
@@ -363,6 +465,8 @@ pub enum CriterionState {
     AwaitingReview,
     /// Nothing proves it.
     NotProven,
+    /// The work is not judged yet.
+    NotYet,
     /// The person judges it.
     YourCall,
 }
@@ -375,6 +479,7 @@ impl CriterionState {
             Self::NotMet => "Not met",
             Self::AwaitingReview => "Waiting for a new review",
             Self::NotProven => "Not proven",
+            Self::NotYet => "Not checked yet",
             Self::YourCall => "Yours to judge",
         }
     }
@@ -384,6 +489,7 @@ impl CriterionState {
             Self::Met => p.success,
             Self::NotMet => p.danger,
             Self::NotProven | Self::YourCall | Self::AwaitingReview => p.warning,
+            Self::NotYet => p.fg_muted,
         }
     }
 }
@@ -409,7 +515,7 @@ impl CriterionLine {
     fn proof_words(&self) -> SharedString {
         match self.state {
             CriterionState::NotProven => self.by.clone(),
-            CriterionState::YourCall => SharedString::default(),
+            CriterionState::YourCall | CriterionState::NotYet => SharedString::default(),
             CriterionState::AwaitingReview => format!("held before by {}", self.by).into(),
             _ => format!("by {}", self.by).into(),
         }
@@ -454,10 +560,16 @@ pub struct OwnTask {
     pub state: WorkerState,
     /// What it has used of its budget ("340k of 2M tokens, 31 of 120 minutes").
     pub used: SharedString,
-    /// Named passages, each whole: the brief, its scope, why it stopped.
-    pub notes: Vec<(SharedString, SharedString)>,
+    /// Why it stands still, or works on it again: a name and the words.
+    pub why: Option<(SharedString, SharedString)>,
     /// Its criteria, and how each stands.
     pub lines: Vec<CriterionLine>,
+    /// The pictures captured of its work, when there are any.
+    pub screens: Option<TaskScreens>,
+    /// Named passages, each whole: the files it may change.
+    pub notes: Vec<(SharedString, SharedString)>,
+    /// What it was asked, as Markdown.
+    pub brief: SharedString,
 }
 
 /// A worker's own task, folded to one line or open. Build with
@@ -467,19 +579,43 @@ pub struct OwnTaskCard {
     id: ElementId,
     task: OwnTask,
     open: bool,
+    brief_open: bool,
     on_toggle: Option<ToggleHandler>,
+    on_brief: Option<ToggleHandler>,
+    on_screens: Option<ScreensHandler>,
     on_lead: Option<ToggleHandler>,
 }
 
-/// `task` as the card over a worker's composer.
+/// `task` as the card over a worker's composer. It answers what the reader
+/// came for first: why it stands still, then each goal and how it ended, the
+/// pictures, the files, and last the brief, folded.
 pub fn own_task_card(id: impl Into<ElementId>, task: OwnTask, open: bool) -> OwnTaskCard {
-    OwnTaskCard { id: id.into(), task, open, on_toggle: None, on_lead: None }
+    OwnTaskCard { id: id.into(), task, open, brief_open: false, on_toggle: None, on_brief: None, on_screens: None, on_lead: None }
 }
 
 impl OwnTaskCard {
     /// The header folds and unfolds it: the host flips `open`.
     pub fn on_toggle(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_toggle = Some(Rc::new(f));
+        self
+    }
+
+    /// The brief shown under its line.
+    pub fn brief_open(mut self, open: bool) -> Self {
+        self.brief_open = open;
+        self
+    }
+
+    /// The brief's line folds and unfolds it: the host flips
+    /// [`Self::brief_open`].
+    pub fn on_brief(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_brief = Some(Rc::new(f));
+        self
+    }
+
+    /// Open the task's pictures, by [`TaskScreens::key`].
+    pub fn on_screens(mut self, f: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.on_screens = Some(Rc::new(f));
         self
     }
 
@@ -493,20 +629,48 @@ impl OwnTaskCard {
 impl RenderOnce for OwnTaskCard {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let p = cx.aui().colors;
-        let OwnTask { lead, state, used, notes, lines } = self.task;
+        let OwnTask { lead, state, used, why, lines, screens, notes, brief } = self.task;
         record_ax_label(&format!("Task from {lead}: {}, {used}", state.word()));
         let mut body = v_flex().w_full().px(px(scale::SP_3)).py(px(scale::SP_2)).gap(px(scale::SP_3));
-        for (name, words) in notes {
+        let passage = |name: SharedString, words: SharedString| {
+            v_flex()
+                .w_full()
+                .child(div().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(name))
+                .child(div().w_full().whitespace_normal().text_role(TextRole::Body, cx).text_color(p.fg).child(words))
+        };
+        body = body.children(why.map(|(name, words)| passage(name, words)));
+        if !lines.is_empty() {
+            let rows = lines.iter().enumerate().map(|(n, line)| line.row((self.id.clone(), SharedString::from(format!("mark-{n}"))), &p, cx)).collect::<Vec<_>>();
+            body = body.child(v_flex().debug_selector(|| "own-task-goals".to_owned()).w_full().gap(px(scale::SP_1)).children(rows));
+        }
+        if let Some(screens) = screens {
+            body = body.child(screens.row((self.id.clone(), "screens"), self.on_screens.clone(), &p, cx));
+        }
+        body = body.children(notes.into_iter().map(|(name, words)| passage(name, words)));
+        if !brief.is_empty() {
+            let open = self.brief_open;
+            let label = if open { "Hide what it was asked" } else { "Show what it was asked" };
+            record_ax_label(label);
+            let line = h_flex()
+                .id((self.id.clone(), "brief-line"))
+                .debug_selector(|| "own-task-brief".to_owned())
+                .role(gpui::Role::Button)
+                .aria_label(label)
+                .gap(px(scale::SP_2))
+                .items_center()
+                .cursor_pointer()
+                .child(icon(IconName::Chev).size(px(FOLD_CHEVRON)).color(p.fg_muted).when(open, |chevron| chevron.rotate(gpui::radians(std::f32::consts::FRAC_PI_2))))
+                .child(div().text_role(TextRole::Body, cx).text_color(p.fg_muted).child("What it was asked"))
+                .when_some(self.on_brief, |line, toggle| line.on_click(move |_, w, cx| toggle(w, cx)));
+            let style = crate::transcript::ProseStyle { ink: p.fg, code_ink: p.fg, code_bg: p.surface_3, role: TextRole::Body, paragraph_gap: scale::SP_2 };
+            let id = (self.id.clone(), "brief");
             body = body.child(
                 v_flex()
                     .w_full()
-                    .child(div().text_role(TextRole::Body, cx).text_color(p.fg_muted).child(name))
-                    .child(div().w_full().whitespace_normal().text_role(TextRole::Body, cx).text_color(p.fg).child(words)),
+                    .gap(px(scale::SP_2))
+                    .child(line)
+                    .when(open, |d| d.child(div().debug_selector(|| "own-task-brief-text".to_owned()).w_full().child(crate::transcript::markdown(id, brief, style)))),
             );
-        }
-        if !lines.is_empty() {
-            let rows = lines.iter().enumerate().map(|(n, line)| line.row((self.id.clone(), SharedString::from(format!("mark-{n}"))), &p, cx)).collect::<Vec<_>>();
-            body = body.child(v_flex().w_full().gap(px(scale::SP_1)).children(rows));
         }
         if let Some(open_lead) = self.on_lead {
             body = body.child(h_flex().child(div().debug_selector(|| "own-task-lead".to_owned()).child(crate::data::link((self.id.clone(), "lead"), "Open the lead", crate::data::LinkStyle::Muted, &p, move |_, w, cx| open_lead(w, cx)))));
@@ -545,6 +709,27 @@ pub struct TaskScreens {
     /// How many, and who looked: "4 screens, 3 captured, 1 opened by a
     /// reviewer".
     pub words: SharedString,
+}
+
+impl TaskScreens {
+    /// Its row: the name, a link once `open` says what it does, and the words.
+    fn row(self, id: impl Into<ElementId>, open: Option<ScreensHandler>, p: &Palette, cx: &App) -> gpui::Div {
+        let TaskScreens { key, words } = self;
+        let name = match open {
+            Some(open) => crate::data::link(id, "Screens", crate::data::LinkStyle::Muted, p, move |_, w, cx| open(&key, w, cx)).flex_none().into_any_element(),
+            None => div().flex_none().child("Screens").into_any_element(),
+        };
+        h_flex()
+            .debug_selector(|| "task-screens".to_owned())
+            .w_full()
+            // Under the criteria, past their marks.
+            .pl(px(scale::SP_5))
+            .gap(px(scale::SP_2))
+            .text_role(TextRole::Caption, cx)
+            .text_color(p.fg_muted)
+            .child(name)
+            .child(div().flex_1().min_w_0().truncate().child(words))
+    }
 }
 
 /// The per-criterion summary card. Build with [`criteria_card`].
@@ -602,6 +787,7 @@ pub(crate) fn criteria_headline(tasks: &[CriteriaTask]) -> String {
         (CriterionState::AwaitingReview, "waiting for a new review"),
         (CriterionState::YourCall, "for you to judge"),
         (CriterionState::NotProven, "nobody has judged"),
+        (CriterionState::NotYet, "not checked yet"),
     ];
     let mut parts: Vec<String> = Vec::new();
     for (state, words) in kinds {
@@ -635,26 +821,8 @@ impl RenderOnce for CriteriaCard {
             for (l, line) in task.lines.iter().enumerate() {
                 block = block.child(line.row((self.id.clone(), SharedString::from(format!("mark-{t}-{l}"))), &p, cx));
             }
-            if let Some(TaskScreens { key, words }) = task.screens.clone() {
-                let name = match self.on_screens.clone() {
-                    Some(open) => {
-                        let id = (self.id.clone(), SharedString::from(format!("screens-{t}")));
-                        crate::data::link(id, "Screens", crate::data::LinkStyle::Muted, &p, move |_, w, cx| open(&key, w, cx)).flex_none().into_any_element()
-                    }
-                    None => div().flex_none().child("Screens").into_any_element(),
-                };
-                block = block.child(
-                    h_flex()
-                        .debug_selector(|| "task-screens".to_owned())
-                        .w_full()
-                        // Under the criteria, past their marks.
-                        .pl(px(scale::SP_5))
-                        .gap(px(scale::SP_2))
-                        .text_role(TextRole::Caption, cx)
-                        .text_color(p.fg_muted)
-                        .child(name)
-                        .child(div().flex_1().min_w_0().truncate().child(words)),
-                );
+            if let Some(screens) = task.screens.clone() {
+                block = block.child(screens.row((self.id.clone(), SharedString::from(format!("screens-{t}"))), self.on_screens.clone(), &p, cx));
             }
             body = body.child(block);
         }
@@ -804,8 +972,137 @@ mod tests {
         assert!(cx.debug_bounds("workers-rows").is_none(), "six rows need no scroll");
     }
 
+    struct Many(Vec<WorkerRow>, bool, f32, Rc<std::cell::RefCell<Vec<WorkersAction>>>);
+
+    impl gpui::Render for Many {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            let done = self.3.clone();
+            div().w(px(self.2)).child(
+                workers_block("many", self.0.clone(), true)
+                    .finished_open(self.1)
+                    .cost("18.7M tokens \u{b7} $41.20")
+                    .on_action(move |action, _, _| done.borrow_mut().push(action)),
+            )
+        }
+    }
+
+    /// Harness 102 item 20: a row stands where it was put, whatever becomes
+    /// of it. The last one's time stays last as its state changes.
+    #[gpui::test]
+    fn no_row_moves_when_a_state_changes(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let rows = |last| vec![WorkerRow { id: "a".into(), ..row(WorkerState::Running) }, WorkerRow { id: "b".into(), ..row(WorkerState::Running) }, WorkerRow { id: "c".into(), ..row(last) }];
+        let (host, cx) = cx.add_window_view(|_, _| Many(rows(WorkerState::Running), false, 700.0, log.clone()));
+        cx.run_until_parked();
+        let last = cx.debug_bounds("worker-elapsed").expect("the last row's time");
+        for state in [WorkerState::NeedsYou, WorkerState::Failed, WorkerState::Waiting, WorkerState::Landed] {
+            host.update(cx, |host, cx| {
+                host.0 = rows(state);
+                cx.notify();
+            });
+            cx.run_until_parked();
+            cx.simulate_click(gpui::point(last.right() + px(scale::SP_3 + 8.0), last.center().y), gpui::Modifiers::none());
+            assert_eq!(log.borrow_mut().pop(), Some(WorkersAction::OpenBeside("c".into())), "{state:?}");
+        }
+    }
+
+    /// Items 26 and 28: finished workers are one line while others go on,
+    /// and its press asks the host to list them.
+    #[gpui::test]
+    fn finished_rows_fold_to_one_line(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let rows = vec![WorkerRow { id: "a".into(), ..row(WorkerState::Landed) }, WorkerRow { id: "b".into(), ..row(WorkerState::Held) }, WorkerRow { id: "c".into(), ..row(WorkerState::Running) }];
+        let (host, cx) = cx.add_window_view(|_, _| Many(rows.clone(), false, 700.0, log.clone()));
+        cx.run_until_parked();
+        let (line, time) = (cx.debug_bounds("workers-finished").expect("the line"), cx.debug_bounds("worker-elapsed").expect("the one that goes on"));
+        assert!(time.bottom() <= line.top(), "the line stands after the ones that go on");
+        cx.simulate_click(line.center(), gpui::Modifiers::none());
+        assert_eq!(log.borrow_mut().pop(), Some(WorkersAction::ToggleFinished));
+        host.update(cx, |host, cx| {
+            host.1 = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("worker-elapsed").expect("a finished one").top() >= cx.debug_bounds("workers-finished").expect("the line").bottom());
+        host.update(cx, |host, cx| {
+            host.0 = rows[..2].to_vec();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("workers-finished").is_none(), "nothing goes on: the list is the finished ones");
+    }
+
+    /// Item 24: a narrow header cuts its count, never the cost.
+    #[gpui::test]
+    fn a_narrow_header_keeps_its_cost(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let states = [WorkerState::NeedsYou, WorkerState::Running, WorkerState::Failed, WorkerState::Waiting, WorkerState::NotReviewed];
+        let rows: Vec<WorkerRow> = states.into_iter().map(row).collect();
+        let (host, cx) = cx.add_window_view(|_, _| Many(rows, false, 900.0, Rc::default()));
+        cx.run_until_parked();
+        let wide = cx.debug_bounds("workers-cost").expect("the cost").size.width;
+        host.update(cx, |host, cx| {
+            host.2 = 360.0;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let cost = cx.debug_bounds("workers-cost").expect("the cost");
+        assert!((cost.size.width - wide).abs() < px(0.5) && cost.right() <= px(360.0), "{cost:?}, {wide:?} wide with room");
+    }
+
+    /// Item 13: the pictures of a row's work open from the row, while others
+    /// still go on.
+    #[gpui::test]
+    fn a_rows_pictures_open_from_it(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let rows = vec![WorkerRow { screens: Some("task-7".into()), ..row(WorkerState::Passed) }, WorkerRow { id: "x".into(), ..row(WorkerState::Running) }];
+        let (_host, cx) = cx.add_window_view(|_, _| Many(rows, false, 700.0, log.clone()));
+        cx.run_until_parked();
+        let button = cx.debug_bounds("worker-screens").expect("the button").center();
+        cx.simulate_click(button, gpui::Modifiers::none());
+        assert_eq!(*log.borrow(), [WorkersAction::Screens("task-7".into())]);
+    }
+
+    struct Own(OwnTask, bool);
+
+    impl gpui::Render for Own {
+        fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+            div().w(px(700.0)).child(own_task_card("own", self.0.clone(), true).brief_open(self.1))
+        }
+    }
+
+    /// Item 15: the card answers first and quotes the brief last, folded.
+    #[gpui::test]
+    fn the_own_task_card_puts_the_brief_last_and_folded(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let task = OwnTask {
+            lead: "Ship it".into(),
+            state: WorkerState::Running,
+            used: "".into(),
+            why: Some(("Why it stands still".into(), "The check failed".into())),
+            lines: vec![CriterionLine { text: "Tests pass".into(), state: CriterionState::NotYet, by: "".into() }],
+            screens: Some(TaskScreens { key: "t".into(), words: "2 captured".into() }),
+            notes: vec![("Files it may change".into(), "src/".into())],
+            brief: "# The brief\n\n- one\n- two".into(),
+        };
+        let (host, cx) = cx.add_window_view(|_, _| Own(task, false));
+        cx.run_until_parked();
+        let (goals, screens, brief) = (cx.debug_bounds("own-task-goals").expect("goals"), cx.debug_bounds("task-screens").expect("pictures"), cx.debug_bounds("own-task-brief").expect("the brief's line"));
+        assert!(goals.bottom() <= screens.top() && screens.bottom() <= brief.top(), "{goals:?} {screens:?} {brief:?}");
+        assert!(cx.debug_bounds("own-task-brief-text").is_none(), "folded");
+        host.update(cx, |host, cx| {
+            host.1 = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("own-task-brief-text").expect("opened").top() >= brief.bottom());
+    }
+
     fn row(state: WorkerState) -> WorkerRow {
-        WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, note: "".into(), elapsed: "1m".into(), tasks: Vec::new() }
+        WorkerRow { id: "w".into(), title: "t".into(), provider: "Codex".into(), state, note: "".into(), elapsed: "1m".into(), tasks: Vec::new(), screens: None }
     }
 
     #[test]

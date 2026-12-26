@@ -774,6 +774,8 @@ pub enum SidebarIntent {
     /// A lead's chevron, or ← / → on its focused row: list its workers
     /// (`true`) or fold them away.
     FoldLead(SharedString, bool),
+    /// The line of a lead's finished workers: list them (`true`) or not.
+    FoldFinished(SharedString, bool),
     /// A session row's hover action.
     RowAction(SharedString, crate::nav::RowAction),
     /// A right-click on a session row: open its menu at the pointer.

@@ -205,8 +205,7 @@ impl CodeView {
 
     /// The host's scroll handle, so the position survives the strip's slide
     /// and a push / pop of the view.
-    #[expect(dead_code)]
-    pub(crate) fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {
+    pub fn track_scroll(mut self, handle: &UniformListScrollHandle) -> Self {
         self.scroll = Some(handle.clone());
         self
     }

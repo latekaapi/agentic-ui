@@ -159,6 +159,13 @@ pub enum SidebarRow {
         /// Index in the lead's children.
         child: usize,
     },
+    /// The line of a lead's finished workers, among its nested rows.
+    Finished {
+        /// Group or bucket index in the source grouping.
+        group: usize,
+        /// The lead's index in the group's own vec.
+        session: usize,
+    },
     /// A project's "Show N more" / "Show less" row; `group` indexes the
     /// project groups.
     Fold {
@@ -178,7 +185,10 @@ pub enum SidebarRow {
 /// the model and has no row.
 pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
     fn nest(rows: &mut Vec<SidebarRow>, group: usize, session: usize, lead: &SessionSummary) {
-        rows.extend((0..lead.children.len()).map(|child| SidebarRow::Child { group, session, child }));
+        rows.extend(nested_rows(lead).into_iter().map(|child| match child {
+            Some(child) => SidebarRow::Child { group, session, child },
+            None => SidebarRow::Finished { group, session },
+        }));
     }
     let mut rows = Vec::new();
     if caption {
@@ -250,6 +260,26 @@ pub fn flatten_sidebar(grouping: &Grouping, caption: bool) -> Vec<SidebarRow> {
     rows
 }
 
+/// The rows under a lead: its children by index, and `None` where the line of
+/// its finished workers stands, before the ones it lists.
+pub(crate) fn nested_rows(lead: &SessionSummary) -> Vec<Option<usize>> {
+    let mut rows: Vec<Option<usize>> = (0..lead.children.len()).map(Some).collect();
+    if let Some(finished) = lead.fold.and_then(|fold| fold.finished) {
+        rows.insert(rows.len().saturating_sub(finished.listed), None);
+    }
+    rows
+}
+
+/// The lead whose finished workers `row` stands for.
+pub(crate) fn row_finished<'a>(row: &SidebarRow, grouping: &'a Grouping) -> Option<&'a SessionSummary> {
+    let SidebarRow::Finished { group, session } = row else { return None };
+    match grouping {
+        Grouping::Status(_) => None,
+        Grouping::Project(groups) => groups.get(*group)?.sessions.get(*session),
+        Grouping::Date(groups) => groups.get(*group)?.sessions.get(*session),
+    }
+}
+
 /// The session a row stands for, a nested one included; `None` for a head,
 /// a header and a fold.
 pub(crate) fn row_session<'a>(row: &SidebarRow, grouping: &'a Grouping) -> Option<&'a SessionSummary> {
@@ -316,6 +346,26 @@ mod tests {
         let ids: Vec<Option<String>> = rows.iter().map(|row| row_session(row, &grouping).map(|s| s.id.to_string())).collect();
         assert_eq!(ids, [None, Some("lead".into()), Some("w-1".into()), Some("w-2".into()), Some("other".into())]);
         assert_eq!(row_index_for_session(&rows, &grouping, &"w-2".into()), Some(3));
+    }
+
+    /// The line of a lead's finished workers stands after the ones that go
+    /// on, before the finished ones it lists; it is no session's row.
+    #[test]
+    fn finished_workers_are_one_line_until_it_is_opened() {
+        use crate::nav::{FinishedFold, LeadFold};
+        let shown = |children: &[&str], open: bool, listed: usize| {
+            let mut lead = session("lead");
+            lead.children = children.iter().map(|id| session(id)).collect();
+            lead.fold = Some(LeadFold { open: true, running: 1, needs_you: 0, finished: Some(FinishedFold { count: 2, open, listed }) });
+            let grouping = Grouping::Project(vec![ProjectGroup::new("p", "p", "1").open(vec![lead])]);
+            let rows = flatten_sidebar(&grouping, false);
+            rows.iter().skip(2).map(|row| match row_finished(row, &grouping) {
+                Some(lead) => lead.fold.and_then(|fold| fold.finished).unwrap().words().to_string(),
+                None => row_session(row, &grouping).unwrap().id.to_string(),
+            }).collect::<Vec<_>>()
+        };
+        assert_eq!(shown(&["going"], false, 0), ["going", "2 finished"]);
+        assert_eq!(shown(&["going", "a", "b"], true, 2), ["going", "2 finished", "a", "b"]);
     }
 
     /// Headers survive in order and a closed group contributes only its

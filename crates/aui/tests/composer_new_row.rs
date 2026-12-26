@@ -1,6 +1,6 @@
 //! The raised composer's new-session row: the folder control
-//! and the "Own worktree" toggle sit at the left of the quiet row; each reports its own intent, and neither reports while the
-//! draft is moving. Headless windows have no rasterizer, so what a test can
+//! and the "Own worktree" toggle sit at the left of the quiet row; each reports its own intent, and while the draft is moving
+//! only the toggle does: the host applies the last press when the move is done. Headless windows have no rasterizer, so what a test can
 //! prove is intent: a click sweep across the quiet row logs only through
 //! the controls in it.
 
@@ -67,10 +67,11 @@ fn the_folder_control_then_the_worktree_toggle_report_their_intents(cx: &mut Tes
 }
 
 #[gpui::test]
-fn a_moving_draft_reports_neither(cx: &mut TestAppContext) {
+fn a_moving_draft_still_hears_the_toggle(cx: &mut TestAppContext) {
     let row = ComposerNewRow { folder: "acme-web".into(), worktree: Some(ComposerWorktree::Busy), busy: true };
     let log = sweep(cx, Some(row));
-    assert!(first(&log, "Folder").is_none() && first(&log, "Worktree").is_none(), "inert while moving: {log:?}");
+    assert!(first(&log, "Folder").is_none(), "the folder is inert while moving: {log:?}");
+    assert!(first(&log, "Worktree").is_some(), "a press on the toggle was dropped without a word: {log:?}");
     assert!(first(&log, "TogglePlus").is_some(), "the rest of the composer still answers: {log:?}");
 }
 

@@ -43,6 +43,10 @@ const BUBBLE_PAD_X: f32 = scale::SP_5;
 /// The rail under a bubble: 24 px, always reserved; edit · copy as 28 px
 /// icon buttons (glyph 12) then the age, 6 apart.
 const RAIL_H: f32 = 24.0;
+const RAIL_TOP: f32 = 4.0;
+/// What a settled turn's hover rail takes under its words, seen or not: a
+/// host that spaces turns evenly gives a turn without one this much more.
+pub const TURN_RAIL_H: f32 = RAIL_TOP + RAIL_H;
 const RAIL_GAP: f32 = 6.0;
 const ACTS_GLYPH: f32 = 12.0;
 const ACT_SIZE: f32 = 28.0;
@@ -78,9 +82,6 @@ pub(crate) const USER_CLAMP_LINES: usize = 12;
 const CLAMP_ROW_H: f32 = scale::ROW_LINE;
 const CLAMP_ROW_GAP: f32 = 4.0;
 const CLAMP_GLYPH: f32 = 12.0;
-/// Under an answer, on hover: one copy button 8 below, the footer 10 below it.
-const COPY_TOP: f32 = 8.0;
-const FOOTER_TOP: f32 = 10.0;
 /// How long the copy button's success check holds before the copy glyph
 /// returns: 1.2 s, the same hold the code block header uses. The library owns
 /// no timers, so the caller waits this long after the copy intent before it
@@ -862,7 +863,7 @@ impl RenderOnce for UserTurn {
         }
 
         // The rail: always 24 px tall, its contents only while hovered.
-        let mut rail = h_flex().h(px(RAIL_H)).mt(px(4.0)).gap(px(RAIL_GAP)).items_center().reveal_on_hover(false);
+        let mut rail = h_flex().h(px(RAIL_H)).mt(px(RAIL_TOP)).gap(px(RAIL_GAP)).items_center().reveal_on_hover(false);
         let mut buttons = h_flex().gap(px(0.0)).my(px(-(ACT_SIZE - RAIL_H) / 2.0));
         for action in &self.actions {
             let action = *action;
@@ -1280,21 +1281,24 @@ impl RenderOnce for AssistantTurn {
                 .children(caret),
         );
 
-        // Under a settled answer: one copy button 8 below, then the footer
-        // 10 below that, shown only while the turn is hovered — but always
-        // laid out, so nothing shifts when they appear. A streaming answer
-        // has no rail yet.
+        // Under a settled answer: the copy button with the footer beside it,
+        // on the user turn's rail — shown only while the turn is hovered, but
+        // always laid out, so nothing shifts when they appear. A streaming
+        // answer has no rail yet ([`TURN_RAIL_H`]).
         if self.rail && !self.streaming {
             let morph = copy_morph(&id, self.copied, &p, window, cx);
             let mut copy = icon_content_button((id.clone(), "copy"), morph).ghost().size(ButtonSize::Md).accessibility_label("Copy reply");
             if let Some(h) = self.on_action.clone() {
                 copy = copy.on_click(move |_, w, cx| h(AssistantTurnAction::Copy, w, cx));
             }
-            let mut rail = v_flex().mt(px(COPY_TOP)).items_start().reveal_on_hover(false).child(copy);
+            let copy = div().flex_none().my(px(-(ACT_SIZE - RAIL_H) / 2.0)).child(copy);
+            let mut rail = h_flex().h(px(RAIL_H)).mt(px(RAIL_TOP)).gap(px(RAIL_GAP)).items_center().reveal_on_hover(false).child(copy);
             if !self.footer.is_empty() {
                 rail = rail.child(
                     div()
-                        .mt(px(FOOTER_TOP))
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
                         .font_family(scale::FONT_MONO)
                         .role_size(TextRole::Caption, cx)
                         .line_height(relative(1.0))

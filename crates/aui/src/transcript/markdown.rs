@@ -51,7 +51,7 @@ use gpui::{
     div, font, prelude::*, px, App, ElementId, FontStyle, FontWeight, Hsla, IntoElement,
     SharedString, StrikethroughStyle, TextRun, UnderlineStyle, Window,
 };
-use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex, ElementExt as _};
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, LinkType, Options, Parser, Tag, TagEnd};
 
 use super::code::{CodeBlockAction, code_block};
@@ -92,6 +92,8 @@ const CELL_PAD_Y: f32 = 10.0;
 /// column whose longest cell is shorter still is only as wide as that cell,
 /// and none is narrower than its longest word ([`column_floors`]).
 const TABLE_MIN_COL: f32 = 140.0;
+/// The fade at a side a table goes on past.
+const TABLE_FADE: f32 = 24.0;
 /// The longest word a column makes room for: past it (an address, a hash) the
 /// word breaks.
 const TABLE_MAX_WORD: f32 = 240.0;
@@ -2057,7 +2059,9 @@ fn render_block(
             // As wide as its columns need, so a row's ground and lines reach
             // its end where the table scrolls.
             let mut grid = v_flex().w_full().min_w(px(floors.iter().sum()));
-            let mut head = h_flex().w_full().bg(crate::util::raised_lit(palette, palette.surface_2));
+            // Its headings are bold over one line: no band of their own, which
+            // made a table heavier than the prose around it.
+            let mut head = h_flex().w_full();
             for (n, cell) in header.iter().enumerate() {
                 head = head.child(table_cell(
                     cell,
@@ -2100,7 +2104,7 @@ fn render_block(
             // columns or spilling past the turn.
             crate::util::flat_block(div().w_full().rounded(px(crate::transcript::card::CARD_RADIUS)), palette, palette.surface_2)
                 .overflow_hidden()
-                .child(div().id(block_id(id, index, "scroll")).w_full().overflow_x_scroll().child(grid))
+                .child(WideTable { id: block_id(id, index, "scroll"), grid: grid.into_any_element() })
                 .into_any_element()
         }
         Block::Quote(inner) => {
@@ -2131,6 +2135,56 @@ fn render_block(
             .bg(palette.line)
             .into_any_element(),
         Block::Image { alt, url } => image_block(block_id(id, index, "img"), alt, url, sel.image_root.as_deref(), palette, cx),
+    }
+}
+
+/// A table that scrolls sideways where its columns need more than the
+/// column has, and fades at each side it goes on past: a clipped table with
+/// no sign of it read as a whole one.
+#[derive(IntoElement)]
+struct WideTable {
+    id: ElementId,
+    grid: gpui::AnyElement,
+}
+
+impl RenderOnce for WideTable {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // The table's own ground, so what goes on fades into it.
+        let fill = cx.aui().colors.surface_2;
+        let kept = window.use_keyed_state((self.id.clone(), "place"), cx, |_, _| (gpui::ScrollHandle::new(), (false, false)));
+        let (scroll, (before, after)) = kept.read(cx).clone();
+        let measured = scroll.clone();
+        let edge = move |angle: f32| {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(px(TABLE_FADE))
+                .bg(gpui::linear_gradient(angle, gpui::linear_color_stop(fill.alpha(0.0), 0.0), gpui::linear_color_stop(fill, 1.0)))
+        };
+        div()
+            .relative()
+            .w_full()
+            .child(div().id(self.id).w_full().overflow_x_scroll().track_scroll(&scroll).child(self.grid))
+            // What there is past each side is known once the row is laid out, so this
+            // comes after it.
+            .on_prepaint(move |_, _, cx| {
+                let past = -f32::from(measured.offset().x);
+                let most = f32::from(measured.max_offset().x);
+                let now = (past > 1.0, past < most - 1.0);
+                if kept.read(cx).1 != now {
+                    // Past this frame: a draw hears no notify.
+                    let kept = kept.clone();
+                    cx.defer(move |cx| {
+                        kept.update(cx, |kept, cx| {
+                            kept.1 = now;
+                            cx.notify();
+                        });
+                    });
+                }
+            })
+            .when(before, |d| d.child(edge(270.0).left_0()))
+            .when(after, |d| d.child(edge(90.0).right_0().debug_selector(|| "table-more".to_owned())))
     }
 }
 
@@ -3880,5 +3934,33 @@ mod tests {
         .expect("two cells");
         let (_view, vc) = cx.add_window_view(move |_, _| Host(span));
         vc.run_until_parked();
+    }
+
+    struct Wide(f32);
+
+    impl gpui::Render for Wide {
+        fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            let ink = cx.aui().colors;
+            let table = "| One | Two | Three | Four |\n|---|---|---|---|\n| a long first cell of words | a long second cell of words | a long third cell of words | a long fourth cell of words |";
+            div().w(px(self.0)).child(markdown("wide", table, ProseStyle { ink: ink.fg, code_ink: ink.fg, code_bg: ink.surface_3, role: TextRole::Body, paragraph_gap: 10.0 }))
+        }
+    }
+
+    /// Harness 102 item 24: a table wider than its column says so at the
+    /// side it goes on past; one that fits does not.
+    #[gpui::test]
+    fn a_table_that_goes_on_says_so(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let (host, cx) = cx.add_window_view(|_, _| Wide(1000.0));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("table-more").is_none(), "it fits");
+        host.update(cx, |host, cx| {
+            host.0 = 160.0;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.run_until_parked();
+        let more = cx.debug_bounds("table-more").expect("the fade");
+        assert!((more.right() - px(160.0)).abs() < px(2.0), "{more:?}");
     }
 }
