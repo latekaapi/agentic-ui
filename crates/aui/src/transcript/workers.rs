@@ -19,7 +19,7 @@ use crate::transcript::card::transcript_card;
 /// The columns after the title, so the rows line up: the longest provider
 /// name shown whole, `Finished, not checked`, and `12h 59m`.
 const PROVIDER_W: f32 = 88.0;
-const STATE_W: f32 = 148.0;
+const STATE_W: f32 = 158.0;
 const ELAPSED_W: f32 = 52.0;
 /// How much of its title's place a note may take.
 const NOTE_SHARE: f32 = 0.45;
@@ -371,6 +371,7 @@ impl RenderOnce for WorkersBlock {
                         h(WorkersAction::OpenBeside(id.clone()), w, cx);
                     }
                 });
+            let note_leads = row.note.chars().count() > row.title.chars().count();
             body = body.child(
                 h_flex()
                     .w_full()
@@ -381,16 +382,17 @@ impl RenderOnce for WorkersBlock {
                     .when(i > 0, |d| d.border_t_1().border_color(p.line))
                     .child(mark((self.id.clone(), SharedString::from(format!("mark-{key}"))), row.state.agent_state()))
                     // The title and its note share what the columns leave, so
-                    // a note never moves them; it gives way to the title.
+                    // a note never moves them. The shorter of the two is
+                    // shown whole, the title within the share it keeps.
                     .child(
                         h_flex()
                             .flex_1()
                             .min_w(gpui::relative(TITLE_SHARE))
                             .gap(px(scale::SP_3))
                             .items_center()
-                            .child(div().id((self.id.clone(), SharedString::from(format!("title-{key}")))).tooltip(crate::data::tip(row.title.clone())).debug_selector(|| "worker-title".to_owned()).flex_1().min_w_0().truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
+                            .child(div().id((self.id.clone(), SharedString::from(format!("title-{key}")))).tooltip(crate::data::tip(row.title.clone())).debug_selector(|| "worker-title".to_owned()).map(|d| if note_leads { d.flex_none().max_w(gpui::relative(1.0 - NOTE_SHARE)) } else { d.flex_1().min_w_0() }).truncate().text_role(TextRole::Body, cx).text_color(p.fg).child(row.title.clone()))
                             .when(!row.note.is_empty(), |d| {
-                                d.child(caption(&row.note, p.fg_muted).id((self.id.clone(), SharedString::from(format!("note-{key}")))).debug_selector(|| "worker-note".to_owned()).min_w_0().max_w(gpui::relative(NOTE_SHARE)).tooltip(crate::data::tip(row.note.clone())))
+                                d.child(caption(&row.note, p.fg_muted).id((self.id.clone(), SharedString::from(format!("note-{key}")))).debug_selector(|| "worker-note".to_owned()).min_w_0().map(|d| if note_leads { d.flex_1().text_right() } else { d.max_w(gpui::relative(NOTE_SHARE)) }).tooltip(crate::data::tip(row.note.clone())))
                             }),
                     )
                     // The provider gives way first where the row is narrow.
@@ -864,6 +866,18 @@ mod tests {
         });
         cx.run_until_parked();
         assert_eq!(cx.debug_bounds("worker-elapsed").expect("the time").origin.x, with.origin.x);
+    }
+
+    /// Harness 102: beside a short title the note has the room it leaves.
+    #[gpui::test]
+    fn a_note_is_shown_whole_beside_a_short_title(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
+        let rows = vec![WorkerRow { title: "Calm the shop pages".into(), note: "Check failed, sent back (2nd try)".into(), ..row(WorkerState::Running) }];
+        let (_, cx) = cx.add_window_view(|_, _| Host(rows, 6, 760.0));
+        cx.run_until_parked();
+        let (title, note) = (cx.debug_bounds("worker-title").expect("the title"), cx.debug_bounds("worker-note").expect("the note"));
+        assert!(title.right() + px(scale::SP_3) >= note.origin.x, "{note:?} leaves a gap after {title:?}");
+        assert!(note.size.width > title.size.width, "{note:?} beside {title:?}");
     }
 
     /// Harness 101b item 3: what a row has to say beside its state keeps to
