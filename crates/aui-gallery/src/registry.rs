@@ -858,7 +858,7 @@ pub static ENTRIES: &[Entry] = &[
         title: "Workers block",
         subtitle: "Pinned at the foot of the lead's transcript: one row per worker (state, provider, time, open beside); folded once all settle; finished, not checked",
         width: 720.0,
-        height: 540.0,
+        height: 640.0,
         theme: CardTheme::Both,
         build: crate::cards::workers::build_block,
     },
