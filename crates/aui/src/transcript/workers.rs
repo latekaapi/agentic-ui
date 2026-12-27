@@ -96,10 +96,9 @@ impl WorkerState {
         matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Unchecked | Self::NotReviewed | Self::NotMet | Self::AwaitingReview | Self::Failed | Self::NeedsYou | Self::Stopped | Self::Landed)
     }
 
-    /// Done with for good: nobody has anything left to do about it. A
-    /// review's hold is its writer's to answer, and its writer's row says so.
-    fn finished(self) -> bool {
-        matches!(self, Self::Passed | Self::Accepted | Self::Held | Self::Stopped | Self::Landed)
+    /// Done with for good: nobody has anything left to do about it.
+    pub fn finished(self) -> bool {
+        matches!(self, Self::Passed | Self::Accepted | Self::Stopped | Self::Landed)
     }
 
     /// Where this state stands in the header's count: what needs someone,
@@ -1013,7 +1012,7 @@ mod tests {
     fn finished_rows_fold_to_one_line(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| crate::init(aui_tokens::ThemeKind::Dark, cx));
         let log = Rc::new(std::cell::RefCell::new(Vec::new()));
-        let rows = vec![WorkerRow { id: "a".into(), ..row(WorkerState::Landed) }, WorkerRow { id: "b".into(), ..row(WorkerState::Held) }, WorkerRow { id: "c".into(), ..row(WorkerState::Running) }];
+        let rows = vec![WorkerRow { id: "a".into(), ..row(WorkerState::Landed) }, WorkerRow { id: "b".into(), ..row(WorkerState::Accepted) }, WorkerRow { id: "c".into(), ..row(WorkerState::Running) }];
         let (host, cx) = cx.add_window_view(|_, _| Many(rows.clone(), false, 700.0, log.clone()));
         cx.run_until_parked();
         let (line, time) = (cx.debug_bounds("workers-finished").expect("the line"), cx.debug_bounds("worker-elapsed").expect("the one that goes on"));

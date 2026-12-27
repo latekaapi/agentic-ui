@@ -95,9 +95,15 @@ impl ToolCall {
     /// Whether this is a search, a comparison or a test that found nothing,
     /// which such a command says by exiting 1: an answer, not a failure. The
     /// last command of the line speaks for it, unless one before it that had
-    /// to work (`make && grep x log`) may be what failed.
+    /// to work (`make && grep x log`) may be what failed. It printed
+    /// nothing: a `diff` that found one, and a step that said why it failed,
+    /// say so themselves.
     pub fn found_nothing(&self) -> bool {
-        matches!(self.body, ToolBody::Shell { exit_code: Some(1), .. }) && self.status == ToolStatus::Error && ends_on_a_search(&self.target)
+        let ToolBody::Shell { exit_code: Some(1), output_lines, .. } = &self.body else { return false };
+        // An agent's own word on the exit is no output; `grep -c` counts.
+        let mut said = output_lines.iter().map(|line| line.trim()).filter(|line| !line.is_empty() && !line.eq_ignore_ascii_case("exit code 1"));
+        let silent = said.all(|line| line == "0");
+        silent && self.status == ToolStatus::Error && ends_on_a_search(&self.target)
     }
 }
 
@@ -321,6 +327,22 @@ mod tests {
         for line in ["npm test", "make && rg x log", "rg x; make", "set -o pipefail; npm test | grep x", "git push", "rg x | xargs rm", "rg 'open", ""] {
             assert!(!ends_on_a_search(line), "{line}");
         }
+    }
+
+    #[test]
+    fn a_search_that_said_something_found_something() {
+        let ran = |target: &str, lines: &[&str]| ToolCall {
+            kind: ToolKind::Shell,
+            target: target.into(),
+            status: ToolStatus::Error,
+            body: ToolBody::Shell { output_lines: lines.iter().map(|line| (*line).to_owned()).collect(), exit_code: Some(1), live: false },
+            ..read_call()
+        };
+        assert!(ran("rg x src", &[]).found_nothing());
+        assert!(ran("rg x src", &["Exit code 1", ""]).found_nothing());
+        assert!(ran("grep -c x a.md", &["0"]).found_nothing());
+        assert!(!ran("cd missing && rg x", &["cd: no such file or directory: missing"]).found_nothing(), "the search never ran");
+        assert!(!ran("diff a b", &["1c1", "< x", "---", "> y"]).found_nothing(), "they differ");
     }
 
     #[test]
